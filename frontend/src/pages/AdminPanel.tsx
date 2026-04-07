@@ -7,6 +7,8 @@ import {
   RefreshCw,
   ShieldCheck,
   ShieldOff,
+  UserX,
+  KeyRound,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -18,7 +20,7 @@ interface UserRow {
   id: string;
   name: string;
   email: string;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'approved' | 'rejected' | 'inactive';
   role: 'user' | 'admin';
   created_at: string;
 }
@@ -27,12 +29,14 @@ const statusLabel: Record<UserRow['status'], string> = {
   pending: 'Pendente',
   approved: 'Aprovado',
   rejected: 'Negado',
+  inactive: 'Inativo',
 };
 
-const statusVariant: Record<UserRow['status'], 'default' | 'secondary' | 'destructive'> = {
+const statusVariant: Record<UserRow['status'], 'default' | 'secondary' | 'destructive' | 'outline'> = {
   pending: 'secondary',
   approved: 'default',
   rejected: 'destructive',
+  inactive: 'outline',
 };
 
 const AdminPanel = () => {
@@ -85,7 +89,7 @@ const AdminPanel = () => {
     }
   };
 
-  const updateStatus = async (id: string, status: 'approved' | 'rejected' | 'pending') => {
+  const updateStatus = async (id: string, status: UserRow['status']) => {
     setUpdating(id);
     try {
       const res = await fetch(apiUrl(`/api/admin/users/${id}/status`), {
@@ -102,9 +106,38 @@ const AdminPanel = () => {
         return;
       }
       setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, status } : u)));
-      toast.success(`Usuário ${status === 'approved' ? 'aprovado' : status === 'rejected' ? 'negado' : 'revertido para pendente'}`);
+      const messages: Record<UserRow['status'], string> = {
+        approved: 'Usuário aprovado',
+        rejected: 'Usuário negado',
+        pending: 'Usuário revertido para pendente',
+        inactive: 'Usuário desativado',
+      };
+      toast.success(messages[status]);
     } catch {
       toast.error('Erro ao atualizar status');
+    } finally {
+      setUpdating(null);
+    }
+  };
+
+  const resetPassword = async (id: string) => {
+    setUpdating(id);
+    try {
+      const res = await fetch(apiUrl(`/api/admin/users/${id}/reset-password`), {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error);
+        return;
+      }
+      toast.success(
+        `Nova senha: ${data.newPassword}`,
+        { duration: 10000, description: 'Copie agora — não será exibida novamente.' }
+      );
+    } catch {
+      toast.error('Erro ao resetar senha');
     } finally {
       setUpdating(null);
     }
@@ -118,7 +151,6 @@ const AdminPanel = () => {
       <AppHeader title="Painel Admin" />
 
       <div className="max-w-4xl mx-auto w-full px-4 py-10 space-y-8">
-        {/* Título + botão atualizar */}
         <div className="flex items-center justify-between">
           <h1 className="text-lg font-bold glow-text">Gerenciar usuários</h1>
           <Button
@@ -134,11 +166,12 @@ const AdminPanel = () => {
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-4 gap-3">
           {[
             { label: 'Pendentes', count: users.filter((u) => u.status === 'pending').length, color: 'text-yellow-400' },
             { label: 'Aprovados', count: users.filter((u) => u.status === 'approved').length, color: 'text-green-400' },
             { label: 'Negados', count: users.filter((u) => u.status === 'rejected').length, color: 'text-red-400' },
+            { label: 'Inativos', count: users.filter((u) => u.status === 'inactive').length, color: 'text-muted-foreground' },
           ].map(({ label, count, color }) => (
             <div key={label} className="glass-card p-4 text-center">
               <p className={`text-2xl font-bold ${color}`}>{count}</p>
@@ -164,8 +197,10 @@ const AdminPanel = () => {
                   updating={updating === u.id}
                   onApprove={() => updateStatus(u.id, 'approved')}
                   onReject={() => updateStatus(u.id, 'rejected')}
+                  onDeactivate={() => updateStatus(u.id, 'inactive')}
                   onPromote={() => updateRole(u.id, 'admin')}
                   onDemote={() => updateRole(u.id, 'user')}
+                  onResetPassword={() => resetPassword(u.id)}
                 />
               ))}
             </div>
@@ -191,8 +226,10 @@ const AdminPanel = () => {
                   onApprove={() => updateStatus(u.id, 'approved')}
                   onReject={() => updateStatus(u.id, 'rejected')}
                   onPending={() => updateStatus(u.id, 'pending')}
+                  onDeactivate={() => updateStatus(u.id, 'inactive')}
                   onPromote={() => updateRole(u.id, 'admin')}
                   onDemote={() => updateRole(u.id, 'user')}
+                  onResetPassword={() => resetPassword(u.id)}
                 />
               ))}
             </div>
@@ -209,16 +246,20 @@ const UserCard = ({
   onApprove,
   onReject,
   onPending,
+  onDeactivate,
   onPromote,
   onDemote,
+  onResetPassword,
 }: {
   user: UserRow;
   updating: boolean;
   onApprove: () => void;
   onReject: () => void;
   onPending?: () => void;
+  onDeactivate: () => void;
   onPromote: () => void;
   onDemote: () => void;
+  onResetPassword: () => void;
 }) => (
   <div className="glass-card p-4 flex items-center justify-between gap-4">
     <div className="min-w-0 flex-1">
@@ -236,7 +277,7 @@ const UserCard = ({
       </p>
     </div>
 
-    <div className="flex items-center gap-2 shrink-0 flex-wrap">
+    <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
       <Badge variant={statusVariant[user.status]} className="text-xs">
         {statusLabel[user.status]}
       </Badge>
@@ -267,7 +308,20 @@ const UserCard = ({
         </Button>
       )}
 
-      {user.status === 'rejected' && onPending && (
+      {user.status !== 'inactive' && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 px-2 gap-1 text-xs text-orange-400 border-orange-400/30 hover:bg-orange-400/10"
+          disabled={updating}
+          onClick={onDeactivate}
+        >
+          <UserX className="w-3.5 h-3.5" />
+          Desativar
+        </Button>
+      )}
+
+      {(user.status === 'rejected' || user.status === 'inactive') && onPending && (
         <Button
           size="sm"
           variant="outline"
@@ -279,6 +333,17 @@ const UserCard = ({
           Pendente
         </Button>
       )}
+
+      <Button
+        size="sm"
+        variant="outline"
+        className="h-7 px-2 gap-1 text-xs text-yellow-400 border-yellow-400/30 hover:bg-yellow-400/10"
+        disabled={updating}
+        onClick={onResetPassword}
+      >
+        <KeyRound className="w-3.5 h-3.5" />
+        Reset senha
+      </Button>
 
       {user.role !== 'admin' ? (
         <Button

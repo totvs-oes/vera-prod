@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import bcrypt from 'bcryptjs';
 import { pool } from '../db';
 import { authenticate, requireAdmin, AuthRequest } from '../middleware/auth';
 
@@ -23,18 +24,17 @@ router.get('/users', async (_req: AuthRequest, res: Response): Promise<void> => 
   }
 });
 
-// Atualizar status do usuário (approved / rejected / pending)
+// Atualizar status do usuário
 router.patch('/users/:id/status', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const { status } = req.body;
 
-    if (!['approved', 'rejected', 'pending'].includes(status)) {
-      res.status(400).json({ error: 'Status inválido. Use: approved, rejected ou pending' });
+    if (!['approved', 'rejected', 'pending', 'inactive'].includes(status)) {
+      res.status(400).json({ error: 'Status inválido. Use: approved, rejected, pending ou inactive' });
       return;
     }
 
-    // Admin não pode alterar o próprio status
     if (id === req.user!.id) {
       res.status(400).json({ error: 'Você não pode alterar seu próprio status' });
       return;
@@ -86,6 +86,33 @@ router.patch('/users/:id/role', async (req: AuthRequest, res: Response): Promise
     res.json(result.rows[0]);
   } catch (err) {
     console.error('[admin/role]', err);
+    res.status(500).json({ error: 'Erro interno do servidor' });
+  }
+});
+
+// Reset de senha do usuário
+router.patch('/users/:id/reset-password', async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+
+    const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#';
+    const newPassword = Array.from({ length: 10 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+
+    const result = await pool.query(
+      'UPDATE users SET password_hash = $1 WHERE id = $2 RETURNING id, name, email',
+      [passwordHash, id]
+    );
+
+    if (result.rows.length === 0) {
+      res.status(404).json({ error: 'Usuário não encontrado' });
+      return;
+    }
+
+    res.json({ ...result.rows[0], newPassword });
+  } catch (err) {
+    console.error('[admin/reset-password]', err);
     res.status(500).json({ error: 'Erro interno do servidor' });
   }
 });

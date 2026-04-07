@@ -77,6 +77,11 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
+    if (user.status === 'inactive') {
+      res.status(403).json({ error: 'Sua conta está desativada. Entre em contato com o administrador.' });
+      return;
+    }
+
     const token = jwt.sign(
       { id: user.id, email: user.email, role: user.role, status: user.status },
       process.env.JWT_SECRET!,
