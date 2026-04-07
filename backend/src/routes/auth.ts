@@ -96,6 +96,7 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
         email: user.email,
         status: user.status,
         role: user.role,
+        must_change_password: user.must_change_password ?? false,
       },
     });
   } catch (err) {
@@ -125,11 +126,38 @@ router.post('/forgot-password', async (req: Request, res: Response): Promise<voi
     const newPassword = Array.from({ length: 10 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
     const passwordHash = await bcrypt.hash(newPassword, 12);
 
-    await pool.query('UPDATE users SET password_hash = $1 WHERE email = $2', [passwordHash, email.toLowerCase().trim()]);
+    await pool.query(
+      'UPDATE users SET password_hash = $1, must_change_password = TRUE WHERE email = $2',
+      [passwordHash, email.toLowerCase().trim()]
+    );
 
     res.json({ newPassword });
   } catch (err) {
     console.error('[forgot-password]', err);
+    res.status(500).json({ error: 'Erro interno do servidor' });
+  }
+});
+
+// Troca de senha
+router.post('/change-password', authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { newPassword } = req.body;
+
+    if (!newPassword || newPassword.length < 6) {
+      res.status(400).json({ error: 'A senha deve ter pelo menos 6 caracteres' });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+
+    await pool.query(
+      'UPDATE users SET password_hash = $1, must_change_password = FALSE WHERE id = $2',
+      [passwordHash, req.user!.id]
+    );
+
+    res.json({ message: 'Senha alterada com sucesso' });
+  } catch (err) {
+    console.error('[change-password]', err);
     res.status(500).json({ error: 'Erro interno do servidor' });
   }
 });

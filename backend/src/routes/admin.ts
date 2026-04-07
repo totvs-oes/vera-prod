@@ -101,7 +101,7 @@ router.patch('/users/:id/reset-password', async (req: AuthRequest, res: Response
     const passwordHash = await bcrypt.hash(newPassword, 12);
 
     const result = await pool.query(
-      'UPDATE users SET password_hash = $1 WHERE id = $2 RETURNING id, name, email',
+      'UPDATE users SET password_hash = $1, must_change_password = TRUE WHERE id = $2 RETURNING id, name, email',
       [passwordHash, id]
     );
 

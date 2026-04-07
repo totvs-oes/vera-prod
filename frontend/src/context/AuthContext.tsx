@@ -5,8 +5,9 @@ export interface User {
   id: string;
   name: string;
   email: string;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'approved' | 'rejected' | 'inactive';
   role: 'user' | 'admin';
+  must_change_password?: boolean;
 }
 
 interface AuthContextType {
