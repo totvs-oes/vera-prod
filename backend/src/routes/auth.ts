@@ -104,6 +104,36 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
   }
 });
 
+// Reset de senha (público)
+router.post('/forgot-password', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      res.status(400).json({ error: 'Email é obrigatório' });
+      return;
+    }
+
+    const result = await pool.query('SELECT id FROM users WHERE email = $1', [email.toLowerCase().trim()]);
+    if (result.rows.length === 0) {
+      // Retorna sucesso mesmo se não encontrar (segurança)
+      res.json({ message: 'Se o email estiver cadastrado, uma nova senha foi gerada.' });
+      return;
+    }
+
+    const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#';
+    const newPassword = Array.from({ length: 10 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+
+    await pool.query('UPDATE users SET password_hash = $1 WHERE email = $2', [passwordHash, email.toLowerCase().trim()]);
+
+    res.json({ newPassword });
+  } catch (err) {
+    console.error('[forgot-password]', err);
+    res.status(500).json({ error: 'Erro interno do servidor' });
+  }
+});
+
 // Dados do usuário logado
 router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
   try {

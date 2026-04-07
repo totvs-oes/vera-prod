@@ -12,6 +12,7 @@ import AdminPanel from "./pages/AdminPanel";
 import AdminHome from "./pages/AdminHome";
 import Pending from "./pages/Pending";
 import Rejected from "./pages/Rejected";
+import ForgotPassword from "./pages/ForgotPassword";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -29,6 +30,7 @@ const App = () => (
             <Route path="/register" element={<Register />} />
             <Route path="/pending" element={<Pending />} />
             <Route path="/rejected" element={<Rejected />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
 
             {/* Rotas protegidas */}
             <Route
