@@ -1,0 +1,122 @@
+import { Router, Request, Response } from 'express';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { pool } from '../db';
+import { authenticate, AuthRequest } from '../middleware/auth';
+
+const router = Router();
+
+// Cadastro
+router.post('/register', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { name, email, password } = req.body;
+
+    if (!name || !email || !password) {
+      res.status(400).json({ error: 'Nome, email e senha são obrigatórios' });
+      return;
+    }
+
+    if (password.length < 6) {
+      res.status(400).json({ error: 'A senha deve ter pelo menos 6 caracteres' });
+      return;
+    }
+
+    const existing = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+    if (existing.rows.length > 0) {
+      res.status(409).json({ error: 'Este email já está cadastrado' });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    const result = await pool.query(
+      `INSERT INTO users (name, email, password_hash)
+       VALUES ($1, $2, $3)
+       RETURNING id, name, email, status, role, created_at`,
+      [name.trim(), email.toLowerCase().trim(), passwordHash]
+    );
+
+    res.status(201).json({
+      message: 'Cadastro realizado com sucesso! Aguarde a aprovação do administrador.',
+      user: result.rows[0],
+    });
+  } catch (err) {
+    console.error('[register]', err);
+    res.status(500).json({ error: 'Erro interno do servidor' });
+  }
+});
+
+// Login
+router.post('/login', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      res.status(400).json({ error: 'Email e senha são obrigatórios' });
+      return;
+    }
+
+    const result = await pool.query('SELECT * FROM users WHERE email = $1', [
+      email.toLowerCase().trim(),
+    ]);
+    const user = result.rows[0];
+
+    if (!user) {
+      res.status(401).json({ error: 'Email ou senha incorretos' });
+      return;
+    }
+
+    const validPassword = await bcrypt.compare(password, user.password_hash);
+    if (!validPassword) {
+      res.status(401).json({ error: 'Email ou senha incorretos' });
+      return;
+    }
+
+    if (user.status === 'rejected') {
+      res.status(403).json({ error: 'Seu acesso foi negado pelo administrador. Entre em contato para mais informações.' });
+      return;
+    }
+
+    const token = jwt.sign(
+      { id: user.id, email: user.email, role: user.role, status: user.status },
+      process.env.JWT_SECRET!,
+      { expiresIn: '7d' }
+    );
+
+    res.json({
+      token,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        status: user.status,
+        role: user.role,
+      },
+    });
+  } catch (err) {
+    console.error('[login]', err);
+    res.status(500).json({ error: 'Erro interno do servidor' });
+  }
+});
+
+// Dados do usuário logado
+router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const result = await pool.query(
+      'SELECT id, name, email, status, role, created_at FROM users WHERE id = $1',
+      [req.user!.id]
+    );
+
+    if (result.rows.length === 0) {
+      res.status(404).json({ error: 'Usuário não encontrado' });
+      return;
+    }
+
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error('[me]', err);
+    res.status(500).json({ error: 'Erro interno do servidor' });
+  }
+});
+
+export default router;

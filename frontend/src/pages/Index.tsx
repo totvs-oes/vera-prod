@@ -1,0 +1,86 @@
+import { useState } from "react";
+import { Bot, BrainCircuit, Code2 } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import RPACalculatorForm from "@/components/RPACalculatorForm";
+import AICalculatorForm from "@/components/AICalculatorForm";
+import AppHeader from "@/components/AppHeader";
+
+const Index = () => {
+  const [automationType, setAutomationType] = useState<string>("");
+
+  return (
+    <div className="min-h-screen grid-bg flex flex-col">
+      <AppHeader />
+
+      <div className="max-w-6xl mx-auto w-full px-4 py-12 space-y-10 flex-1">
+        <header className="space-y-3 text-center">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-primary/30 bg-primary/5 text-primary text-xs font-display tracking-wider uppercase">
+            <Bot className="w-3.5 h-3.5" />
+            Dimensionamento de Esforço
+          </div>
+          <h1 className="text-3xl sm:text-4xl font-display font-bold tracking-tight text-foreground glow-text">
+            Calculadora de Viabilidade
+          </h1>
+          <p className="text-muted-foreground max-w-lg mx-auto text-sm">
+            Avalie a viabilidade, complexidade e ROI da automação de processos.
+          </p>
+        </header>
+
+        {/* Automation type selector */}
+        <div className="max-w-md mx-auto">
+          <div className="glass-card p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <BrainCircuit className="w-4 h-4 text-primary" />
+              <h3 className="font-display text-sm font-semibold tracking-wide uppercase text-foreground/80">
+                Tipo de Automação
+              </h3>
+            </div>
+            <Select value={automationType} onValueChange={setAutomationType}>
+              <SelectTrigger className="bg-muted border-border">
+                <SelectValue placeholder="Selecione o tipo de automação..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="rpa">
+                  <span className="flex items-center gap-2">
+                    <Bot className="w-4 h-4" />
+                    RPA
+                  </span>
+                </SelectItem>
+                <SelectItem value="ai">
+                  <span className="flex items-center gap-2">
+                    <BrainCircuit className="w-4 h-4" />
+                    LYNN - Inteligência Artificial
+                  </span>
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        {automationType === "rpa" && <RPACalculatorForm />}
+        {automationType === "ai" && <AICalculatorForm />}
+
+        {!automationType && (
+          <div className="text-center py-12">
+            <p className="text-muted-foreground text-sm font-display">
+              Selecione o tipo de automação para começar.
+            </p>
+          </div>
+        )}
+
+        <footer className="text-center text-xs text-muted-foreground font-display pt-8 flex items-center justify-center gap-1.5">
+          <Code2 className="w-3 h-3" />
+          Assessment baseado em metodologia de mensuração de esforço
+        </footer>
+      </div>
+    </div>
+  );
+};
+
+export default Index;
