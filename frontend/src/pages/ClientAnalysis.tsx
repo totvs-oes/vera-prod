@@ -1,8 +1,8 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Building2, TrendingUp, Clock, DollarSign, Users, AlertTriangle,
-  BarChart3, CheckSquare, Square, ChevronDown, Info,
+  BarChart3, CheckSquare, Square, ChevronDown, Info, Download,
 } from "lucide-react";
 import {
   ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -110,8 +110,8 @@ const CustomTooltip = ({ active, payload }: any) => {
     <div className="glass-card p-3 text-xs space-y-1 min-w-[180px]">
       <p className="font-display font-semibold text-foreground">{d.label}</p>
       <p className="text-muted-foreground">{d.type === "ai" ? "LYNN - IA" : "RPA"}</p>
-      <p>Esforço: <span className="text-foreground font-semibold">{fmtPct(d.x)}</span></p>
-      <p>ROI: <span className="text-foreground font-semibold">{fmtPct(d.y)}</span></p>
+      <p>Esforço: <span className="text-foreground font-semibold">{d.x}h</span></p>
+      <p>Retorno Anual: <span className="text-foreground font-semibold">{fmtR(d.y)}</span></p>
       <p>Payback: <span className="font-semibold" style={{ color: d.color }}>{d.payback.toFixed(1)} meses</span></p>
       <p>Horas: <span className="text-foreground font-semibold">{typeof d.horas === "number" ? `${d.horas.toFixed(0)}h` : d.horas}</span></p>
     </div>
@@ -141,6 +141,48 @@ const ClientAnalysis = () => {
   const [loading, setLoading] = useState(true);
   const [selectedCliente, setSelectedCliente] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const chartRef = useRef<HTMLDivElement>(null);
+
+  const exportChart = () => {
+    const container = chartRef.current;
+    if (!container) return;
+    const svg = container.querySelector("svg");
+    if (!svg) return;
+
+    const svgClone = svg.cloneNode(true) as SVGElement;
+    const { width, height } = svg.getBoundingClientRect();
+
+    // dark background
+    const bg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    bg.setAttribute("width", String(width));
+    bg.setAttribute("height", String(height));
+    bg.setAttribute("fill", "#0f172a");
+    svgClone.insertBefore(bg, svgClone.firstChild);
+    svgClone.setAttribute("width", String(width));
+    svgClone.setAttribute("height", String(height));
+
+    const svgData = new XMLSerializer().serializeToString(svgClone);
+    const blob = new Blob([svgData], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      const scale = 2;
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+      const ctx = canvas.getContext("2d")!;
+      ctx.scale(scale, scale);
+      ctx.drawImage(img, 0, 0);
+      URL.revokeObjectURL(url);
+
+      const link = document.createElement("a");
+      link.download = `priorizacao_${selectedCliente || "cliente"}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    };
+    img.src = url;
+  };
 
   useEffect(() => {
     apiGetEstimates()
@@ -210,8 +252,8 @@ const ClientAnalysis = () => {
         const horas = e.horas;
         const r = Math.max(8, Math.min(28, Math.sqrt(horas) * 1.5));
         return {
-          x: parseFloat((e.results.percentualEsforco * 100).toFixed(1)),
-          y: parseFloat(e.roi.toFixed(1)),
+          x: parseFloat(e.horas.toFixed(0)),
+          y: parseFloat(e.results.beneficiosAnuais.toFixed(0)),
           label: e.row.nome,
           type: e.row.type,
           color: paybackColor(e.results.paybackEstimado),
@@ -365,39 +407,42 @@ const ClientAnalysis = () => {
 
                 {/* Prioritization chart */}
                 <div className="glass-card p-5 space-y-4">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <BarChart3 className="w-4 h-4 text-primary" />
                     <h2 className="font-display text-sm font-semibold uppercase tracking-widest text-foreground/80">
                       Mapa de Priorização
                     </h2>
-                    <div className="ml-auto flex items-center gap-4 text-xs text-muted-foreground">
+                    <div className="ml-auto flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
                       <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-green-500 inline-block" />{"< 12 meses"}</span>
                       <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-yellow-500 inline-block" />12–24 meses</span>
                       <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-500 inline-block" />{"> 24 meses"}</span>
+                      <Button variant="outline" size="sm" onClick={exportChart} className="font-display text-xs h-7 px-2.5">
+                        <Download className="w-3.5 h-3.5 mr-1" />
+                        Exportar
+                      </Button>
                     </div>
                   </div>
                   <p className="text-xs text-muted-foreground flex items-center gap-1">
                     <Info className="w-3 h-3" />
-                    Eixo X: % Esforço de implementação · Eixo Y: ROI (%) · Tamanho: proporcional às horas
+                    Eixo X: Esforço em horas · Eixo Y: Retorno anual estimado (R$) · Tamanho: proporcional às horas
                   </p>
+                  <div ref={chartRef}>
                   <ResponsiveContainer width="100%" height={380}>
-                    <ScatterChart margin={{ top: 24, right: 24, bottom: 16, left: 16 }}>
+                    <ScatterChart margin={{ top: 24, right: 24, bottom: 24, left: 24 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
                       <XAxis
-                        type="number" dataKey="x" name="Esforço (%)"
-                        domain={[0, 100]} tickFormatter={(v) => `${v}%`}
-                        label={{ value: "Esforço (%)", position: "insideBottom", offset: -8, fill: "#94a3b8", fontSize: 11 }}
+                        type="number" dataKey="x" name="Esforço (h)"
+                        tickFormatter={(v) => `${v}h`}
+                        label={{ value: "Esforço (horas)", position: "insideBottom", offset: -12, fill: "#94a3b8", fontSize: 11 }}
                         stroke="#475569" tick={{ fill: "#94a3b8", fontSize: 11 }}
                       />
                       <YAxis
-                        type="number" dataKey="y" name="ROI (%)"
-                        tickFormatter={(v) => `${v}%`}
-                        label={{ value: "ROI (%)", angle: -90, position: "insideLeft", fill: "#94a3b8", fontSize: 11 }}
+                        type="number" dataKey="y" name="Retorno Anual (R$)"
+                        tickFormatter={(v) => `R$${(v / 1000).toFixed(0)}k`}
+                        label={{ value: "Retorno Anual (R$)", angle: -90, position: "insideLeft", offset: 10, fill: "#94a3b8", fontSize: 11 }}
                         stroke="#475569" tick={{ fill: "#94a3b8", fontSize: 11 }}
                       />
                       <Tooltip content={<CustomTooltip />} />
-                      <ReferenceLine x={50} stroke="#475569" strokeDasharray="4 4" />
-                      <ReferenceLine y={0} stroke="#475569" strokeDasharray="4 4" />
                       <Scatter data={chartData} shape={<CustomDot />}>
                         {chartData.map((entry, i) => (
                           <Cell key={i} fill={entry.color} />
@@ -405,6 +450,7 @@ const ClientAnalysis = () => {
                       </Scatter>
                     </ScatterChart>
                   </ResponsiveContainer>
+                  </div>
                 </div>
 
                 {/* Detail table */}
