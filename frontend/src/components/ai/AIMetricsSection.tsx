@@ -7,7 +7,6 @@ import {
   Calculator,
   AlertTriangle,
 } from "lucide-react";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -15,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import ParameterCard from "@/components/ParameterCard";
+import ParameterCard, { NumericInput } from "@/components/ParameterCard";
 import { AIInputs, AIResults, FREQUENCIA_OPTIONS } from "@/lib/ai-calculator";
 
 interface Props {
@@ -55,49 +54,44 @@ const AIMetricsSection = ({ inputs, update, results }: Props) => (
       </ParameterCard>
 
       <ParameterCard icon={<Calculator className="w-4 h-4" />} title="Volume de Transações">
-        <Input
-          type="number"
+        <NumericInput
           value={inputs.volumeTransacoes}
-          onChange={(e) => update("volumeTransacoes", Number(e.target.value))}
+          onChange={(v) => update("volumeTransacoes", v)}
           className="bg-muted border-border"
           min={0}
         />
       </ParameterCard>
 
       <ParameterCard icon={<Timer className="w-4 h-4" />} title="Tempo Médio por Transação (min)">
-        <Input
-          type="number"
+        <NumericInput
           value={inputs.tempoMedioTransacao}
-          onChange={(e) => update("tempoMedioTransacao", Number(e.target.value))}
+          onChange={(v) => update("tempoMedioTransacao", v)}
           className="bg-muted border-border"
           min={0}
         />
       </ParameterCard>
 
       <ParameterCard icon={<Users className="w-4 h-4" />} title="Quantidade de Colaboradores">
-        <Input
-          type="number"
+        <NumericInput
           value={inputs.qtdColaboradores}
-          onChange={(e) => update("qtdColaboradores", Number(e.target.value))}
+          onChange={(v) => update("qtdColaboradores", v)}
           className="bg-muted border-border"
           min={1}
         />
       </ParameterCard>
 
       <ParameterCard icon={<DollarSign className="w-4 h-4" />} title="Custo Total Mensal da Área (R$ > Com Fator K)">
-        <Input
-          type="number"
+        <NumericInput
           value={inputs.custoTotalMensal}
-          onChange={(e) => update("custoTotalMensal", Number(e.target.value))}
+          onChange={(v) => update("custoTotalMensal", v)}
           className="bg-muted border-border"
         />
       </ParameterCard>
 
       <ParameterCard icon={<AlertTriangle className="w-4 h-4" />} title="Média de Erros Humanos (%)">
-        <Input
-          type="number"
+        <NumericInput
           value={inputs.mediaErrosHumanos}
-          onChange={(e) => update("mediaErrosHumanos", Number(e.target.value))}
+          onChange={(v) => update("mediaErrosHumanos", v)}
           className="bg-muted border-border"
           min={0}
           max={100}
@@ -106,19 +100,17 @@ const AIMetricsSection = ({ inputs, update, results }: Props) => (
       </ParameterCard>
 
       <ParameterCard icon={<Calendar className="w-4 h-4" />} title="Carga Horária Diária">
-        <Input
-          type="number"
+        <NumericInput
           value={inputs.cargaHorariaDiaria}
-          onChange={(e) => update("cargaHorariaDiaria", Number(e.target.value))}
+          onChange={(v) => update("cargaHorariaDiaria", v)}
           className="bg-muted border-border"
         />
       </ParameterCard>
 
       <ParameterCard icon={<Calendar className="w-4 h-4" />} title="Média de Dias Úteis no Mês">
-        <Input
-          type="number"
+        <NumericInput
           value={inputs.mediaDiasMes}
-          onChange={(e) => update("mediaDiasMes", Number(e.target.value))}
+          onChange={(v) => update("mediaDiasMes", v)}
           className="bg-muted border-border"
         />
       </ParameterCard>

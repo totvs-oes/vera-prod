@@ -6,74 +6,73 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RPAInputs, RPAResults, calculateRPA, AREA_OPTIONS } from "@/lib/rpa-calculator";
 import { AIInputs, calculateAI } from "@/lib/ai-calculator";
+import { apiGetEstimates, apiDeleteEstimate } from "@/lib/api";
+import { toast } from "@/hooks/use-toast";
+import { useAuth } from "@/context/AuthContext";
 
-export interface SavedEstimate {
-  id: string;
-  inputs: any; // RPAInputs | AIInputs with _type field
-  savedAt: string;
-}
-
-const STORAGE_KEY = "rpa_saved_estimates";
-
-export function loadEstimates(): SavedEstimate[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-}
-
-function persistEstimates(estimates: SavedEstimate[]) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(estimates));
-}
-
-function getEstimateType(est: SavedEstimate): "rpa" | "ai" {
-  return est.inputs._type === "ai" ? "ai" : "rpa";
-}
-
-function getEstimateName(est: SavedEstimate): string {
-  const type = getEstimateType(est);
-  return type === "ai" ? (est.inputs.nomeAgente || est.inputs.nomeAutomacao || "Sem nome") : (est.inputs.nomeAutomacao || "Sem nome");
-}
-
-export function findDuplicate(inputs: any, excludeId?: string): SavedEstimate | undefined {
-  const estimates = loadEstimates();
-  const name = inputs.nomeAgente || inputs.nomeAutomacao || "";
-  return estimates.find(
-    (e) =>
-      e.id !== excludeId &&
-      (getEstimateName(e)).trim().toLowerCase() === name.trim().toLowerCase() &&
-      e.inputs.cliente.trim().toLowerCase() === inputs.cliente.trim().toLowerCase()
-  );
-}
-
-export function saveEstimate(inputs: any, overwriteId?: string): SavedEstimate {
-  let estimates = loadEstimates();
-
-  if (overwriteId) {
-    estimates = estimates.map((e) =>
-      e.id === overwriteId
-        ? { ...e, inputs: { ...inputs }, savedAt: new Date().toISOString() }
-        : e
-    );
-    persistEstimates(estimates);
-    return estimates.find((e) => e.id === overwriteId)!;
-  }
-
-  const entry: SavedEstimate = {
-    id: crypto.randomUUID(),
-    inputs: { ...inputs },
-    savedAt: new Date().toISOString(),
+function dbRowToInputs(row: any): any {
+  const isAI = row.type === "ai";
+  const base = {
+    _type: row.type,
+    cliente: row.cliente ?? "",
+    area: row.area ?? "",
+    responsavel: row.responsavel ?? "",
+    sistemasUtilizados: row.sistemas_utilizados ?? "",
+    passoAPasso: row.passo_a_passo ?? "",
+    linkEspecificacao: row.link_especificacao ?? "",
+    entradaDados: row.entrada_dados ?? "",
+    frequencia: row.frequencia ?? "",
+    volumeTransacoes: Number(row.volume_transacoes ?? 0),
+    tempoMedioTransacao: Number(row.tempo_medio_transacao ?? 0),
+    qtdColaboradores: Number(row.qtd_colaboradores ?? 0),
+    custoTotalMensal: Number(row.custo_total_mensal ?? 0),
+    cargaHorariaDiaria: Number(row.carga_horaria_diaria ?? 0),
+    mediaDiasMes: Number(row.media_dias_mes ?? 0),
+    mediaErrosHumanos: Number(row.media_erros_humanos ?? 0),
+    qtdEtapas: row.qtd_etapas ?? "",
+    dificuldadeDecisoes: row.dificuldade_decisoes ?? "",
+    mediaCasosIncompletos: Number(row.media_casos_incompletos ?? 0),
+    qtdAplicacoes: row.qtd_aplicacoes ?? "",
+    percentualDigital: Number(row.percentual_digital ?? 0),
+    dadosEscaneados: row.dados_escaneados ?? "",
+    documentacao: Number(row.documentacao ?? 0),
+    homologacao: Number(row.homologacao ?? 0),
+    operacaoAssistida: Number(row.operacao_assistida ?? 0),
+    acrescimoHoras: Number(row.acrescimo_horas ?? 0),
+    margemPercentual: Number(row.margem_percentual ?? 15),
+    percentualSustentacao: Number(row.percentual_sustentacao ?? 5),
+    custoMedioRPA: Number(row.custo_medio_rpa ?? 200),
+    comentarios: row.comentarios ?? "",
   };
-  estimates.unshift(entry);
-  persistEstimates(estimates);
-  return entry;
-}
 
-export function deleteEstimate(id: string) {
-  const estimates = loadEstimates().filter((e) => e.id !== id);
-  persistEstimates(estimates);
+  if (isAI) {
+    return {
+      ...base,
+      nomeAgente: row.nome ?? "",
+      nomeAutomacao: row.nome ?? "",
+      padraoERP: row.padrao_erp ?? "",
+      nivelRaciocinio: row.nivel_raciocinio ?? "",
+      estabilidadeProcesso: row.estabilidade_processo ?? "",
+      estabilidadeSistemas: row.estabilidade_sistemas ?? "",
+      autenticacaoAvancada: row.autenticacao_avancada ?? "",
+      aprendizadoContinuo: row.aprendizado_continuo ?? "",
+      apisIntegrados: row.apis_integrados ?? "",
+      percentualNaoEstruturado: row.percentual_nao_estruturado ?? "",
+    };
+  }
+
+  return {
+    ...base,
+    nomeAutomacao: row.nome ?? "",
+    decisaoRegras: row.decisao_regras ?? "",
+    mudancaProcesso: row.mudanca_processo ?? "",
+    mudancaSistema: row.mudanca_sistema ?? "",
+    captcha: row.captcha ?? "",
+    picosProcesso: row.picos_processo ?? "",
+    citrixVDI: row.citrix_vdi ?? "",
+    tiposAcoes: row.tipos_acoes ?? [],
+    percentualEstruturado: row.percentual_estruturado ?? "",
+  };
 }
 
 interface Props {
@@ -81,47 +80,68 @@ interface Props {
 }
 
 const SavedEstimatesTab = ({ onEdit }: Props) => {
-  const [estimates, setEstimates] = useState<SavedEstimate[]>([]);
+  const { user } = useAuth();
+  const [estimates, setEstimates] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   const [filterCliente, setFilterCliente] = useState("");
   const [filterArea, setFilterArea] = useState("");
   const [filterResponsavel, setFilterResponsavel] = useState("");
   const [filterTecnologia, setFilterTecnologia] = useState("");
 
   useEffect(() => {
-    setEstimates(loadEstimates());
+    apiGetEstimates()
+      .then(setEstimates)
+      .catch(() => toast({ title: "Erro", description: "Não foi possível carregar as estimativas.", variant: "destructive" }))
+      .finally(() => setLoading(false));
   }, []);
 
-  const handleDelete = (id: string) => {
-    deleteEstimate(id);
-    setEstimates(loadEstimates());
+  const handleDelete = async (id: string) => {
+    try {
+      await apiDeleteEstimate(id);
+      setEstimates((prev) => prev.filter((e) => e.id !== id));
+    } catch (err: any) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    }
+  };
+
+  const handleEdit = (row: any) => {
+    onEdit(dbRowToInputs(row), row.id);
   };
 
   const filtered = useMemo(() => {
     return estimates.filter((est) => {
-      const matchCliente = !filterCliente || est.inputs.cliente === filterCliente;
-      const matchArea = !filterArea || est.inputs.area === filterArea;
-      const matchResp = !filterResponsavel || (est.inputs.responsavel || "") === filterResponsavel;
-      const matchTecnologia = !filterTecnologia || getEstimateType(est) === filterTecnologia;
+      const matchCliente = !filterCliente || est.cliente === filterCliente;
+      const matchArea = !filterArea || est.area === filterArea;
+      const matchResp = !filterResponsavel || est.responsavel === filterResponsavel;
+      const matchTecnologia = !filterTecnologia || est.type === filterTecnologia;
       return matchCliente && matchArea && matchResp && matchTecnologia;
     });
   }, [estimates, filterCliente, filterArea, filterResponsavel, filterTecnologia]);
 
   const clienteOptions = useMemo(() => {
-    const unique = new Set(estimates.map((e) => e.inputs.cliente).filter(Boolean));
+    const unique = new Set(estimates.map((e) => e.cliente).filter(Boolean));
     return Array.from(unique).sort();
   }, [estimates]);
 
   const responsavelOptions = useMemo(() => {
-    const unique = new Set(estimates.map((e) => e.inputs.responsavel || "").filter(Boolean));
+    const unique = new Set(estimates.map((e) => e.responsavel ?? "").filter(Boolean));
     return Array.from(unique).sort();
   }, [estimates]);
 
   const areaOptionsFiltered = useMemo(() => {
-    const savedAreas = new Set(estimates.map((e) => e.inputs.area).filter(Boolean));
+    const savedAreas = new Set(estimates.map((e) => e.area).filter(Boolean));
     return AREA_OPTIONS.filter((a) => savedAreas.has(a));
   }, [estimates]);
 
   const hasFilters = filterCliente || filterArea || filterResponsavel || filterTecnologia;
+
+  if (loading) {
+    return (
+      <div className="glass-card p-12 text-center">
+        <p className="text-muted-foreground font-display text-sm">Carregando estimativas...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -209,10 +229,10 @@ const SavedEstimatesTab = ({ onEdit }: Props) => {
         <div className="space-y-3">
           <AnimatePresence>
             {filtered.map((est) => {
-              const type = getEstimateType(est);
-              const isAI = type === "ai";
-              const res = isAI ? calculateAI(est.inputs as AIInputs) : calculateRPA(est.inputs as RPAInputs);
-              const name = getEstimateName(est);
+              const isAI = est.type === "ai";
+              const inputs = dbRowToInputs(est);
+              const res = isAI ? calculateAI(inputs as AIInputs) : calculateRPA(inputs as RPAInputs);
+              const isOwner = est.created_by === user?.id;
 
               return (
                 <motion.div key={est.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -20 }} className="glass-card p-5">
@@ -220,29 +240,36 @@ const SavedEstimatesTab = ({ onEdit }: Props) => {
                     <div className="space-y-1 flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         {isAI ? <BrainCircuit className="w-4 h-4 text-accent shrink-0" /> : <Bot className="w-4 h-4 text-primary shrink-0" />}
-                        <h3 className="font-display font-semibold text-sm text-foreground truncate">{name}</h3>
+                        <h3 className="font-display font-semibold text-sm text-foreground truncate">{est.nome}</h3>
                         <Badge variant="secondary" className="text-xs font-display">{isAI ? "LYNN - IA" : "RPA"}</Badge>
                         <Badge variant={res.viabilidade === "Viável" ? "default" : "destructive"} className="text-xs font-display">{res.viabilidade || "—"}</Badge>
                       </div>
                       <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
-                        <span className="flex items-center gap-1"><Building2 className="w-3 h-3" />{est.inputs.cliente || "—"}</span>
-                        <span className="flex items-center gap-1"><FolderOpen className="w-3 h-3" />{est.inputs.area || "—"}</span>
-                        <span className="flex items-center gap-1"><User className="w-3 h-3" />{est.inputs.responsavel || "—"}</span>
-                        <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />{new Date(est.savedAt).toLocaleDateString("pt-BR")}</span>
+                        <span className="flex items-center gap-1"><Building2 className="w-3 h-3" />{est.cliente || "—"}</span>
+                        <span className="flex items-center gap-1"><FolderOpen className="w-3 h-3" />{est.area || "—"}</span>
+                        <span className="flex items-center gap-1"><User className="w-3 h-3" />{est.responsavel || "—"}</span>
+                        <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />{new Date(est.saved_at).toLocaleDateString("pt-BR")}</span>
                       </div>
                       <div className="flex gap-4 text-xs text-muted-foreground mt-1 flex-wrap">
                         <span>Horas: <span className="text-foreground font-semibold">{typeof res.propostaHoras === "number" ? `${res.propostaHoras.toFixed(0)}h` : res.propostaHoras}</span></span>
                         <span>Payback: <span className="text-foreground font-semibold">{res.paybackEstimado.toFixed(1)} meses</span></span>
                         <span>ROI Anual: <span className="text-foreground font-semibold">R$ {res.beneficiosAnuais.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span></span>
+                        {est.created_by_name && (
+                          <span className="text-muted-foreground/60">por {est.created_by_name}</span>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <Button variant="outline" size="sm" onClick={() => onEdit(est.inputs, est.id)} className="font-display text-xs">
-                        <Pencil className="w-3.5 h-3.5 mr-1" />Editar
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => handleDelete(est.id)} className="text-destructive hover:text-destructive">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
+                      {isOwner && (
+                        <>
+                          <Button variant="outline" size="sm" onClick={() => handleEdit(est)} className="font-display text-xs">
+                            <Pencil className="w-3.5 h-3.5 mr-1" />Editar
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => handleDelete(est.id)} className="text-destructive hover:text-destructive">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </>
+                      )}
                     </div>
                   </div>
                 </motion.div>

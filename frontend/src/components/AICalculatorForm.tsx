@@ -1,18 +1,8 @@
 import { useState } from "react";
-import { Download, Save } from "lucide-react";
+import { Download, Save, FlaskConical } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import AIBasicInfoSection from "./ai/AIBasicInfoSection";
 import AIViabilitySection from "./ai/AIViabilitySection";
@@ -20,16 +10,58 @@ import AIMetricsSection from "./ai/AIMetricsSection";
 import AIComplexitySection from "./ai/AIComplexitySection";
 import AIEstimatePanel from "./ai/AIEstimatePanel";
 import AIDashboard from "./ai/AIDashboard";
-import SavedEstimatesTab, { saveEstimate, findDuplicate } from "./rpa/SavedEstimatesTab";
+import SavedEstimatesTab from "./rpa/SavedEstimatesTab";
 import { AIInputs, calculateAI, DEFAULT_AI_INPUTS } from "@/lib/ai-calculator";
+import { useAuth } from "@/context/AuthContext";
+import { apiSaveEstimate, apiUpdateEstimate } from "@/lib/api";
+
+const AI_MOCK: AIInputs = {
+  cliente: "TOTVS",
+  area: "Jurídico",
+  responsavel: "Davi Moya",
+  nomeAgente: "Agente de Análise Contratual",
+  sistemasUtilizados: "SharePoint, Fluig, GPT-4",
+  passoAPasso: "1. Receber contrato em PDF\n2. Extrair cláusulas\n3. Comparar com checklist\n4. Gerar relatório de riscos",
+  padraoERP: "sim",
+  linkEspecificacao: "https://docs.exemplo.com/ai-spec",
+  nivelRaciocinio: "moderado",
+  entradaDados: "digital",
+  estabilidadeProcesso: "estavel",
+  estabilidadeSistemas: "estavel",
+  autenticacaoAvancada: "nao",
+  frequencia: "diario",
+  volumeTransacoes: 50,
+  tempoMedioTransacao: 15,
+  qtdColaboradores: 3,
+  custoTotalMensal: 30000,
+  mediaErrosHumanos: 8,
+  cargaHorariaDiaria: 8,
+  mediaDiasMes: 22,
+  aprendizadoContinuo: "feedback",
+  qtdEtapas: "1_50",
+  dificuldadeDecisoes: "complexas",
+  mediaCasosIncompletos: 5,
+  qtdAplicacoes: "2_3",
+  apisIntegrados: "0_2",
+  percentualDigital: 80,
+  dadosEscaneados: "sim",
+  percentualNaoEstruturado: "31_50",
+  documentacao: 8,
+  homologacao: 16,
+  operacaoAssistida: 8,
+  acrescimoHoras: 0,
+  margemPercentual: 15,
+  percentualSustentacao: 5,
+  custoMedioRPA: 200,
+  comentarios: "Dados de teste gerados automaticamente.",
+};
 
 const AICalculatorForm = () => {
+  const { user } = useAuth();
   const [inputs, setInputs] = useState<AIInputs>(DEFAULT_AI_INPUTS);
   const [activeTab, setActiveTab] = useState("info");
   const [savedKey, setSavedKey] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [overwriteDialogOpen, setOverwriteDialogOpen] = useState(false);
-  const [pendingOverwriteId, setPendingOverwriteId] = useState<string | null>(null);
   const results = calculateAI(inputs);
 
   const update = <K extends keyof AIInputs>(key: K, value: AIInputs[K]) =>
@@ -65,57 +97,25 @@ const AICalculatorForm = () => {
     toast({ title: "Exportado!", description: "Arquivo CSV gerado com sucesso." });
   };
 
-  const handleSave = () => {
-    // Convert AI inputs to a saveable format
-    const saveData = {
-      _type: "ai" as const,
-      ...inputs,
-      // Map to common fields for SavedEstimatesTab compatibility
-      nomeAutomacao: inputs.nomeAgente,
-    };
-
-    if (editingId) {
-      saveEstimate(saveData as any, editingId);
+  const handleSave = async () => {
+    const payload = { type: "ai", ...inputs };
+    try {
+      if (editingId) {
+        await apiUpdateEstimate(editingId, payload);
+        setEditingId(null);
+        toast({ title: "Salvo!", description: "Estimativa atualizada com sucesso." });
+      } else {
+        await apiSaveEstimate(payload);
+        toast({ title: "Salvo!", description: "Estimativa salva com sucesso." });
+      }
       setSavedKey((k) => k + 1);
-      setEditingId(null);
-      toast({ title: "Salvo!", description: "Estimativa atualizada com sucesso." });
-      return;
+    } catch (err: any) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
     }
-
-    const duplicate = findDuplicate({ ...saveData, nomeAutomacao: inputs.nomeAgente } as any);
-    if (duplicate) {
-      setPendingOverwriteId(duplicate.id);
-      setOverwriteDialogOpen(true);
-      return;
-    }
-
-    saveEstimate(saveData as any);
-    setSavedKey((k) => k + 1);
-    toast({ title: "Salvo!", description: "Estimativa salva com sucesso." });
-  };
-
-  const handleOverwriteConfirm = () => {
-    if (pendingOverwriteId) {
-      saveEstimate({ _type: "ai", ...inputs, nomeAutomacao: inputs.nomeAgente } as any, pendingOverwriteId);
-    }
-    setSavedKey((k) => k + 1);
-    setPendingOverwriteId(null);
-    setOverwriteDialogOpen(false);
-    toast({ title: "Salvo!", description: "Estimativa sobrescrita com sucesso." });
-  };
-
-  const handleOverwriteCancel = () => {
-    saveEstimate({ _type: "ai", ...inputs, nomeAutomacao: inputs.nomeAgente } as any);
-    setSavedKey((k) => k + 1);
-    setPendingOverwriteId(null);
-    setOverwriteDialogOpen(false);
-    toast({ title: "Salvo!", description: "Nova estimativa salva com sucesso." });
   };
 
   const handleEdit = (savedInputs: any, estimateId: string) => {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { _type, nomeAutomacao, ...rest } = savedInputs;
-    setInputs({ ...DEFAULT_AI_INPUTS, ...rest, nomeAgente: savedInputs.nomeAgente || nomeAutomacao });
+    setInputs({ ...DEFAULT_AI_INPUTS, ...savedInputs });
     setEditingId(estimateId);
     setActiveTab("info");
     toast({ title: "Estimativa carregada", description: "Edite os parâmetros. Ao salvar, o registro será sobrescrito." });
@@ -128,6 +128,12 @@ const AICalculatorForm = () => {
           <Badge className="bg-primary/10 text-primary border-primary/20 text-xs font-display">
             Editando estimativa
           </Badge>
+        )}
+        {user?.role === "admin" && (
+          <Button variant="outline" size="sm" onClick={() => setInputs(AI_MOCK)} className="font-display text-xs text-muted-foreground border-dashed">
+            <FlaskConical className="w-3.5 h-3.5 mr-1.5" />
+            Preencher Teste
+          </Button>
         )}
         <Button variant="outline" size="sm" onClick={handleExport} className="font-display text-xs">
           <Download className="w-3.5 h-3.5 mr-1.5" />
@@ -173,20 +179,6 @@ const AICalculatorForm = () => {
         </TabsContent>
       </Tabs>
 
-      <AlertDialog open={overwriteDialogOpen} onOpenChange={setOverwriteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="font-display">Estimativa duplicada</AlertDialogTitle>
-            <AlertDialogDescription>
-              Já existe uma estimativa salva com o mesmo nome e cliente. Deseja sobrescrever?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={handleOverwriteCancel}>Salvar como nova</AlertDialogCancel>
-            <AlertDialogAction onClick={handleOverwriteConfirm}>Sobrescrever</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 };

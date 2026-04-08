@@ -10,7 +10,6 @@ import {
   FileText,
   Hand,
 } from "lucide-react";
-import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -20,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import ParameterCard from "@/components/ParameterCard";
+import ParameterCard, { NumericInput } from "@/components/ParameterCard";
 import {
   RPAInputs,
   RPAResults,
@@ -111,10 +110,9 @@ const ComplexitySection = ({ inputs, update, results }: Props) => {
       </ParameterCard>
 
       <ParameterCard icon={<AlertCircle className="w-4 h-4" />} title="Casos Incompletos (%)">
-        <Input
-          type="number"
+        <NumericInput
           value={inputs.mediaCasosIncompletos}
-          onChange={(e) => update("mediaCasosIncompletos", Number(e.target.value))}
+          onChange={(v) => update("mediaCasosIncompletos", v)}
           className="bg-muted border-border"
           min={0}
           max={100}
@@ -157,10 +155,9 @@ const ComplexitySection = ({ inputs, update, results }: Props) => {
       </ParameterCard>
 
       <ParameterCard icon={<FileText className="w-4 h-4" />} title="% Dados de Entrada Digital">
-        <Input
-          type="number"
+        <NumericInput
           value={inputs.percentualDigital}
-          onChange={(e) => update("percentualDigital", Number(e.target.value))}
+          onChange={(v) => update("percentualDigital", v)}
           className="bg-muted border-border"
           min={0}
           max={100}

@@ -1,18 +1,8 @@
 import { useState } from "react";
-import { Download, Save } from "lucide-react";
+import { Download, Save, FlaskConical } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import BasicInfoSection from "./rpa/BasicInfoSection";
 import ViabilitySection from "./rpa/ViabilitySection";
@@ -20,17 +10,59 @@ import MetricsSection from "./rpa/MetricsSection";
 import ComplexitySection from "./rpa/ComplexitySection";
 import EstimatePanel from "./rpa/EstimatePanel";
 import ExecutiveDashboard from "./rpa/ExecutiveDashboard";
-import SavedEstimatesTab, { saveEstimate, findDuplicate } from "./rpa/SavedEstimatesTab";
+import SavedEstimatesTab from "./rpa/SavedEstimatesTab";
 import { RPAInputs, calculateRPA, DEFAULT_RPA_INPUTS } from "@/lib/rpa-calculator";
 import { exportToCSV } from "@/lib/export-utils";
+import { useAuth } from "@/context/AuthContext";
+import { apiSaveEstimate, apiUpdateEstimate } from "@/lib/api";
+
+const RPA_MOCK: RPAInputs = {
+  cliente: "TOTVS",
+  area: "Financeiro",
+  responsavel: "Davi Moya",
+  nomeAutomacao: "Conciliação Bancária Automática",
+  passoAPasso: "1. Acessar sistema bancário\n2. Baixar extrato\n3. Comparar com ERP\n4. Lançar diferenças",
+  sistemasUtilizados: "SAP, Internet Banking Itaú",
+  linkEspecificacao: "https://docs.exemplo.com/spec",
+  decisaoRegras: "sim",
+  entradaDados: "digital",
+  mudancaProcesso: "nao",
+  mudancaSistema: "nao",
+  captcha: "nao",
+  frequencia: "diario",
+  volumeTransacoes: 500,
+  tempoMedioTransacao: 3,
+  qtdColaboradores: 4,
+  custoTotalMensal: 25000,
+  cargaHorariaDiaria: 8,
+  mediaDiasMes: 22,
+  mediaErrosHumanos: 5,
+  picosProcesso: "regular",
+  qtdEtapas: "1_50",
+  dificuldadeDecisoes: "simples",
+  mediaCasosIncompletos: 2,
+  qtdAplicacoes: "2_3",
+  citrixVDI: "nao",
+  tiposAcoes: ["leitura", "escrita"],
+  percentualDigital: 90,
+  dadosEscaneados: "nao",
+  percentualEstruturado: "80_mais",
+  documentacao: 8,
+  homologacao: 16,
+  operacaoAssistida: 8,
+  acrescimoHoras: 0,
+  margemPercentual: 15,
+  percentualSustentacao: 5,
+  custoMedioRPA: 200,
+  comentarios: "Dados de teste gerados automaticamente.",
+};
 
 const RPACalculatorForm = () => {
+  const { user } = useAuth();
   const [inputs, setInputs] = useState<RPAInputs>(DEFAULT_RPA_INPUTS);
   const [activeTab, setActiveTab] = useState("info");
   const [savedKey, setSavedKey] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [overwriteDialogOpen, setOverwriteDialogOpen] = useState(false);
-  const [pendingOverwriteId, setPendingOverwriteId] = useState<string | null>(null);
   const results = calculateRPA(inputs);
 
   const update = <K extends keyof RPAInputs>(key: K, value: RPAInputs[K]) =>
@@ -41,37 +73,21 @@ const RPACalculatorForm = () => {
     toast({ title: "Exportado!", description: "Arquivo CSV gerado com sucesso." });
   };
 
-  const handleSave = () => {
-    // If editing, overwrite directly
-    if (editingId) {
-      saveEstimate(inputs, editingId);
+  const handleSave = async () => {
+    const payload = { type: "rpa", ...inputs };
+    try {
+      if (editingId) {
+        await apiUpdateEstimate(editingId, payload);
+        setEditingId(null);
+        toast({ title: "Salvo!", description: "Estimativa atualizada com sucesso." });
+      } else {
+        await apiSaveEstimate(payload);
+        toast({ title: "Salvo!", description: "Estimativa salva com sucesso." });
+      }
       setSavedKey((k) => k + 1);
-      setEditingId(null);
-      toast({ title: "Salvo!", description: "Estimativa atualizada com sucesso." });
-      return;
+    } catch (err: any) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
     }
-
-    // Check for duplicate (same nome + cliente)
-    const duplicate = findDuplicate(inputs);
-    if (duplicate) {
-      setPendingOverwriteId(duplicate.id);
-      setOverwriteDialogOpen(true);
-      return;
-    }
-
-    saveEstimate(inputs);
-    setSavedKey((k) => k + 1);
-    toast({ title: "Salvo!", description: "Estimativa salva com sucesso." });
-  };
-
-  const handleOverwriteConfirm = () => {
-    if (pendingOverwriteId) {
-      saveEstimate(inputs, pendingOverwriteId);
-    }
-    setSavedKey((k) => k + 1);
-    setPendingOverwriteId(null);
-    setOverwriteDialogOpen(false);
-    toast({ title: "Salvo!", description: "Estimativa sobrescrita com sucesso." });
   };
 
   const handleOverwriteCancel = () => {
@@ -98,6 +114,12 @@ const RPACalculatorForm = () => {
           <Badge className="bg-primary/10 text-primary border-primary/20 text-xs font-display">
             Editando estimativa
           </Badge>
+        )}
+        {user?.role === "admin" && (
+          <Button variant="outline" size="sm" onClick={() => setInputs(RPA_MOCK)} className="font-display text-xs text-muted-foreground border-dashed">
+            <FlaskConical className="w-3.5 h-3.5 mr-1.5" />
+            Preencher Teste
+          </Button>
         )}
         <Button variant="outline" size="sm" onClick={handleExport} className="font-display text-xs">
           <Download className="w-3.5 h-3.5 mr-1.5" />
@@ -143,25 +165,6 @@ const RPACalculatorForm = () => {
         </TabsContent>
       </Tabs>
 
-      {/* Overwrite confirmation dialog */}
-      <AlertDialog open={overwriteDialogOpen} onOpenChange={setOverwriteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="font-display">Estimativa duplicada</AlertDialogTitle>
-            <AlertDialogDescription>
-              Já existe uma estimativa salva com o mesmo nome de robô e cliente. Deseja sobrescrever a estimativa existente?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={handleOverwriteCancel}>
-              Salvar como nova
-            </AlertDialogCancel>
-            <AlertDialogAction onClick={handleOverwriteConfirm}>
-              Sobrescrever
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 };

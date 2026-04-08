@@ -9,10 +9,9 @@ import {
   FileText,
   MessageSquare,
 } from "lucide-react";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import ParameterCard from "@/components/ParameterCard";
+import ParameterCard, { NumericInput } from "@/components/ParameterCard";
 import { AIInputs, AIResults } from "@/lib/ai-calculator";
 
 interface Props {
@@ -135,26 +134,26 @@ const AIEstimatePanel = ({ inputs, update, results }: Props) => (
 
     <div className="grid sm:grid-cols-2 gap-4">
       <ParameterCard icon={<FileText className="w-4 h-4" />} title="Horas de Documentação">
-        <Input type="number" value={inputs.documentacao} onChange={(e) => update("documentacao", Number(e.target.value))} className="bg-muted border-border" min={0} />
+        <NumericInput value={inputs.documentacao} onChange={(v) => update("documentacao", v)} className="bg-muted border-border" min={0} />
       </ParameterCard>
       <ParameterCard icon={<FileCheck className="w-4 h-4" />} title="Horas de Homologação">
-        <Input type="number" value={inputs.homologacao} onChange={(e) => update("homologacao", Number(e.target.value))} className="bg-muted border-border" min={0} />
+        <NumericInput value={inputs.homologacao} onChange={(v) => update("homologacao", v)} className="bg-muted border-border" min={0} />
       </ParameterCard>
       <ParameterCard icon={<Wrench className="w-4 h-4" />} title="Horas de Operação Assistida">
-        <Input type="number" value={inputs.operacaoAssistida} onChange={(e) => update("operacaoAssistida", Number(e.target.value))} className="bg-muted border-border" min={0} />
+        <NumericInput value={inputs.operacaoAssistida} onChange={(v) => update("operacaoAssistida", v)} className="bg-muted border-border" min={0} />
       </ParameterCard>
       <ParameterCard icon={<Clock className="w-4 h-4" />} title="Acréscimo em Horas">
-        <Input type="number" value={inputs.acrescimoHoras} onChange={(e) => update("acrescimoHoras", Number(e.target.value))} className="bg-muted border-border" />
+        <NumericInput value={inputs.acrescimoHoras} onChange={(v) => update("acrescimoHoras", v)} className="bg-muted border-border" />
       </ParameterCard>
       <ParameterCard icon={<Gauge className="w-4 h-4" />} title="Margem (%)">
-        <Input type="number" value={inputs.margemPercentual} onChange={(e) => update("margemPercentual", Number(e.target.value))} className="bg-muted border-border" min={0} step={0.1} />
+        <NumericInput value={inputs.margemPercentual} onChange={(v) => update("margemPercentual", v)} className="bg-muted border-border" min={0} step={0.1} />
       </ParameterCard>
       <ParameterCard icon={<FileCheck className="w-4 h-4" />} title="% Horas Convertidas p/ Sustentação">
-        <Input type="number" value={inputs.percentualSustentacao} onChange={(e) => update("percentualSustentacao", Number(e.target.value))} className="bg-muted border-border" min={0} step={0.1} />
+        <NumericInput value={inputs.percentualSustentacao} onChange={(v) => update("percentualSustentacao", v)} className="bg-muted border-border" min={0} step={0.1} />
         <p className="text-xs text-muted-foreground mt-1">Recomendado: 4,5%</p>
       </ParameterCard>
       <ParameterCard icon={<DollarSign className="w-4 h-4" />} title="Custo Médio TCEC (R$)">
-        <Input type="number" value={inputs.custoMedioRPA} onChange={(e) => update("custoMedioRPA", Number(e.target.value))} className="bg-muted border-border" />
+        <NumericInput value={inputs.custoMedioRPA} onChange={(v) => update("custoMedioRPA", v)} className="bg-muted border-border" />
       </ParameterCard>
       <ParameterCard icon={<MessageSquare className="w-4 h-4" />} title="Comentários Adicionais">
         <Textarea value={inputs.comentarios} onChange={(e) => update("comentarios", e.target.value)} placeholder="Observações..." className="bg-muted border-border min-h-[60px]" />

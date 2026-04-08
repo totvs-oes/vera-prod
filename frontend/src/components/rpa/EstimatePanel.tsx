@@ -9,10 +9,9 @@ import {
   FileText,
   MessageSquare,
 } from "lucide-react";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import ParameterCard from "@/components/ParameterCard";
+import ParameterCard, { NumericInput } from "@/components/ParameterCard";
 import { RPAInputs, RPAResults } from "@/lib/rpa-calculator";
 
 interface Props {
@@ -137,49 +136,44 @@ const EstimatePanel = ({ inputs, update, results }: Props) => (
     {/* Adjustable parameters */}
     <div className="grid sm:grid-cols-2 gap-4">
       <ParameterCard icon={<FileText className="w-4 h-4" />} title="Horas de Documentação">
-        <Input
-          type="number"
+        <NumericInput
           value={inputs.documentacao}
-          onChange={(e) => update("documentacao", Number(e.target.value))}
+          onChange={(v) => update("documentacao", v)}
           className="bg-muted border-border"
           min={0}
         />
       </ParameterCard>
 
       <ParameterCard icon={<FileCheck className="w-4 h-4" />} title="Horas de Homologação">
-        <Input
-          type="number"
+        <NumericInput
           value={inputs.homologacao}
-          onChange={(e) => update("homologacao", Number(e.target.value))}
+          onChange={(v) => update("homologacao", v)}
           className="bg-muted border-border"
           min={0}
         />
       </ParameterCard>
 
       <ParameterCard icon={<Wrench className="w-4 h-4" />} title="Horas de Operação Assistida">
-        <Input
-          type="number"
+        <NumericInput
           value={inputs.operacaoAssistida}
-          onChange={(e) => update("operacaoAssistida", Number(e.target.value))}
+          onChange={(v) => update("operacaoAssistida", v)}
           className="bg-muted border-border"
           min={0}
         />
       </ParameterCard>
 
       <ParameterCard icon={<Clock className="w-4 h-4" />} title="Acréscimo em Horas">
-        <Input
-          type="number"
+        <NumericInput
           value={inputs.acrescimoHoras}
-          onChange={(e) => update("acrescimoHoras", Number(e.target.value))}
+          onChange={(v) => update("acrescimoHoras", v)}
           className="bg-muted border-border"
         />
       </ParameterCard>
 
       <ParameterCard icon={<Gauge className="w-4 h-4" />} title="Margem (%)">
-        <Input
-          type="number"
+        <NumericInput
           value={inputs.margemPercentual}
-          onChange={(e) => update("margemPercentual", Number(e.target.value))}
+          onChange={(v) => update("margemPercentual", v)}
           className="bg-muted border-border"
           min={0}
           step={0.1}
@@ -187,10 +181,9 @@ const EstimatePanel = ({ inputs, update, results }: Props) => (
       </ParameterCard>
 
       <ParameterCard icon={<FileCheck className="w-4 h-4" />} title="% Horas Convertidas p/ Sustentação">
-        <Input
-          type="number"
+        <NumericInput
           value={inputs.percentualSustentacao}
-          onChange={(e) => update("percentualSustentacao", Number(e.target.value))}
+          onChange={(v) => update("percentualSustentacao", v)}
           className="bg-muted border-border"
           min={0}
           step={0.1}
@@ -199,10 +192,9 @@ const EstimatePanel = ({ inputs, update, results }: Props) => (
       </ParameterCard>
 
       <ParameterCard icon={<DollarSign className="w-4 h-4" />} title="Custo Médio TCEC (R$)">
-        <Input
-          type="number"
+        <NumericInput
           value={inputs.custoMedioRPA}
-          onChange={(e) => update("custoMedioRPA", Number(e.target.value))}
+          onChange={(v) => update("custoMedioRPA", v)}
           className="bg-muted border-border"
         />
       </ParameterCard>

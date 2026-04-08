@@ -9,7 +9,6 @@ import {
   Database,
   RefreshCw,
 } from "lucide-react";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import {
   Select,
@@ -18,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import ParameterCard from "@/components/ParameterCard";
+import ParameterCard, { NumericInput } from "@/components/ParameterCard";
 import {
   AIInputs,
   AIResults,
@@ -100,10 +99,9 @@ const AIComplexitySection = ({ inputs, update, results }: Props) => (
     </ParameterCard>
 
     <ParameterCard icon={<AlertCircle className="w-4 h-4" />} title="AM. Casos Incompletos (%)">
-      <Input
-        type="number"
+      <NumericInput
         value={inputs.mediaCasosIncompletos}
-        onChange={(e) => update("mediaCasosIncompletos", Number(e.target.value))}
+        onChange={(v) => update("mediaCasosIncompletos", v)}
         className="bg-muted border-border"
         min={0}
         max={100}
@@ -146,10 +144,9 @@ const AIComplexitySection = ({ inputs, update, results }: Props) => (
     </ParameterCard>
 
     <ParameterCard icon={<FileText className="w-4 h-4" />} title="AP. % Dados de Entrada Digital">
-      <Input
-        type="number"
+      <NumericInput
         value={inputs.percentualDigital}
-        onChange={(e) => update("percentualDigital", Number(e.target.value))}
+        onChange={(v) => update("percentualDigital", v)}
         className="bg-muted border-border"
         min={0}
         max={100}
