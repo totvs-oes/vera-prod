@@ -14,6 +14,7 @@ import Pending from "./pages/Pending";
 import Rejected from "./pages/Rejected";
 import ForgotPassword from "./pages/ForgotPassword";
 import ChangePassword from "./pages/ChangePassword";
+import ClientAnalysis from "./pages/ClientAnalysis";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -56,6 +57,15 @@ const App = () => (
               element={
                 <ProtectedRoute adminOnly>
                   <AdminPanel />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/client-analysis"
+              element={
+                <ProtectedRoute>
+                  <ClientAnalysis />
                 </ProtectedRoute>
               }
             />

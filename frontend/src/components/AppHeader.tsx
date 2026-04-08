@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Bot, Shield, LayoutDashboard, LogOut } from 'lucide-react';
+import { Bot, Shield, LayoutDashboard, LogOut, Building2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/context/AuthContext';
 
@@ -35,28 +35,36 @@ const AppHeader = ({ title = 'Calculadora de Viabilidade' }: AppHeaderProps) => 
             {user?.name}
           </span>
 
-          {user?.role === 'admin' && (
-            <>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 px-2.5 gap-1.5 text-xs"
-                onClick={() => navigate('/')}
-              >
-                <LayoutDashboard className="w-3.5 h-3.5" />
-                <span className="hidden sm:block">App</span>
-              </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 px-2.5 gap-1.5 text-xs"
+            onClick={() => navigate('/')}
+          >
+            <LayoutDashboard className="w-3.5 h-3.5" />
+            <span className="hidden sm:block">App</span>
+          </Button>
 
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 px-2.5 gap-1.5 text-xs text-primary hover:text-primary"
-                onClick={() => navigate('/admin')}
-              >
-                <Shield className="w-3.5 h-3.5" />
-                <span className="hidden sm:block">Admin</span>
-              </Button>
-            </>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 px-2.5 gap-1.5 text-xs"
+            onClick={() => navigate('/client-analysis')}
+          >
+            <Building2 className="w-3.5 h-3.5" />
+            <span className="hidden sm:block">Clientes</span>
+          </Button>
+
+          {user?.role === 'admin' && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 px-2.5 gap-1.5 text-xs text-primary hover:text-primary"
+              onClick={() => navigate('/admin')}
+            >
+              <Shield className="w-3.5 h-3.5" />
+              <span className="hidden sm:block">Admin</span>
+            </Button>
           )}
 
           <Button
