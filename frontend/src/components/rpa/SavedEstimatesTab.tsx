@@ -4,6 +4,16 @@ import { Save, Pencil, Trash2, Calendar, Building2, Bot, Filter, User, FolderOpe
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { RPAInputs, RPAResults, calculateRPA, AREA_OPTIONS } from "@/lib/rpa-calculator";
 import { AIInputs, calculateAI } from "@/lib/ai-calculator";
 import { apiGetEstimates, apiDeleteEstimate } from "@/lib/api";
@@ -83,6 +93,7 @@ const SavedEstimatesTab = ({ onEdit }: Props) => {
   const { user } = useAuth();
   const [estimates, setEstimates] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const [filterCliente, setFilterCliente] = useState("");
   const [filterArea, setFilterArea] = useState("");
   const [filterResponsavel, setFilterResponsavel] = useState("");
@@ -95,12 +106,15 @@ const SavedEstimatesTab = ({ onEdit }: Props) => {
       .finally(() => setLoading(false));
   }, []);
 
-  const handleDelete = async (id: string) => {
+  const handleDeleteConfirm = async () => {
+    if (!deleteId) return;
     try {
-      await apiDeleteEstimate(id);
-      setEstimates((prev) => prev.filter((e) => e.id !== id));
+      await apiDeleteEstimate(deleteId);
+      setEstimates((prev) => prev.filter((e) => e.id !== deleteId));
     } catch (err: any) {
       toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally {
+      setDeleteId(null);
     }
   };
 
@@ -265,7 +279,7 @@ const SavedEstimatesTab = ({ onEdit }: Props) => {
                           <Button variant="outline" size="sm" onClick={() => handleEdit(est)} className="font-display text-xs">
                             <Pencil className="w-3.5 h-3.5 mr-1" />Editar
                           </Button>
-                          <Button variant="ghost" size="sm" onClick={() => handleDelete(est.id)} className="text-destructive hover:text-destructive">
+                          <Button variant="ghost" size="sm" onClick={() => setDeleteId(est.id)} className="text-destructive hover:text-destructive">
                             <Trash2 className="w-3.5 h-3.5" />
                           </Button>
                         </>
@@ -278,6 +292,22 @@ const SavedEstimatesTab = ({ onEdit }: Props) => {
           </AnimatePresence>
         </div>
       )}
+      <AlertDialog open={!!deleteId} onOpenChange={(open) => { if (!open) setDeleteId(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display">Excluir estimativa</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja excluir esta estimativa? Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteConfirm} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download, Save, FlaskConical } from "lucide-react";
+import { Download, Save, FlaskConical, PlusCircle } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -115,6 +115,15 @@ const RPACalculatorForm = () => {
             Editando estimativa
           </Badge>
         )}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => { setInputs(DEFAULT_RPA_INPUTS); setEditingId(null); setActiveTab("info"); }}
+          className="font-display text-xs"
+        >
+          <PlusCircle className="w-3.5 h-3.5 mr-1.5" />
+          Nova Estimativa
+        </Button>
         {user?.role === "admin" && (
           <Button variant="outline" size="sm" onClick={() => setInputs(RPA_MOCK)} className="font-display text-xs text-muted-foreground border-dashed">
             <FlaskConical className="w-3.5 h-3.5 mr-1.5" />
