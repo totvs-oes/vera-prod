@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Building2, TrendingUp, Clock, DollarSign, Users, AlertTriangle,
-  BarChart3, CheckSquare, Square, ChevronDown, Info, Download,
+  BarChart3, CheckSquare, Square, ChevronDown, Info, Download, Loader2,
 } from "lucide-react";
 import {
   ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -17,9 +17,10 @@ import {
   Collapsible, CollapsibleContent, CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import AppHeader from "@/components/AppHeader";
-import { apiGetEstimates } from "@/lib/api";
+import { apiGetEstimates, apiUpdateEstimate } from "@/lib/api";
 import { calculateRPA } from "@/lib/rpa-calculator";
 import { calculateAI } from "@/lib/ai-calculator";
+import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/hooks/use-toast";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -137,10 +138,13 @@ function StatCard({ icon, label, value, sub }: { icon: React.ReactNode; label: s
 
 const ClientAnalysis = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [allEstimates, setAllEstimates] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedCliente, setSelectedCliente] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [recorrenteDisplay, setRecorrenteDisplay] = useState<Record<string, string>>({});
+  const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
   const chartRef = useRef<HTMLDivElement>(null);
 
   const exportChart = () => {
@@ -220,14 +224,17 @@ const ClientAnalysis = () => {
   const enriched = useMemo(() => {
     return clienteEstimates.map((row) => {
       const inputs = dbRowToInputs(row);
-      const results = row.type === "ai" ? calculateAI(inputs) : calculateRPA(inputs);
+      const overrideStr = recorrenteDisplay[row.id];
+      const custoRecorrente = overrideStr !== undefined ? (Number(overrideStr) || 0) : inputs.custoMedioRPA;
+      const modifiedInputs = { ...inputs, custoMedioRPA: custoRecorrente };
+      const results = row.type === "ai" ? calculateAI(modifiedInputs) : calculateRPA(modifiedInputs);
       const horas = typeof results.propostaHoras === "number" ? results.propostaHoras : 0;
-      const investimentoAnual = Number(row.custo_medio_rpa ?? 0) * 12;
+      const investimentoAnual = custoRecorrente * 12;
       const roi = investimentoAnual > 0 ? ((results.beneficiosAnuais - investimentoAnual) / investimentoAnual) * 100 : 0;
       const fteToBe = results.fteInvestido * (1 - results.percentualAutomacao);
-      return { row, inputs, results, horas, investment: investimentoAnual, roi, fteToBe };
+      return { row, inputs: modifiedInputs, results, horas, investment: investimentoAnual, roi, fteToBe, custoRecorrente };
     });
-  }, [clienteEstimates]);
+  }, [clienteEstimates, recorrenteDisplay]);
 
   // aggregate only selected
   const agg = useMemo(() => {
@@ -263,6 +270,22 @@ const ClientAnalysis = () => {
         };
       });
   }, [enriched, selected]);
+
+  const handleRecorrenteSave = async (row: any, inputs: any) => {
+    const id = row.id;
+    setSavingIds((prev) => new Set(prev).add(id));
+    try {
+      await apiUpdateEstimate(id, { ...inputs, type: row.type });
+      setAllEstimates((prev) =>
+        prev.map((e) => e.id === id ? { ...e, custo_medio_rpa: inputs.custoMedioRPA } : e)
+      );
+      toast({ title: "Salvo", description: "Valor recorrente atualizado com sucesso." });
+    } catch (err: any) {
+      toast({ title: "Erro ao salvar", description: err.message ?? "Não foi possível salvar.", variant: "destructive" });
+    } finally {
+      setSavingIds((prev) => { const s = new Set(prev); s.delete(id); return s; });
+    }
+  };
 
   return (
     <div className="min-h-screen grid-bg flex flex-col">
@@ -465,6 +488,7 @@ const ClientAnalysis = () => {
                           <th className="text-left py-2 pr-4">Nome</th>
                           <th className="text-left py-2 pr-4">Tipo</th>
                           <th className="text-right py-2 pr-4">Horas</th>
+                          <th className="text-right py-2 pr-4">Val. Recorrente/Mês</th>
                           <th className="text-right py-2 pr-4">Recorrência Anual</th>
                           <th className="text-right py-2 pr-4">Retorno Anual</th>
                           <th className="text-right py-2 pr-4">ROI %</th>
@@ -475,8 +499,11 @@ const ClientAnalysis = () => {
                         </tr>
                       </thead>
                       <tbody>
-                        {enriched.map(({ row, results, horas, investment, roi, fteToBe }) => {
+                        {enriched.map(({ row, inputs, results, horas, investment, roi, fteToBe, custoRecorrente }) => {
                           const isSelected = selected.has(row.id);
+                          const isSaving = savingIds.has(row.id);
+                          const isOwner = row.created_by === user?.id;
+                          const displayVal = recorrenteDisplay[row.id] ?? String(row.custo_medio_rpa ?? 0);
                           return (
                             <tr
                               key={row.id}
@@ -489,6 +516,23 @@ const ClientAnalysis = () => {
                                 </Badge>
                               </td>
                               <td className="py-2 pr-4 text-right">{fmt(horas)}h</td>
+                              <td className="py-2 pr-4 text-right">
+                                <div className="flex items-center justify-end gap-1">
+                                  {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    disabled={!isOwner || isSaving}
+                                    value={displayVal}
+                                    onChange={(e) =>
+                                      setRecorrenteDisplay((prev) => ({ ...prev, [row.id]: e.target.value }))
+                                    }
+                                    onBlur={() => handleRecorrenteSave(row, inputs)}
+                                    title={isOwner ? "Editar valor recorrente mensal" : "Apenas o criador pode editar"}
+                                    className={`w-28 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
+                                  />
+                                </div>
+                              </td>
                               <td className="py-2 pr-4 text-right">{fmtR(investment)}</td>
                               <td className="py-2 pr-4 text-right text-green-400">{fmtR(results.beneficiosAnuais)}</td>
                               <td className="py-2 pr-4 text-right font-semibold" style={{ color: paybackColor(results.paybackEstimado) }}>
@@ -510,6 +554,7 @@ const ClientAnalysis = () => {
                         <tr className="border-t-2 border-border font-bold text-foreground">
                           <td className="py-2 pr-4" colSpan={2}>Total selecionados</td>
                           <td className="py-2 pr-4 text-right">{fmt(agg.totalHoras)}h</td>
+                          <td className="py-2 pr-4 text-right text-muted-foreground">—</td>
                           <td className="py-2 pr-4 text-right">{fmtR(agg.totalInvestment)}</td>
                           <td className="py-2 pr-4 text-right text-green-400">{fmtR(agg.totalAnual)}</td>
                           <td className="py-2 pr-4 text-right" style={{ color: paybackColor(agg.avgPayback) }}>{fmtPct(agg.roiTotal)}</td>
