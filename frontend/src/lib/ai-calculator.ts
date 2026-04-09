@@ -359,9 +359,10 @@ export function calculateAI(inputs: AIInputs): AIResults {
   const beneficiosMensais = (custoMedioEnvolvidos * percentualAutomacao * fteInvestido) + custoRetrabalho;
   const beneficiosAnuais = beneficiosMensais * 12;
 
+  // Payback Estimado = (Recorrente Anual / Retorno Anual) * 12
   let paybackEstimado = 0;
-  if (typeof propostaHoras === "number" && beneficiosMensais > 0) {
-    paybackEstimado = (inputs.custoMedioRPA * propostaHoras) / beneficiosMensais;
+  if (beneficiosAnuais > 0) {
+    paybackEstimado = (inputs.custoMedioRPA * 12 / beneficiosAnuais) * 12;
   }
 
   return {

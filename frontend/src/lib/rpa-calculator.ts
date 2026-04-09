@@ -424,10 +424,10 @@ export function calculateRPA(inputs: RPAInputs): RPAResults {
   // BO: Estimativa de Retorno Anual = BN * 12
   const beneficiosAnuais = beneficiosMensais * 12;
 
-  // BS: Payback Estimado = (BR * BH) / BN
+  // BS: Payback Estimado = (Recorrente Anual / Retorno Anual) * 12
   let paybackEstimado = 0;
-  if (typeof propostaHoras === "number" && beneficiosMensais > 0) {
-    paybackEstimado = (inputs.custoMedioRPA * propostaHoras) / beneficiosMensais;
+  if (beneficiosAnuais > 0) {
+    paybackEstimado = (inputs.custoMedioRPA * 12 / beneficiosAnuais) * 12;
   }
 
   return {
