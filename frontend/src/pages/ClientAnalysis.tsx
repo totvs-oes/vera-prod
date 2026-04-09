@@ -302,18 +302,20 @@ const ClientAnalysis = () => {
         </div>
 
         {/* Client selector */}
-        <div className="glass-card p-5 max-w-sm">
+        <div className="flex flex-col items-center text-center">
           <label className="text-xs font-display uppercase tracking-widest text-muted-foreground mb-2 block">Cliente</label>
-          <Select value={selectedCliente} onValueChange={setSelectedCliente} disabled={loading}>
-            <SelectTrigger className="bg-muted border-border">
-              <SelectValue placeholder={loading ? "Carregando..." : "Selecione o cliente..."} />
-            </SelectTrigger>
-            <SelectContent>
-              {clienteOptions.map((c) => (
-                <SelectItem key={c} value={c}>{c}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="w-full max-w-sm">
+            <Select value={selectedCliente} onValueChange={setSelectedCliente} disabled={loading}>
+              <SelectTrigger className="bg-muted border-border">
+                <SelectValue placeholder={loading ? "Carregando..." : "Selecione o cliente..."} />
+              </SelectTrigger>
+              <SelectContent>
+                {clienteOptions.map((c) => (
+                  <SelectItem key={c} value={c}>{c}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
         {selectedCliente && clienteEstimates.length === 0 && (
