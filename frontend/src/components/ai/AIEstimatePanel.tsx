@@ -152,8 +152,9 @@ const AIEstimatePanel = ({ inputs, update, results }: Props) => (
         <NumericInput value={inputs.percentualSustentacao} onChange={(v) => update("percentualSustentacao", v)} className="bg-muted border-border" min={0} step={0.1} />
         <p className="text-xs text-muted-foreground mt-1">Recomendado: 4,5%</p>
       </ParameterCard>
-      <ParameterCard icon={<DollarSign className="w-4 h-4" />} title="Custo Médio TCEC (R$)">
+      <ParameterCard icon={<DollarSign className="w-4 h-4" />} title="Valor Recorrente Da Automação (Mensal)">
         <NumericInput value={inputs.custoMedioRPA} onChange={(v) => update("custoMedioRPA", v)} className="bg-muted border-border" />
+        <p className="text-xs text-muted-foreground mt-1">Usado como investimento anual na análise de clientes (× 12)</p>
       </ParameterCard>
       <ParameterCard icon={<MessageSquare className="w-4 h-4" />} title="Comentários Adicionais">
         <Textarea value={inputs.comentarios} onChange={(e) => update("comentarios", e.target.value)} placeholder="Observações..." className="bg-muted border-border min-h-[60px]" />

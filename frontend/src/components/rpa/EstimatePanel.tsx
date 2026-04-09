@@ -191,12 +191,13 @@ const EstimatePanel = ({ inputs, update, results }: Props) => (
         <p className="text-xs text-muted-foreground mt-1">Recomendado: 4,5%</p>
       </ParameterCard>
 
-      <ParameterCard icon={<DollarSign className="w-4 h-4" />} title="Custo Médio TCEC (R$)">
+      <ParameterCard icon={<DollarSign className="w-4 h-4" />} title="Valor Recorrente Da Automação (Mensal)">
         <NumericInput
           value={inputs.custoMedioRPA}
           onChange={(v) => update("custoMedioRPA", v)}
           className="bg-muted border-border"
         />
+        <p className="text-xs text-muted-foreground mt-1">Usado como investimento anual na análise de clientes (× 12)</p>
       </ParameterCard>
 
       <ParameterCard icon={<MessageSquare className="w-4 h-4" />} title="Comentários Adicionais">

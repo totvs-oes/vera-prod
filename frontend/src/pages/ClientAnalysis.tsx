@@ -222,10 +222,10 @@ const ClientAnalysis = () => {
       const inputs = dbRowToInputs(row);
       const results = row.type === "ai" ? calculateAI(inputs) : calculateRPA(inputs);
       const horas = typeof results.propostaHoras === "number" ? results.propostaHoras : 0;
-      const investment = horas * Number(row.custo_medio_rpa ?? 200);
-      const roi = investment > 0 ? ((results.beneficiosAnuais - investment) / investment) * 100 : 0;
+      const investimentoAnual = Number(row.custo_medio_rpa ?? 0) * 12;
+      const roi = investimentoAnual > 0 ? ((results.beneficiosAnuais - investimentoAnual) / investimentoAnual) * 100 : 0;
       const fteToBe = results.fteInvestido * (1 - results.percentualAutomacao);
-      return { row, inputs, results, horas, investment, roi, fteToBe };
+      return { row, inputs, results, horas, investment: investimentoAnual, roi, fteToBe };
     });
   }, [clienteEstimates]);
 
@@ -365,7 +365,7 @@ const ClientAnalysis = () => {
                     icon={<Clock className="w-4 h-4" />}
                     label="Total de Horas"
                     value={`${fmt(agg.totalHoras)}h`}
-                    sub={`Investimento: ${fmtR(agg.totalInvestment)}`}
+                    sub={`Recorrência anual: ${fmtR(agg.totalInvestment)}`}
                   />
                   <StatCard
                     icon={<TrendingUp className="w-4 h-4" />}
@@ -465,7 +465,7 @@ const ClientAnalysis = () => {
                           <th className="text-left py-2 pr-4">Nome</th>
                           <th className="text-left py-2 pr-4">Tipo</th>
                           <th className="text-right py-2 pr-4">Horas</th>
-                          <th className="text-right py-2 pr-4">Investimento</th>
+                          <th className="text-right py-2 pr-4">Recorrência Anual</th>
                           <th className="text-right py-2 pr-4">Retorno Anual</th>
                           <th className="text-right py-2 pr-4">ROI %</th>
                           <th className="text-right py-2 pr-4">Payback</th>
