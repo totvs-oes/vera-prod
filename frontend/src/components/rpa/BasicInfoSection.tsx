@@ -26,6 +26,8 @@ interface Props {
   update: <K extends keyof RPAInputs>(key: K, value: RPAInputs[K]) => void;
 }
 
+const toTitleCase = (str: string) => str.replace(/\b\w/g, (c) => c.toUpperCase());
+
 const BasicInfoSection = ({ inputs, update }: Props) => {
   const [areaOpen, setAreaOpen] = useState(false);
 
@@ -35,6 +37,7 @@ const BasicInfoSection = ({ inputs, update }: Props) => {
         <Input
           value={inputs.cliente}
           onChange={(e) => update("cliente", e.target.value)}
+          onBlur={(e) => update("cliente", toTitleCase(e.target.value.trim()))}
           placeholder="Nome do cliente"
           className="bg-muted border-border"
         />
@@ -98,6 +101,7 @@ const BasicInfoSection = ({ inputs, update }: Props) => {
         <Input
           value={inputs.responsavel}
           onChange={(e) => update("responsavel", e.target.value)}
+          onBlur={(e) => update("responsavel", toTitleCase(e.target.value.trim()))}
           placeholder="Nome do responsável"
           className="bg-muted border-border"
         />

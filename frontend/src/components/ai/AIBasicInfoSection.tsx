@@ -33,6 +33,8 @@ interface Props {
   update: <K extends keyof AIInputs>(key: K, value: AIInputs[K]) => void;
 }
 
+const toTitleCase = (str: string) => str.replace(/\b\w/g, (c) => c.toUpperCase());
+
 const AIBasicInfoSection = ({ inputs, update }: Props) => {
   const [areaOpen, setAreaOpen] = useState(false);
 
@@ -42,6 +44,7 @@ const AIBasicInfoSection = ({ inputs, update }: Props) => {
         <Input
           value={inputs.cliente}
           onChange={(e) => update("cliente", e.target.value)}
+          onBlur={(e) => update("cliente", toTitleCase(e.target.value.trim()))}
           placeholder="Nome do cliente"
           className="bg-muted border-border"
         />
@@ -102,6 +105,7 @@ const AIBasicInfoSection = ({ inputs, update }: Props) => {
         <Input
           value={inputs.responsavel}
           onChange={(e) => update("responsavel", e.target.value)}
+          onBlur={(e) => update("responsavel", toTitleCase(e.target.value.trim()))}
           placeholder="Nome do responsável"
           className="bg-muted border-border"
         />
