@@ -42,7 +42,7 @@ const AppHeader = ({ title = 'Calculadora de Viabilidade' }: AppHeaderProps) => 
             onClick={() => navigate('/')}
           >
             <LayoutDashboard className="w-3.5 h-3.5" />
-            <span className="hidden sm:block">App</span>
+            <span className="hidden sm:block">Calculadora de Viabilidade</span>
           </Button>
 
           <Button
@@ -52,7 +52,7 @@ const AppHeader = ({ title = 'Calculadora de Viabilidade' }: AppHeaderProps) => 
             onClick={() => navigate('/client-analysis')}
           >
             <Building2 className="w-3.5 h-3.5" />
-            <span className="hidden sm:block">Clientes</span>
+            <span className="hidden sm:block">Painel Executivo</span>
           </Button>
 
           {user?.role === 'admin' && (
