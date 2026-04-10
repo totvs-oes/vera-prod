@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   Building2, TrendingUp, Clock, DollarSign, Users, AlertTriangle,
   BarChart3, CheckSquare, Square, ChevronDown, Info, Loader2, Download,
+  ArrowUpDown, ArrowUp, ArrowDown,
 } from "lucide-react";
 import {
   ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -145,6 +146,17 @@ const ClientAnalysis = () => {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [recorrenteDisplay, setRecorrenteDisplay] = useState<Record<string, string>>({});
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
+  const [sortCol, setSortCol] = useState<string | null>(null);
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+
+  const handleSort = (col: string) => {
+    if (sortCol === col) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortCol(col);
+      setSortDir("asc");
+    }
+  };
 
   useEffect(() => {
     apiGetEstimates()
@@ -228,6 +240,29 @@ const ClientAnalysis = () => {
         };
       });
   }, [enriched, selected]);
+
+  const sortedEnriched = useMemo(() => {
+    if (!sortCol) return enriched;
+    return [...enriched].sort((a, b) => {
+      let av: number | string = 0;
+      let bv: number | string = 0;
+      switch (sortCol) {
+        case "nome":        av = a.row.nome ?? ""; bv = b.row.nome ?? ""; break;
+        case "tipo":        av = a.row.type ?? ""; bv = b.row.type ?? ""; break;
+        case "horas":       av = a.horas; bv = b.horas; break;
+        case "recorrente":  av = a.custoRecorrente; bv = b.custoRecorrente; break;
+        case "anual":       av = a.investment; bv = b.investment; break;
+        case "retorno":     av = a.results.beneficiosAnuais; bv = b.results.beneficiosAnuais; break;
+        case "roi":         av = a.roi; bv = b.roi; break;
+        case "payback":     av = a.results.paybackEstimado; bv = b.results.paybackEstimado; break;
+        case "fteasis":     av = a.results.fteInvestido; bv = b.results.fteInvestido; break;
+        case "ftetobe":     av = a.fteToBe; bv = b.fteToBe; break;
+        case "retrabalho":  av = a.results.custoRetrabalho; bv = b.results.custoRetrabalho; break;
+      }
+      if (typeof av === "string") return sortDir === "asc" ? av.localeCompare(bv as string) : (bv as string).localeCompare(av);
+      return sortDir === "asc" ? (av as number) - (bv as number) : (bv as number) - (av as number);
+    });
+  }, [enriched, sortCol, sortDir]);
 
   const exportCSV = () => {
     const items = enriched
@@ -454,21 +489,38 @@ const ClientAnalysis = () => {
                     <table className="w-full text-xs">
                       <thead>
                         <tr className="border-b border-border text-muted-foreground font-display uppercase tracking-wider">
-                          <th className="text-left py-2 pr-4">Nome</th>
-                          <th className="text-left py-2 pr-4">Tipo</th>
-                          <th className="text-right py-2 pr-4">Horas</th>
-                          <th className="text-right py-2 pr-4">Val. Recorrente/Mês</th>
-                          <th className="text-right py-2 pr-4">Recorrência Anual</th>
-                          <th className="text-right py-2 pr-4">Retorno Anual</th>
-                          <th className="text-right py-2 pr-4">ROI %</th>
-                          <th className="text-right py-2 pr-4">Payback</th>
-                          <th className="text-right py-2 pr-4">FTE As Is</th>
-                          <th className="text-right py-2 pr-4">FTE To Be</th>
-                          <th className="text-right py-2">Retrabalho</th>
+                          {([
+                            { key: "nome",      label: "Nome",               align: "left"  },
+                            { key: "tipo",      label: "Tipo",               align: "left"  },
+                            { key: "horas",     label: "Horas",              align: "right" },
+                            { key: "recorrente",label: "Val. Recorrente/Mês",align: "right" },
+                            { key: "anual",     label: "Recorrência Anual",  align: "right" },
+                            { key: "retorno",   label: "Retorno Anual",      align: "right" },
+                            { key: "roi",       label: "ROI %",              align: "right" },
+                            { key: "payback",   label: "Payback",            align: "right" },
+                            { key: "fteasis",   label: "FTE As Is",          align: "right" },
+                            { key: "ftetobe",   label: "FTE To Be",          align: "right" },
+                            { key: "retrabalho",label: "Retrabalho",         align: "right" },
+                          ] as { key: string; label: string; align: "left" | "right" }[]).map(({ key, label, align }) => {
+                            const Icon = sortCol === key ? (sortDir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
+                            return (
+                              <th
+                                key={key}
+                                className={`py-2 pr-4 text-${align} cursor-pointer select-none hover:text-foreground transition-colors`}
+                                onClick={() => handleSort(key)}
+                              >
+                                <span className="inline-flex items-center gap-1">
+                                  {align === "right" && <Icon className="w-3 h-3 shrink-0" />}
+                                  {label}
+                                  {align === "left" && <Icon className="w-3 h-3 shrink-0" />}
+                                </span>
+                              </th>
+                            );
+                          })}
                         </tr>
                       </thead>
                       <tbody>
-                        {enriched.map(({ row, inputs, results, horas, investment, roi, fteToBe, custoRecorrente }) => {
+                        {sortedEnriched.map(({ row, inputs, results, horas, investment, roi, fteToBe, custoRecorrente }) => {
                           const isSelected = selected.has(row.id);
                           const isSaving = savingIds.has(row.id);
                           const isOwner = row.created_by === user?.id;
