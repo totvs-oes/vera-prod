@@ -18,7 +18,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
       `SELECT id, type, label, ord, active, created_at
        FROM lookup_items
        WHERE type = $1 AND active = TRUE
-       ORDER BY ord ASC, label ASC`,
+       ORDER BY label ASC`,
       [type]
     );
     res.json(result.rows);
