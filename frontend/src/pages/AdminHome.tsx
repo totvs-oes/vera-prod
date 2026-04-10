@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { LayoutDashboard, Shield, ArrowRight } from 'lucide-react';
-import AppHeader from '@/components/AppHeader';
+import AppLayout from '@/components/AppLayout';
 import { useAuth } from '@/context/AuthContext';
 
 const AdminHome = () => {
@@ -8,9 +8,7 @@ const AdminHome = () => {
   const { user } = useAuth();
 
   return (
-    <div className="min-h-screen grid-bg flex flex-col">
-      <AppHeader />
-
+    <AppLayout>
       <main className="flex-1 flex items-center justify-center px-4 py-12">
         <div className="w-full max-w-lg space-y-8">
           {/* Saudação */}
@@ -62,7 +60,7 @@ const AdminHome = () => {
           </div>
         </div>
       </main>
-    </div>
+    </AppLayout>
   );
 };
 

@@ -9,16 +9,14 @@ import {
 } from "@/components/ui/select";
 import RPACalculatorForm from "@/components/RPACalculatorForm";
 import AICalculatorForm from "@/components/AICalculatorForm";
-import AppHeader from "@/components/AppHeader";
+import AppLayout from "@/components/AppLayout";
 
 const Index = () => {
   const [automationType, setAutomationType] = useState<string>("");
 
   return (
-    <div className="min-h-screen grid-bg flex flex-col">
-      <AppHeader />
-
-      <div className="max-w-6xl mx-auto w-full px-4 py-12 space-y-10 flex-1">
+    <AppLayout>
+      <div className="max-w-6xl mx-auto w-full px-4 py-12 space-y-10">
         <header className="space-y-3 text-center">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-primary/30 bg-primary/5 text-primary text-xs font-display tracking-wider uppercase">
             <Bot className="w-3.5 h-3.5" />
@@ -79,7 +77,7 @@ const Index = () => {
           Assessment baseado em metodologia de mensuração de esforço
         </footer>
       </div>
-    </div>
+    </AppLayout>
   );
 };
 

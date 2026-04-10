@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   Building2, TrendingUp, Clock, DollarSign, Users, AlertTriangle,
   BarChart3, CheckSquare, Square, ChevronDown, Info, Loader2, Download,
@@ -17,7 +16,7 @@ import {
 import {
   Collapsible, CollapsibleContent, CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import AppHeader from "@/components/AppHeader";
+import AppLayout from "@/components/AppLayout";
 import { apiGetEstimates, apiUpdateEstimate } from "@/lib/api";
 import { exportAIBatchToCSV } from "@/lib/export-utils";
 import { calculateRPA } from "@/lib/rpa-calculator";
@@ -138,7 +137,6 @@ function StatCard({ icon, label, value, sub }: { icon: React.ReactNode; label: s
 // ── page ──────────────────────────────────────────────────────────────────────
 
 const ClientAnalysis = () => {
-  const navigate = useNavigate();
   const { user } = useAuth();
   const [allEstimates, setAllEstimates] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -288,10 +286,8 @@ const ClientAnalysis = () => {
   };
 
   return (
-    <div className="min-h-screen grid-bg flex flex-col">
-      <AppHeader title="Análise por Cliente" />
-
-      <div className="max-w-7xl mx-auto w-full px-4 py-10 space-y-8 flex-1">
+    <AppLayout>
+      <div className="max-w-7xl mx-auto w-full px-4 py-10 space-y-8">
         {/* Header */}
         <div className="space-y-1 text-center">
           <div className="flex items-center justify-center gap-2 text-primary">
@@ -628,7 +624,7 @@ const ClientAnalysis = () => {
           </div>
         )}
       </div>
-    </div>
+    </AppLayout>
   );
 };
 

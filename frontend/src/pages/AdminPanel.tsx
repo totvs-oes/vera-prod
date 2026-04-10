@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
-import AppHeader from '@/components/AppHeader';
+import AppLayout from '@/components/AppLayout';
 
 interface UserRow {
   id: string;
@@ -147,9 +147,7 @@ const AdminPanel = () => {
   const rest = users.filter((u) => u.status !== 'pending');
 
   return (
-    <div className="min-h-screen grid-bg flex flex-col">
-      <AppHeader title="Painel Admin" />
-
+    <AppLayout>
       <div className="max-w-4xl mx-auto w-full px-4 py-10 space-y-8">
         <div className="flex items-center justify-between">
           <h1 className="text-lg font-bold glow-text">Gerenciar usuários</h1>
@@ -236,7 +234,7 @@ const AdminPanel = () => {
           )}
         </section>
       </div>
-    </div>
+    </AppLayout>
   );
 };
 

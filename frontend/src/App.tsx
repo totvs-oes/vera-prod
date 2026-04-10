@@ -15,6 +15,7 @@ import Rejected from "./pages/Rejected";
 import ForgotPassword from "./pages/ForgotPassword";
 import ChangePassword from "./pages/ChangePassword";
 import ClientAnalysis from "./pages/ClientAnalysis";
+import Cadastros from "./pages/Cadastros";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -66,6 +67,15 @@ const App = () => (
               element={
                 <ProtectedRoute>
                   <ClientAnalysis />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/cadastros"
+              element={
+                <ProtectedRoute>
+                  <Cadastros />
                 </ProtectedRoute>
               }
             />
