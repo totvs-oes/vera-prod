@@ -14,6 +14,7 @@ import SavedEstimatesTab from "./rpa/SavedEstimatesTab";
 import { AIInputs, calculateAI, DEFAULT_AI_INPUTS } from "@/lib/ai-calculator";
 import { useAuth } from "@/context/AuthContext";
 import { apiSaveEstimate, apiUpdateEstimate } from "@/lib/api";
+import { exportAIToCSV } from "@/lib/export-utils";
 
 const AI_MOCK: AIInputs = {
   cliente: "TOTVS",
@@ -68,32 +69,7 @@ const AICalculatorForm = () => {
     setInputs((prev) => ({ ...prev, [key]: value }));
 
   const handleExport = () => {
-    // Simple CSV export for AI
-    const rows: string[][] = [
-      ["PARÂMETRO", "VALOR"],
-      ["Tipo", "LYNN - Inteligência Artificial"],
-      ["Cliente", inputs.cliente],
-      ["Área", inputs.area],
-      ["Responsável", inputs.responsavel],
-      ["Nome do Agente", inputs.nomeAgente],
-      ["Viabilidade", results.viabilidade],
-      ["% Automação", `${(results.percentualAutomacao * 100).toFixed(2)}%`],
-      ["% Esforço", `${(results.percentualEsforco * 100).toFixed(2)}%`],
-      ["Esforço", results.esforco],
-      ["Proposta de Horas", String(typeof results.propostaHoras === "number" ? results.propostaHoras.toFixed(2) : results.propostaHoras)],
-      ["Retorno Mensal", `R$ ${results.beneficiosMensais.toFixed(2)}`],
-      ["Retorno Anual", `R$ ${results.beneficiosAnuais.toFixed(2)}`],
-      ["Payback", `${results.paybackEstimado.toFixed(2)} meses`],
-    ];
-    const csvContent = rows.map((row) => row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(";")).join("\n");
-    const BOM = "\uFEFF";
-    const blob = new Blob([BOM + csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `DTA_AI_${inputs.nomeAgente || "Assessment"}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    exportAIToCSV(inputs, results);
     toast({ title: "Exportado!", description: "Arquivo CSV gerado com sucesso." });
   };
 

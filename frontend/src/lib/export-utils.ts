@@ -1,4 +1,5 @@
-import { RPAInputs, RPAResults, FREQUENCIA_OPTIONS, DECISAO_OPTIONS, ENTRADA_DADOS_OPTIONS, ESTABILIDADE_OPTIONS, PICOS_OPTIONS, ETAPAS_OPTIONS, DIFICULDADE_OPTIONS, APLICACOES_OPTIONS, TIPOS_ACOES_OPTIONS } from "./rpa-calculator";
+import { RPAInputs, RPAResults, FREQUENCIA_OPTIONS, DECISAO_OPTIONS, ENTRADA_DADOS_OPTIONS, ESTABILIDADE_OPTIONS, PICOS_OPTIONS, ETAPAS_OPTIONS, DIFICULDADE_OPTIONS, APLICACOES_OPTIONS, TIPOS_ACOES_OPTIONS, ESCANEADOS_OPTIONS } from "./rpa-calculator";
+import { AIInputs, AIResults, PADRAO_ERP_OPTIONS, RACIOCINIO_OPTIONS, AI_APRENDIZADO_OPTIONS, AI_ETAPAS_OPTIONS, AI_DIFICULDADE_OPTIONS, AI_APLICACOES_OPTIONS, AI_APIS_OPTIONS, AI_NAO_ESTRUTURADO_OPTIONS } from "./ai-calculator";
 
 function getLabel(options: { value: string; label: string }[], value: string): string {
   return options.find((o) => o.value === value)?.label ?? value;
@@ -99,6 +100,180 @@ export function exportToCSV(inputs: RPAInputs, results: RPAResults) {
     ? `DTA_${inputs.nomeAutomacao.replace(/\s+/g, "_")}.csv`
     : "DTA_RPA_Assessment.csv";
   link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export function exportAIToCSV(inputs: AIInputs, results: AIResults) {
+  const lbl = (opts: { value: string; label: string }[], v: string) =>
+    opts.find((o) => o.value === v)?.label ?? v;
+
+  const propostaNum = typeof results.propostaHoras === "number" ? results.propostaHoras : null;
+  const sustentacaoNum = typeof results.horasSustentacao === "number" ? results.horasSustentacao : "";
+  const semanas = propostaNum !== null ? Math.ceil(propostaNum / 40) : "";
+
+  const headers = [
+    "Link da Especificação Funcional",
+    "Área / Departamento",
+    "Responsável Pelo Levantamento - TOTVS",
+    "Nome do Agente",
+    "Padrão do ERP?",
+    "Sistemas Utilizados",
+    "Passo a Passo",
+    "Nível de Raciocínio Necessário",
+    "Entrada de Dados",
+    "Estabilidade do Processo",
+    "Estabilidade dos Sistemas",
+    "Necessidade de autenticação avançada?",
+    "Recomendação CAPTCHA",
+    "Resultado Raciocínio",
+    "Resultado Entrada de Dados",
+    "Resultado Estab Processo",
+    "Resultado Estab Sistemas",
+    "Viabilidade",
+    "Resultado da Viabilidade",
+    "Frequência do Processo",
+    "Volume de Transações",
+    "Tempo Médio por Transação (min)",
+    "Quantidade de Colaboradores",
+    "Custo Total Mensal da Área (R$ > Com Fator K)",
+    "Média de Erros Humanos (%)",
+    "Carga Horária Diária",
+    "Média de Dias Úteis no Mês",
+    "Custo de Retrabalho",
+    "Horas Investidas",
+    "Custo Médio dos Envolvidos",
+    "Correção Dias",
+    "FTE Investido",
+    "Custo da Transação",
+    "Transações Por FTE",
+    "Custo Por FTE",
+    "Necessita Aprendizado Contínuo?",
+    "Quantidade de Etapas",
+    "Dificuldade das Decisões",
+    "Casos Incompletos (%)",
+    "Nº de Aplicações / Sistemas",
+    "APIs e Serviços Externos Integrados",
+    "% Dados de Entrada Digital",
+    "Dados Escaneados (OCR)",
+    "% de Dados Não Estruturados no Processo (tratáveis por LLM)",
+    "Resultado Aprendizado Contínuo",
+    "Resultado Etapas",
+    "Resultado Dificuldade das Decisões",
+    "Resultado Nº de Aplicações / Sistemas",
+    "Resultado APIs / Integração",
+    "Resultado Dados Escaneados",
+    "Resultado % Dados Não Estruturados",
+    "% de Automação",
+    "% de Esforço",
+    "Esforço",
+    "Horas de Dev (Base em Esforço)",
+    "Documentação (40H)",
+    "Homologação (40H)",
+    "Operação Assistida\n(40, 60, 80H)",
+    "Acréscimo (Em Horas)",
+    "Margem (Percentual %)",
+    "Proposta de Horas P/ Automação",
+    "% Convertido Para Sustentação",
+    "Horas de Sustentação",
+    "Horas de Margem",
+    "Semanas mínimas de projeto",
+    "Estimativa de benefícios mensais",
+    "Estimativa de benefícios anuais",
+    "E-mail Para Aprovação do Cliente (Automático)",
+    "Comentários Adicionais",
+    "Custo Médio - TCEC",
+    "ROI Simples Estimado (Meses)",
+  ];
+
+  const values = [
+    inputs.linkEspecificacao,
+    inputs.area,
+    inputs.responsavel,
+    inputs.nomeAgente,
+    lbl(PADRAO_ERP_OPTIONS, inputs.padraoERP),
+    inputs.sistemasUtilizados,
+    inputs.passoAPasso,
+    lbl(RACIOCINIO_OPTIONS, inputs.nivelRaciocinio),
+    lbl(ENTRADA_DADOS_OPTIONS, inputs.entradaDados),
+    lbl(ESTABILIDADE_OPTIONS, inputs.estabilidadeProcesso),
+    lbl(ESTABILIDADE_OPTIONS, inputs.estabilidadeSistemas),
+    inputs.autenticacaoAvancada === "sim" ? "Sim" : "Não",
+    results.recomendacaoAutenticacao,
+    String(results.resultadoRaciocinio),
+    String(results.resultadoEntrada),
+    String(results.resultadoEstabProcesso),
+    String(results.resultadoEstabSistemas),
+    results.viabilidade,
+    results.resultadoViabilidade.toFixed(2),
+    lbl(FREQUENCIA_OPTIONS, inputs.frequencia),
+    String(inputs.volumeTransacoes),
+    String(inputs.tempoMedioTransacao),
+    String(inputs.qtdColaboradores),
+    inputs.custoTotalMensal.toFixed(2),
+    String(inputs.mediaErrosHumanos),
+    String(inputs.cargaHorariaDiaria),
+    String(inputs.mediaDiasMes),
+    results.custoRetrabalho.toFixed(2),
+    results.horasInvestidas.toFixed(2),
+    results.custoMedioEnvolvidos.toFixed(2),
+    results.correcaoDias.toFixed(4),
+    results.fteInvestido.toFixed(4),
+    results.custoTransacao.toFixed(2),
+    results.transacoesPorFTE.toFixed(2),
+    results.custoPorFTE.toFixed(2),
+    lbl(AI_APRENDIZADO_OPTIONS, inputs.aprendizadoContinuo),
+    lbl(AI_ETAPAS_OPTIONS, inputs.qtdEtapas),
+    lbl(AI_DIFICULDADE_OPTIONS, inputs.dificuldadeDecisoes),
+    String(inputs.mediaCasosIncompletos),
+    lbl(AI_APLICACOES_OPTIONS, inputs.qtdAplicacoes),
+    lbl(AI_APIS_OPTIONS, inputs.apisIntegrados),
+    String(inputs.percentualDigital),
+    lbl(ESCANEADOS_OPTIONS, inputs.dadosEscaneados),
+    lbl(AI_NAO_ESTRUTURADO_OPTIONS, inputs.percentualNaoEstruturado),
+    String(results.resultadoAprendizado),
+    String(results.resultadoEtapas),
+    String(results.resultadoDificuldade),
+    String(results.resultadoAplicacoes),
+    String(results.resultadoAPIs),
+    String(results.resultadoEscaneados),
+    String(results.resultadoNaoEstruturado),
+    (results.percentualAutomacao * 100).toFixed(2) + "%",
+    (results.percentualEsforco * 100).toFixed(2) + "%",
+    results.esforco,
+    String(results.horasDevBase),
+    String(inputs.documentacao),
+    String(inputs.homologacao),
+    String(inputs.operacaoAssistida),
+    String(inputs.acrescimoHoras),
+    String(inputs.margemPercentual),
+    propostaNum !== null ? propostaNum.toFixed(2) : String(results.propostaHoras),
+    String(inputs.percentualSustentacao),
+    typeof sustentacaoNum === "number" ? sustentacaoNum.toFixed(2) : String(sustentacaoNum),
+    results.horasMargem.toFixed(2),
+    String(semanas),
+    results.beneficiosMensais.toFixed(2),
+    results.beneficiosAnuais.toFixed(2),
+    "",
+    inputs.comentarios,
+    inputs.custoMedioRPA.toFixed(2),
+    results.paybackEstimado.toFixed(2),
+  ];
+
+  const escape = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  const csvContent = [
+    headers.map(escape).join(";"),
+    values.map(escape).join(";"),
+  ].join("\n");
+
+  const BOM = "\uFEFF";
+  const blob = new Blob([BOM + csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = inputs.nomeAgente
+    ? `DTA_AI_${inputs.nomeAgente.replace(/\s+/g, "_")}.csv`
+    : "DTA_AI_Assessment.csv";
   link.click();
   URL.revokeObjectURL(url);
 }
