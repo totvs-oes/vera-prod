@@ -148,15 +148,15 @@ const ClientAnalysis = () => {
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
   const chartRef = useRef<HTMLDivElement>(null);
 
-  const exportChart = () => {
+  const exportChart = async () => {
     const container = chartRef.current;
     if (!container) return;
     const svg = container.querySelector("svg");
     if (!svg) return;
 
+    // render chart to PNG base64
     const svgClone = svg.cloneNode(true) as SVGElement;
     const { width, height } = svg.getBoundingClientRect();
-
     const bg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
     bg.setAttribute("width", String(width));
     bg.setAttribute("height", String(height));
@@ -166,63 +166,47 @@ const ClientAnalysis = () => {
     svgClone.setAttribute("height", String(height));
 
     const svgData = new XMLSerializer().serializeToString(svgClone);
-    const blob = new Blob([svgData], { type: "image/svg+xml;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
+    const svgBlob = new Blob([svgData], { type: "image/svg+xml;charset=utf-8" });
+    const svgUrl = URL.createObjectURL(svgBlob);
 
-    const img = new Image();
-    img.onload = () => {
-      const scale = 2;
-      const canvas = document.createElement("canvas");
-      canvas.width = width * scale;
-      canvas.height = height * scale;
-      const ctx = canvas.getContext("2d")!;
-      ctx.scale(scale, scale);
-      ctx.drawImage(img, 0, 0);
-      URL.revokeObjectURL(url);
+    const pngBase64 = await new Promise<string>((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = 2;
+        const canvas = document.createElement("canvas");
+        canvas.width = width * scale;
+        canvas.height = height * scale;
+        const ctx = canvas.getContext("2d")!;
+        ctx.scale(scale, scale);
+        ctx.drawImage(img, 0, 0);
+        URL.revokeObjectURL(svgUrl);
+        resolve(canvas.toDataURL("image/png").split(",")[1]);
+      };
+      img.src = svgUrl;
+    });
 
-      const pngBase64 = canvas.toDataURL("image/png").split(",")[1];
+    // load template
+    const templateRes = await fetch("/template.pptx");
+    const templateBuf = await templateRes.arrayBuffer();
+    const templateBase64 = btoa(
+      new Uint8Array(templateBuf).reduce((s, b) => s + String.fromCharCode(b), "")
+    );
 
-      // Slide 16:9 — dimensões em polegadas (10 × 5.625)
-      const SLIDE_W = 10;
-      const SLIDE_H = 5.625;
+    const pptx = new PptxGenJS();
+    await pptx.load(templateBase64);
 
-      const pptx = new PptxGenJS();
-      pptx.layout = "LAYOUT_WIDE";
+    const SLIDE_W = 10;
+    const SLIDE_H = 5.625;
 
-      const slide = pptx.addSlide();
+    const slide = pptx.addSlide();
 
-      // Fundo escuro
-      slide.background = { color: "0f172a" };
+    // Gráfico como imagem ocupando a área útil do slide
+    const imgW = SLIDE_W - 0.8;
+    const imgH = imgW * (height / width);
+    const imgY = (SLIDE_H - imgH) / 2;
+    slide.addImage({ data: `image/png;base64,${pngBase64}`, x: 0.4, y: imgY, w: imgW, h: imgH });
 
-      // Título
-      slide.addText(`Mapa de Priorização — ${selectedCliente || "Cliente"}`, {
-        x: 0.4, y: 0.2, w: SLIDE_W - 0.8, h: 0.45,
-        fontSize: 18, bold: true, color: "a78bfa",
-        fontFace: "Segoe UI",
-      });
-
-      // Legenda de cores
-      const legendY = 0.72;
-      const dots: { color: string; label: string }[] = [
-        { color: "22c55e", label: "< 12 meses" },
-        { color: "eab308", label: "12–24 meses" },
-        { color: "ef4444", label: "> 24 meses" },
-      ];
-      dots.forEach(({ color, label }, i) => {
-        const x = 0.4 + i * 2.2;
-        slide.addShape(pptx.ShapeType.ellipse, { x, y: legendY, w: 0.14, h: 0.14, fill: { color }, line: { color } });
-        slide.addText(label, { x: x + 0.2, y: legendY - 0.01, w: 1.8, h: 0.18, fontSize: 9, color: "94a3b8", fontFace: "Segoe UI" });
-      });
-
-      // Gráfico como imagem
-      const imgW = SLIDE_W - 0.8;
-      const imgH = imgW * (height / width);
-      const imgY = legendY + 0.3;
-      slide.addImage({ data: `image/png;base64,${pngBase64}`, x: 0.4, y: imgY, w: imgW, h: imgH });
-
-      pptx.writeFile({ fileName: `${selectedCliente || "Cliente"} - Apresentação Arquitetura.pptx` });
-    };
-    img.src = url;
+    pptx.writeFile({ fileName: `${selectedCliente || "Cliente"} - Apresentação Arquitetura.pptx` });
   };
 
   useEffect(() => {
