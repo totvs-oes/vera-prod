@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import PptxGenJS from "pptxgenjs";
 import {
   Building2, TrendingUp, Clock, DollarSign, Users, AlertTriangle,
   BarChart3, CheckSquare, Square, ChevronDown, Info, Download, Loader2,
@@ -156,7 +157,6 @@ const ClientAnalysis = () => {
     const svgClone = svg.cloneNode(true) as SVGElement;
     const { width, height } = svg.getBoundingClientRect();
 
-    // dark background
     const bg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
     bg.setAttribute("width", String(width));
     bg.setAttribute("height", String(height));
@@ -171,8 +171,8 @@ const ClientAnalysis = () => {
 
     const img = new Image();
     img.onload = () => {
-      const canvas = document.createElement("canvas");
       const scale = 2;
+      const canvas = document.createElement("canvas");
       canvas.width = width * scale;
       canvas.height = height * scale;
       const ctx = canvas.getContext("2d")!;
@@ -180,10 +180,47 @@ const ClientAnalysis = () => {
       ctx.drawImage(img, 0, 0);
       URL.revokeObjectURL(url);
 
-      const link = document.createElement("a");
-      link.download = `priorizacao_${selectedCliente || "cliente"}.png`;
-      link.href = canvas.toDataURL("image/png");
-      link.click();
+      const pngBase64 = canvas.toDataURL("image/png").split(",")[1];
+
+      // Slide 16:9 — dimensões em polegadas (10 × 5.625)
+      const SLIDE_W = 10;
+      const SLIDE_H = 5.625;
+
+      const pptx = new PptxGenJS();
+      pptx.layout = "LAYOUT_WIDE";
+
+      const slide = pptx.addSlide();
+
+      // Fundo escuro
+      slide.background = { color: "0f172a" };
+
+      // Título
+      slide.addText(`Mapa de Priorização — ${selectedCliente || "Cliente"}`, {
+        x: 0.4, y: 0.2, w: SLIDE_W - 0.8, h: 0.45,
+        fontSize: 18, bold: true, color: "a78bfa",
+        fontFace: "Segoe UI",
+      });
+
+      // Legenda de cores
+      const legendY = 0.72;
+      const dots: { color: string; label: string }[] = [
+        { color: "22c55e", label: "< 12 meses" },
+        { color: "eab308", label: "12–24 meses" },
+        { color: "ef4444", label: "> 24 meses" },
+      ];
+      dots.forEach(({ color, label }, i) => {
+        const x = 0.4 + i * 2.2;
+        slide.addShape(pptx.ShapeType.ellipse, { x, y: legendY, w: 0.14, h: 0.14, fill: { color }, line: { color } });
+        slide.addText(label, { x: x + 0.2, y: legendY - 0.01, w: 1.8, h: 0.18, fontSize: 9, color: "94a3b8", fontFace: "Segoe UI" });
+      });
+
+      // Gráfico como imagem
+      const imgW = SLIDE_W - 0.8;
+      const imgH = imgW * (height / width);
+      const imgY = legendY + 0.3;
+      slide.addImage({ data: `image/png;base64,${pngBase64}`, x: 0.4, y: imgY, w: imgW, h: imgH });
+
+      pptx.writeFile({ fileName: `priorizacao_${selectedCliente || "cliente"}.pptx` });
     };
     img.src = url;
   };
