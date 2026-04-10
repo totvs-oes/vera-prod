@@ -7,7 +7,7 @@ interface AppLayoutProps {
 
 const AppLayout = ({ children }: AppLayoutProps) => {
   return (
-    <div className="flex min-h-screen grid-bg">
+    <div className="flex flex-row min-h-screen grid-bg">
       <AppSidebar />
       <main className="flex-1 overflow-y-auto">
         {children}

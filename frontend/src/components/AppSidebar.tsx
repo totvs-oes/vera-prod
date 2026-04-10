@@ -10,29 +10,60 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
 import { useState } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const navItems = [
-  {
-    label: "Calculadora de Viabilidade",
-    icon: LayoutDashboard,
-    to: "/",
-    exact: true,
-  },
-  {
-    label: "Painel Executivo",
-    icon: Building2,
-    to: "/client-analysis",
-  },
-  {
-    label: "Cadastros",
-    icon: ClipboardList,
-    to: "/cadastros",
-  },
+  { label: "Calculadora de Viabilidade", icon: LayoutDashboard, to: "/", exact: true },
+  { label: "Painel Executivo", icon: Building2, to: "/client-analysis" },
+  { label: "Cadastros", icon: ClipboardList, to: "/cadastros" },
 ];
+
+function NavItem({
+  to,
+  exact,
+  icon: Icon,
+  label,
+  collapsed,
+}: {
+  to: string;
+  exact?: boolean;
+  icon: React.ElementType;
+  label: string;
+  collapsed: boolean;
+}) {
+  const link = (
+    <NavLink
+      to={to}
+      end={exact}
+      className={({ isActive }) =>
+        cn(
+          "flex flex-row items-center gap-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors w-full",
+          isActive
+            ? "bg-primary/10 text-primary"
+            : "text-muted-foreground hover:bg-muted hover:text-foreground"
+        )
+      }
+    >
+      <Icon className="w-4 h-4 shrink-0" />
+      {!collapsed && <span className="truncate">{label}</span>}
+    </NavLink>
+  );
+
+  if (!collapsed) return link;
+
+  return (
+    <Tooltip delayDuration={0}>
+      <TooltipTrigger asChild>
+        <span>{link}</span>
+      </TooltipTrigger>
+      <TooltipContent side="right" className="text-xs">
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
 
 const AppSidebar = () => {
   const { user, logout } = useAuth();
@@ -52,7 +83,7 @@ const AppSidebar = () => {
       )}
     >
       {/* Logo */}
-      <div className="flex items-center gap-2.5 px-3 h-14 border-b border-border">
+      <div className="flex flex-row items-center gap-2.5 px-3 h-14 border-b border-border shrink-0">
         <Bot className="w-5 h-5 text-primary shrink-0" />
         {!collapsed && (
           <span className="font-semibold text-sm text-foreground truncate">DTA</span>
@@ -62,65 +93,25 @@ const AppSidebar = () => {
       {/* Nav items */}
       <nav className="flex-1 py-3 px-2 space-y-0.5 overflow-y-auto">
         {navItems.map((item) => (
-          <Tooltip key={item.to} delayDuration={0}>
-            <TooltipTrigger asChild>
-              <NavLink
-                to={item.to}
-                end={item.exact}
-                className={({ isActive }) =>
-                  cn(
-                    "flex items-center gap-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors w-full",
-                    isActive
-                      ? "bg-primary/10 text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  )
-                }
-              >
-                <item.icon className="w-4 h-4 shrink-0" />
-                {!collapsed && <span className="truncate">{item.label}</span>}
-              </NavLink>
-            </TooltipTrigger>
-            {collapsed && (
-              <TooltipContent side="right" className="text-xs">
-                {item.label}
-              </TooltipContent>
-            )}
-          </Tooltip>
+          <NavItem key={item.to} {...item} collapsed={collapsed} />
         ))}
 
         {user?.role === "admin" && (
-          <Tooltip delayDuration={0}>
-            <TooltipTrigger asChild>
-              <NavLink
-                to="/admin"
-                className={({ isActive }) =>
-                  cn(
-                    "flex items-center gap-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors w-full",
-                    isActive
-                      ? "bg-primary/10 text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  )
-                }
-              >
-                <Shield className="w-4 h-4 shrink-0" />
-                {!collapsed && <span className="truncate">Admin</span>}
-              </NavLink>
-            </TooltipTrigger>
-            {collapsed && (
-              <TooltipContent side="right" className="text-xs">
-                Admin
-              </TooltipContent>
-            )}
-          </Tooltip>
+          <NavItem
+            to="/admin"
+            icon={Shield}
+            label="Admin"
+            collapsed={collapsed}
+          />
         )}
       </nav>
 
-      {/* Bottom: user + collapse + logout */}
-      <div className="border-t border-border px-2 py-3 space-y-1">
+      {/* Bottom */}
+      <div className="border-t border-border px-2 py-3 space-y-1 shrink-0">
         {/* Collapse toggle */}
         <button
           onClick={() => setCollapsed((c) => !c)}
-          className="flex items-center gap-2.5 px-2.5 py-2 rounded-md text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors w-full"
+          className="flex flex-row items-center gap-2.5 px-2.5 py-2 rounded-md text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors w-full"
         >
           {collapsed ? (
             <ChevronRight className="w-4 h-4 shrink-0" />
@@ -141,22 +132,13 @@ const AppSidebar = () => {
         )}
 
         {/* Logout */}
-        <Tooltip delayDuration={0}>
-          <TooltipTrigger asChild>
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-2.5 px-2.5 py-2 rounded-md text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors w-full"
-            >
-              <LogOut className="w-4 h-4 shrink-0" />
-              {!collapsed && <span>Sair</span>}
-            </button>
-          </TooltipTrigger>
-          {collapsed && (
-            <TooltipContent side="right" className="text-xs">
-              Sair
-            </TooltipContent>
-          )}
-        </Tooltip>
+        <button
+          onClick={handleLogout}
+          className="flex flex-row items-center gap-2.5 px-2.5 py-2 rounded-md text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors w-full"
+        >
+          <LogOut className="w-4 h-4 shrink-0" />
+          {!collapsed && <span>Sair</span>}
+        </button>
       </div>
     </aside>
   );
