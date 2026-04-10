@@ -74,7 +74,7 @@ const App = () => (
             <Route
               path="/cadastros"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute adminOnly>
                   <Cadastros />
                 </ProtectedRoute>
               }

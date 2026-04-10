@@ -56,3 +56,49 @@ export async function apiDeleteEstimate(id: string): Promise<void> {
     throw new Error(err.error ?? 'Erro ao excluir estimativa');
   }
 }
+
+// ── Lookup ────────────────────────────────────────────────────────────────────
+
+export interface LookupItem {
+  id: string;
+  type: string;
+  label: string;
+  ord: number;
+  active: boolean;
+  created_at: string;
+}
+
+export async function apiGetLookup(type: string): Promise<LookupItem[]> {
+  const res = await fetch(apiUrl(`/api/lookup?type=${encodeURIComponent(type)}`), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao buscar cadastros');
+  return res.json();
+}
+
+export async function apiCreateLookup(type: string, label: string): Promise<LookupItem> {
+  const res = await fetch(apiUrl('/api/lookup'), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${getToken()}`,
+    },
+    body: JSON.stringify({ type, label }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao cadastrar item');
+  }
+  return res.json();
+}
+
+export async function apiDeleteLookup(id: string): Promise<void> {
+  const res = await fetch(apiUrl(`/api/lookup/${id}`), {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao excluir item');
+  }
+}

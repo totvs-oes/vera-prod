@@ -26,7 +26,8 @@ import { Button } from "@/components/ui/button";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ParameterCard from "@/components/ParameterCard";
-import { AIInputs, AREA_OPTIONS, PADRAO_ERP_OPTIONS } from "@/lib/ai-calculator";
+import { AIInputs, PADRAO_ERP_OPTIONS } from "@/lib/ai-calculator";
+import { useLookup } from "@/hooks/useLookup";
 
 interface Props {
   inputs: AIInputs;
@@ -37,6 +38,9 @@ const toTitleCase = (str: string) => str.replace(/\b\w/g, (c) => c.toUpperCase()
 
 const AIBasicInfoSection = ({ inputs, update }: Props) => {
   const [areaOpen, setAreaOpen] = useState(false);
+  const [sistemaOpen, setSistemaOpen] = useState(false);
+  const { items: areaItems } = useLookup("area");
+  const { items: sistemaItems } = useLookup("sistema");
 
   return (
     <div className="grid sm:grid-cols-2 gap-4">
@@ -59,39 +63,34 @@ const AIBasicInfoSection = ({ inputs, update }: Props) => {
               aria-expanded={areaOpen}
               className="w-full justify-between bg-muted border-border font-normal"
             >
-              {inputs.area || "Selecione ou digite..."}
+              {inputs.area || "Selecione..."}
               <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-[--radix-popover-trigger-width] p-0 z-50 bg-popover" align="start">
             <Command>
-              <CommandInput
-                placeholder="Buscar área..."
-                onValueChange={(v) => update("area", v)}
-              />
+              <CommandInput placeholder="Buscar área..." />
               <CommandList>
-                <CommandEmpty>
-                  <span className="text-xs text-muted-foreground">
-                    Nenhuma área encontrada. O texto digitado será usado.
-                  </span>
+                <CommandEmpty className="py-3 text-center text-xs text-muted-foreground">
+                  Nenhuma área encontrada.
                 </CommandEmpty>
                 <CommandGroup className="max-h-60 overflow-y-auto">
-                  {AREA_OPTIONS.map((area) => (
+                  {areaItems.map((item) => (
                     <CommandItem
-                      key={area}
-                      value={area}
+                      key={item.id}
+                      value={item.label}
                       onSelect={() => {
-                        update("area", area);
+                        update("area", item.label);
                         setAreaOpen(false);
                       }}
                     >
                       <Check
                         className={cn(
                           "mr-2 h-4 w-4",
-                          inputs.area === area ? "opacity-100" : "opacity-0"
+                          inputs.area === item.label ? "opacity-100" : "opacity-0"
                         )}
                       />
-                      {area}
+                      {item.label}
                     </CommandItem>
                   ))}
                 </CommandGroup>
@@ -104,10 +103,9 @@ const AIBasicInfoSection = ({ inputs, update }: Props) => {
       <ParameterCard icon={<User className="w-4 h-4" />} title="Responsável">
         <Input
           value={inputs.responsavel}
-          onChange={(e) => update("responsavel", e.target.value)}
-          onBlur={(e) => update("responsavel", toTitleCase(e.target.value.trim()))}
+          readOnly
           placeholder="Nome do responsável"
-          className="bg-muted border-border"
+          className="bg-muted border-border cursor-default"
         />
       </ParameterCard>
 
@@ -121,12 +119,49 @@ const AIBasicInfoSection = ({ inputs, update }: Props) => {
       </ParameterCard>
 
       <ParameterCard icon={<Monitor className="w-4 h-4" />} title="Sistemas Utilizados">
-        <Input
-          value={inputs.sistemasUtilizados}
-          onChange={(e) => update("sistemasUtilizados", e.target.value)}
-          placeholder="SAP, Salesforce, Excel..."
-          className="bg-muted border-border"
-        />
+        <Popover open={sistemaOpen} onOpenChange={setSistemaOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              variant="outline"
+              role="combobox"
+              aria-expanded={sistemaOpen}
+              className="w-full justify-between bg-muted border-border font-normal"
+            >
+              {inputs.sistemasUtilizados || "Selecione..."}
+              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-[--radix-popover-trigger-width] p-0 z-50 bg-popover" align="start">
+            <Command>
+              <CommandInput placeholder="Buscar sistema..." />
+              <CommandList>
+                <CommandEmpty className="py-3 text-center text-xs text-muted-foreground">
+                  Nenhum sistema encontrado.
+                </CommandEmpty>
+                <CommandGroup className="max-h-60 overflow-y-auto">
+                  {sistemaItems.map((item) => (
+                    <CommandItem
+                      key={item.id}
+                      value={item.label}
+                      onSelect={() => {
+                        update("sistemasUtilizados", item.label);
+                        setSistemaOpen(false);
+                      }}
+                    >
+                      <Check
+                        className={cn(
+                          "mr-2 h-4 w-4",
+                          inputs.sistemasUtilizados === item.label ? "opacity-100" : "opacity-0"
+                        )}
+                      />
+                      {item.label}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              </CommandList>
+            </Command>
+          </PopoverContent>
+        </Popover>
       </ParameterCard>
 
       <ParameterCard icon={<Settings className="w-4 h-4" />} title="Padrão do ERP?">

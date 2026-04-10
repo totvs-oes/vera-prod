@@ -17,7 +17,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 const navItems = [
   { label: "Calculadora de Viabilidade", icon: LayoutDashboard, to: "/", exact: true },
   { label: "Painel Executivo", icon: Building2, to: "/client-analysis" },
-  { label: "Cadastros", icon: ClipboardList, to: "/cadastros" },
 ];
 
 function NavItem({
@@ -86,7 +85,7 @@ const AppSidebar = () => {
       <div className="flex flex-row items-center gap-2.5 px-3 h-14 border-b border-border shrink-0">
         <Bot className="w-5 h-5 text-primary shrink-0" />
         {!collapsed && (
-          <span className="font-semibold text-sm text-foreground truncate">DTA</span>
+          <span className="font-semibold text-sm text-foreground truncate">Calculadora de Viabilidade</span>
         )}
       </div>
 
@@ -97,12 +96,20 @@ const AppSidebar = () => {
         ))}
 
         {user?.role === "admin" && (
-          <NavItem
-            to="/admin"
-            icon={Shield}
-            label="Admin"
-            collapsed={collapsed}
-          />
+          <>
+            <NavItem
+              to="/cadastros"
+              icon={ClipboardList}
+              label="Cadastros"
+              collapsed={collapsed}
+            />
+            <NavItem
+              to="/admin"
+              icon={Shield}
+              label="Admin"
+              collapsed={collapsed}
+            />
+          </>
         )}
       </nav>
 
