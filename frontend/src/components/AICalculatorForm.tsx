@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Download, Save, FlaskConical, PlusCircle } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,46 +17,24 @@ import { useAuth } from "@/context/AuthContext";
 import { apiSaveEstimate, apiUpdateEstimate } from "@/lib/api";
 import { exportAIToCSV } from "@/lib/export-utils";
 
-const AI_MOCK: AIInputs = {
-  cliente: "TOTVS",
-  area: "Jurídico",
-  responsavel: "Davi Moya",
-  nomeAgente: "Agente de Análise Contratual",
-  sistemasUtilizados: "SharePoint, Fluig, GPT-4",
-  passoAPasso: "1. Receber contrato em PDF\n2. Extrair cláusulas\n3. Comparar com checklist\n4. Gerar relatório de riscos",
-  padraoERP: "sim",
-  linkEspecificacao: "https://docs.exemplo.com/ai-spec",
-  nivelRaciocinio: "moderado",
-  entradaDados: "digital",
-  estabilidadeProcesso: "estavel",
-  estabilidadeSistemas: "estavel",
+const buildMock = (email: string): AIInputs => ({
+  ...DEFAULT_AI_INPUTS,
+  responsavel: email,
+  padraoERP: "padrao",
+  entradaDados: "digital_estruturado",
   autenticacaoAvancada: "nao",
-  frequencia: "diario",
-  volumeTransacoes: 50,
-  tempoMedioTransacao: 15,
-  qtdColaboradores: 3,
-  custoTotalMensal: 30000,
-  mediaErrosHumanos: 8,
   cargaHorariaDiaria: 8,
   mediaDiasMes: 22,
-  aprendizadoContinuo: "feedback",
-  qtdEtapas: "1_50",
-  dificuldadeDecisoes: "complexas",
-  mediaCasosIncompletos: 5,
-  qtdAplicacoes: "2_3",
-  apisIntegrados: "0_2",
-  percentualDigital: 80,
-  dadosEscaneados: "sim",
-  percentualNaoEstruturado: "31_50",
-  documentacao: 8,
-  homologacao: 16,
-  operacaoAssistida: 8,
+  percentualDigital: 100,
+  dadosEscaneados: "nao",
+  percentualNaoEstruturado: "0_10",
+  documentacao: 20,
+  homologacao: 20,
+  operacaoAssistida: 16,
   acrescimoHoras: 0,
-  margemPercentual: 15,
-  percentualSustentacao: 5,
-  custoMedioRPA: 200,
-  comentarios: "Dados de teste gerados automaticamente.",
-};
+  margemPercentual: 10,
+  percentualSustentacao: 4.5,
+});
 
 const AICalculatorForm = () => {
   const { user } = useAuth();
@@ -114,12 +93,17 @@ const AICalculatorForm = () => {
           <PlusCircle className="w-3.5 h-3.5 mr-1.5" />
           Nova Estimativa
         </Button>
-        {user?.role === "admin" && (
-          <Button variant="outline" size="sm" onClick={() => setInputs(AI_MOCK)} className="font-display text-xs text-muted-foreground border-dashed">
-            <FlaskConical className="w-3.5 h-3.5 mr-1.5" />
-            Preencher Teste
-          </Button>
-        )}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="outline" size="sm" onClick={() => setInputs(buildMock(user?.email ?? ""))} className="font-display text-xs text-muted-foreground border-dashed">
+              <FlaskConical className="w-3.5 h-3.5 mr-1.5" />
+              Preencher campos
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="max-w-[220px] text-center text-xs">
+            Preenche automaticamente os campos padrão para agilizar o cadastro. Revise e ajuste os valores antes de salvar.
+          </TooltipContent>
+        </Tooltip>
         <Button variant="outline" size="sm" onClick={handleExport} className="font-display text-xs">
           <Download className="w-3.5 h-3.5 mr-1.5" />
           Exportar CSV
