@@ -38,7 +38,8 @@ const buildMock = (email: string): AIInputs => ({
 
 const AICalculatorForm = () => {
   const { user } = useAuth();
-  const [inputs, setInputs] = useState<AIInputs>(DEFAULT_AI_INPUTS);
+  const blankInputs = (): AIInputs => ({ ...DEFAULT_AI_INPUTS, responsavel: user?.email ?? "" });
+  const [inputs, setInputs] = useState<AIInputs>(blankInputs);
   const [activeTab, setActiveTab] = useState("info");
   const [savedKey, setSavedKey] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -87,7 +88,7 @@ const AICalculatorForm = () => {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => { setInputs(DEFAULT_AI_INPUTS); setEditingId(null); setActiveTab("info"); }}
+          onClick={() => { setInputs(blankInputs()); setEditingId(null); setActiveTab("info"); }}
           className="font-display text-xs"
         >
           <PlusCircle className="w-3.5 h-3.5 mr-1.5" />

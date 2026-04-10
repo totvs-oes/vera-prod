@@ -36,7 +36,8 @@ const buildMock = (email: string): RPAInputs => ({
 
 const RPACalculatorForm = () => {
   const { user } = useAuth();
-  const [inputs, setInputs] = useState<RPAInputs>(DEFAULT_RPA_INPUTS);
+  const blankInputs = (): RPAInputs => ({ ...DEFAULT_RPA_INPUTS, responsavel: user?.email ?? "" });
+  const [inputs, setInputs] = useState<RPAInputs>(blankInputs);
   const [activeTab, setActiveTab] = useState("info");
   const [savedKey, setSavedKey] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -95,7 +96,7 @@ const RPACalculatorForm = () => {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => { setInputs(DEFAULT_RPA_INPUTS); setEditingId(null); setActiveTab("info"); }}
+          onClick={() => { setInputs(blankInputs()); setEditingId(null); setActiveTab("info"); }}
           className="font-display text-xs"
         >
           <PlusCircle className="w-3.5 h-3.5 mr-1.5" />
