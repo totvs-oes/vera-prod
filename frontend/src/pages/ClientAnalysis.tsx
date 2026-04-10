@@ -220,7 +220,7 @@ const ClientAnalysis = () => {
       const imgY = legendY + 0.3;
       slide.addImage({ data: `image/png;base64,${pngBase64}`, x: 0.4, y: imgY, w: imgW, h: imgH });
 
-      pptx.writeFile({ fileName: `priorizacao_${selectedCliente || "cliente"}.pptx` });
+      pptx.writeFile({ fileName: `${selectedCliente || "Cliente"} - Apresentação Arquitetura.pptx` });
     };
     img.src = url;
   };
