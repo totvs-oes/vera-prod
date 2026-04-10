@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/collapsible";
 import AppHeader from "@/components/AppHeader";
 import { apiGetEstimates, apiUpdateEstimate } from "@/lib/api";
+import { exportAIBatchToCSV } from "@/lib/export-utils";
 import { calculateRPA } from "@/lib/rpa-calculator";
 import { calculateAI } from "@/lib/ai-calculator";
 import { useAuth } from "@/context/AuthContext";
@@ -230,49 +231,10 @@ const ClientAnalysis = () => {
   }, [enriched, selected]);
 
   const exportCSV = () => {
-    const headers = [
-      "Nome", "Tipo", "Horas", "Val. Recorrente/Mês", "Recorrência Anual",
-      "Retorno Anual", "ROI %", "Payback (meses)", "FTE As Is", "FTE To Be", "Custo de Retrabalho",
-    ];
-    const rows = enriched
+    const items = enriched
       .filter((e) => selected.has(e.row.id))
-      .map(({ row, results, horas, investment, roi, fteToBe, custoRecorrente }) => [
-        row.nome,
-        row.type === "ai" ? "LYNN - IA" : "RPA",
-        horas.toFixed(0),
-        custoRecorrente.toFixed(2),
-        investment.toFixed(2),
-        results.beneficiosAnuais.toFixed(2),
-        roi.toFixed(2) + "%",
-        results.paybackEstimado.toFixed(2),
-        results.fteInvestido.toFixed(2),
-        fteToBe.toFixed(2),
-        results.custoRetrabalho.toFixed(2),
-      ]);
-
-    // totals row
-    rows.push([
-      "TOTAL", "",
-      agg.totalHoras.toFixed(0), "",
-      agg.totalInvestment.toFixed(2),
-      agg.totalAnual.toFixed(2),
-      agg.roiTotal.toFixed(2) + "%",
-      agg.avgPayback.toFixed(2),
-      agg.totalFteAsIs.toFixed(2),
-      agg.totalFteToBe.toFixed(2),
-      agg.totalRetrabalho.toFixed(2),
-    ]);
-
-    const escape = (v: string) => `"${v.replace(/"/g, '""')}"`;
-    const csv = [headers, ...rows].map((r) => r.map(escape).join(";")).join("\n");
-    const BOM = "\uFEFF";
-    const blob = new Blob([BOM + csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${selectedCliente || "Cliente"} - Análise de Automações.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+      .map(({ inputs, results }) => ({ inputs, results }));
+    exportAIBatchToCSV(items, `${selectedCliente || "Cliente"} - Dimensionamento Esforço LYNN.csv`);
   };
 
   const handleRecorrenteSave = async (row: any, inputs: any) => {

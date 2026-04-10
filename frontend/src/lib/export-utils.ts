@@ -104,89 +104,89 @@ export function exportToCSV(inputs: RPAInputs, results: RPAResults) {
   URL.revokeObjectURL(url);
 }
 
-export function exportAIToCSV(inputs: AIInputs, results: AIResults) {
+const AI_HEADERS = [
+  "Link da Especificação Funcional",
+  "Área / Departamento",
+  "Responsável Pelo Levantamento - TOTVS",
+  "Nome do Agente",
+  "Padrão do ERP?",
+  "Sistemas Utilizados",
+  "Passo a Passo",
+  "Nível de Raciocínio Necessário",
+  "Entrada de Dados",
+  "Estabilidade do Processo",
+  "Estabilidade dos Sistemas",
+  "Necessidade de autenticação avançada?",
+  "Recomendação CAPTCHA",
+  "Resultado Raciocínio",
+  "Resultado Entrada de Dados",
+  "Resultado Estab Processo",
+  "Resultado Estab Sistemas",
+  "Viabilidade",
+  "Resultado da Viabilidade",
+  "Frequência do Processo",
+  "Volume de Transações",
+  "Tempo Médio por Transação (min)",
+  "Quantidade de Colaboradores",
+  "Custo Total Mensal da Área (R$ > Com Fator K)",
+  "Média de Erros Humanos (%)",
+  "Carga Horária Diária",
+  "Média de Dias Úteis no Mês",
+  "Custo de Retrabalho",
+  "Horas Investidas",
+  "Custo Médio dos Envolvidos",
+  "Correção Dias",
+  "FTE Investido",
+  "Custo da Transação",
+  "Transações Por FTE",
+  "Custo Por FTE",
+  "Necessita Aprendizado Contínuo?",
+  "Quantidade de Etapas",
+  "Dificuldade das Decisões",
+  "Casos Incompletos (%)",
+  "Nº de Aplicações / Sistemas",
+  "APIs e Serviços Externos Integrados",
+  "% Dados de Entrada Digital",
+  "Dados Escaneados (OCR)",
+  "% de Dados Não Estruturados no Processo (tratáveis por LLM)",
+  "Resultado Aprendizado Contínuo",
+  "Resultado Etapas",
+  "Resultado Dificuldade das Decisões",
+  "Resultado Nº de Aplicações / Sistemas",
+  "Resultado APIs / Integração",
+  "Resultado Dados Escaneados",
+  "Resultado % Dados Não Estruturados",
+  "% de Automação",
+  "% de Esforço",
+  "Esforço",
+  "Horas de Dev (Base em Esforço)",
+  "Documentação (40H)",
+  "Homologação (40H)",
+  "Operação Assistida\n(40, 60, 80H)",
+  "Acréscimo (Em Horas)",
+  "Margem (Percentual %)",
+  "Proposta de Horas P/ Automação",
+  "% Convertido Para Sustentação",
+  "Horas de Sustentação",
+  "Horas de Margem",
+  "Semanas mínimas de projeto",
+  "Estimativa de benefícios mensais",
+  "Estimativa de benefícios anuais",
+  "E-mail Para Aprovação do Cliente (Automático)",
+  "Comentários Adicionais",
+  "Custo Médio - TCEC",
+  "ROI Simples Estimado (Meses)",
+];
+
+function buildAIRow(inputs: AIInputs, results: AIResults): string[] {
   const lbl = (opts: { value: string; label: string }[], v: string) =>
     opts.find((o) => o.value === v)?.label ?? v;
 
   const propostaNum = typeof results.propostaHoras === "number" ? results.propostaHoras : null;
-  const sustentacaoNum = typeof results.horasSustentacao === "number" ? results.horasSustentacao : "";
+  const sustentacaoNum = typeof results.horasSustentacao === "number" ? results.horasSustentacao : null;
   const semanas = propostaNum !== null ? Math.ceil(propostaNum / 40) : "";
 
-  const headers = [
-    "Link da Especificação Funcional",
-    "Área / Departamento",
-    "Responsável Pelo Levantamento - TOTVS",
-    "Nome do Agente",
-    "Padrão do ERP?",
-    "Sistemas Utilizados",
-    "Passo a Passo",
-    "Nível de Raciocínio Necessário",
-    "Entrada de Dados",
-    "Estabilidade do Processo",
-    "Estabilidade dos Sistemas",
-    "Necessidade de autenticação avançada?",
-    "Recomendação CAPTCHA",
-    "Resultado Raciocínio",
-    "Resultado Entrada de Dados",
-    "Resultado Estab Processo",
-    "Resultado Estab Sistemas",
-    "Viabilidade",
-    "Resultado da Viabilidade",
-    "Frequência do Processo",
-    "Volume de Transações",
-    "Tempo Médio por Transação (min)",
-    "Quantidade de Colaboradores",
-    "Custo Total Mensal da Área (R$ > Com Fator K)",
-    "Média de Erros Humanos (%)",
-    "Carga Horária Diária",
-    "Média de Dias Úteis no Mês",
-    "Custo de Retrabalho",
-    "Horas Investidas",
-    "Custo Médio dos Envolvidos",
-    "Correção Dias",
-    "FTE Investido",
-    "Custo da Transação",
-    "Transações Por FTE",
-    "Custo Por FTE",
-    "Necessita Aprendizado Contínuo?",
-    "Quantidade de Etapas",
-    "Dificuldade das Decisões",
-    "Casos Incompletos (%)",
-    "Nº de Aplicações / Sistemas",
-    "APIs e Serviços Externos Integrados",
-    "% Dados de Entrada Digital",
-    "Dados Escaneados (OCR)",
-    "% de Dados Não Estruturados no Processo (tratáveis por LLM)",
-    "Resultado Aprendizado Contínuo",
-    "Resultado Etapas",
-    "Resultado Dificuldade das Decisões",
-    "Resultado Nº de Aplicações / Sistemas",
-    "Resultado APIs / Integração",
-    "Resultado Dados Escaneados",
-    "Resultado % Dados Não Estruturados",
-    "% de Automação",
-    "% de Esforço",
-    "Esforço",
-    "Horas de Dev (Base em Esforço)",
-    "Documentação (40H)",
-    "Homologação (40H)",
-    "Operação Assistida\n(40, 60, 80H)",
-    "Acréscimo (Em Horas)",
-    "Margem (Percentual %)",
-    "Proposta de Horas P/ Automação",
-    "% Convertido Para Sustentação",
-    "Horas de Sustentação",
-    "Horas de Margem",
-    "Semanas mínimas de projeto",
-    "Estimativa de benefícios mensais",
-    "Estimativa de benefícios anuais",
-    "E-mail Para Aprovação do Cliente (Automático)",
-    "Comentários Adicionais",
-    "Custo Médio - TCEC",
-    "ROI Simples Estimado (Meses)",
-  ];
-
-  const values = [
+  return [
     inputs.linkEspecificacao,
     inputs.area,
     inputs.responsavel,
@@ -249,7 +249,7 @@ export function exportAIToCSV(inputs: AIInputs, results: AIResults) {
     String(inputs.margemPercentual),
     propostaNum !== null ? propostaNum.toFixed(2) : String(results.propostaHoras),
     String(inputs.percentualSustentacao),
-    typeof sustentacaoNum === "number" ? sustentacaoNum.toFixed(2) : String(sustentacaoNum),
+    sustentacaoNum !== null ? sustentacaoNum.toFixed(2) : String(results.horasSustentacao),
     results.horasMargem.toFixed(2),
     String(semanas),
     results.beneficiosMensais.toFixed(2),
@@ -259,21 +259,41 @@ export function exportAIToCSV(inputs: AIInputs, results: AIResults) {
     inputs.custoMedioRPA.toFixed(2),
     results.paybackEstimado.toFixed(2),
   ];
+}
 
-  const escape = (v: string) => `"${v.replace(/"/g, '""')}"`;
-  const csvContent = [
-    headers.map(escape).join(";"),
-    values.map(escape).join(";"),
-  ].join("\n");
-
+function downloadCSV(content: string, fileName: string) {
   const BOM = "\uFEFF";
-  const blob = new Blob([BOM + csvContent], { type: "text/csv;charset=utf-8;" });
+  const blob = new Blob([BOM + content], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = inputs.nomeAgente
-    ? `DTA_AI_${inputs.nomeAgente.replace(/\s+/g, "_")}.csv`
-    : "DTA_AI_Assessment.csv";
+  link.download = fileName;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+export function exportAIToCSV(inputs: AIInputs, results: AIResults) {
+  const escape = (v: string) => `"${(v ?? "").replace(/"/g, '""')}"`;
+  const content = [
+    AI_HEADERS.map(escape).join(";"),
+    buildAIRow(inputs, results).map(escape).join(";"),
+  ].join("\n");
+
+  const fileName = inputs.nomeAgente
+    ? `DTA_AI_${inputs.nomeAgente.replace(/\s+/g, "_")}.csv`
+    : "DTA_AI_Assessment.csv";
+
+  downloadCSV(content, fileName);
+}
+
+export function exportAIBatchToCSV(
+  items: { inputs: AIInputs; results: AIResults }[],
+  fileName: string
+) {
+  const escape = (v: string) => `"${(v ?? "").replace(/"/g, '""')}"`;
+  const rows = [
+    AI_HEADERS.map(escape).join(";"),
+    ...items.map(({ inputs, results }) => buildAIRow(inputs, results).map(escape).join(";")),
+  ];
+  downloadCSV(rows.join("\n"), fileName);
 }
