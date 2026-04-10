@@ -258,8 +258,8 @@ const ClientAnalysis = () => {
 
       <div className="max-w-7xl mx-auto w-full px-4 py-10 space-y-8 flex-1">
         {/* Header */}
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-primary">
+        <div className="space-y-1 text-center">
+          <div className="flex items-center justify-center gap-2 text-primary">
             <Building2 className="w-5 h-5" />
             <h1 className="text-2xl font-display font-bold tracking-tight">Análise por Cliente</h1>
           </div>
