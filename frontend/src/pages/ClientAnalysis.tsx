@@ -415,18 +415,18 @@ const ClientAnalysis = () => {
                   </p>
                   <div>
                   <ResponsiveContainer width="100%" height={380}>
-                    <ScatterChart margin={{ top: 24, right: 24, bottom: 24, left: 24 }}>
+                    <ScatterChart margin={{ top: 24, right: 24, bottom: 40, left: 16 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
                       <XAxis
                         type="number" dataKey="x" name="Esforço (h)"
                         tickFormatter={(v) => `${v}h`}
-                        label={{ value: "Esforço (horas)", position: "insideBottom", offset: -12, fill: "#94a3b8", fontSize: 11 }}
+                        label={{ value: "Esforço (horas)", position: "insideBottom", offset: -20, fill: "#94a3b8", fontSize: 11 }}
                         stroke="#475569" tick={{ fill: "#94a3b8", fontSize: 11 }}
                       />
                       <YAxis
                         type="number" dataKey="y" name="Retorno Anual (R$)"
                         tickFormatter={(v) => `R$${(v / 1000).toFixed(0)}k`}
-                        label={{ value: "Retorno Anual (R$)", angle: -90, position: "insideLeft", offset: 10, fill: "#94a3b8", fontSize: 11 }}
+                        width={72}
                         stroke="#475569" tick={{ fill: "#94a3b8", fontSize: 11 }}
                       />
                       <Tooltip content={<CustomTooltip />} />
