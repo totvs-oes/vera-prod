@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Download, Save, FlaskConical, PlusCircle } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,46 +17,22 @@ import { exportToCSV } from "@/lib/export-utils";
 import { useAuth } from "@/context/AuthContext";
 import { apiSaveEstimate, apiUpdateEstimate } from "@/lib/api";
 
-const RPA_MOCK: RPAInputs = {
-  cliente: "TOTVS",
-  area: "Financeiro",
-  responsavel: "Davi Moya",
-  nomeAutomacao: "Conciliação Bancária Automática",
-  passoAPasso: "1. Acessar sistema bancário\n2. Baixar extrato\n3. Comparar com ERP\n4. Lançar diferenças",
-  sistemasUtilizados: "SAP, Internet Banking Itaú",
-  linkEspecificacao: "https://docs.exemplo.com/spec",
-  decisaoRegras: "sim",
-  entradaDados: "digital",
-  mudancaProcesso: "nao",
-  mudancaSistema: "nao",
+const buildMock = (email: string): RPAInputs => ({
+  ...DEFAULT_RPA_INPUTS,
+  responsavel: email,
+  entradaDados: "digital_estruturado",
   captcha: "nao",
-  frequencia: "diario",
-  volumeTransacoes: 500,
-  tempoMedioTransacao: 3,
-  qtdColaboradores: 4,
-  custoTotalMensal: 25000,
   cargaHorariaDiaria: 8,
   mediaDiasMes: 22,
-  mediaErrosHumanos: 5,
-  picosProcesso: "regular",
-  qtdEtapas: "1_50",
-  dificuldadeDecisoes: "simples",
-  mediaCasosIncompletos: 2,
-  qtdAplicacoes: "2_3",
-  citrixVDI: "nao",
-  tiposAcoes: ["leitura", "escrita"],
-  percentualDigital: 90,
+  percentualDigital: 100,
   dadosEscaneados: "nao",
-  percentualEstruturado: "80_mais",
-  documentacao: 8,
-  homologacao: 16,
-  operacaoAssistida: 8,
+  documentacao: 20,
+  homologacao: 20,
+  operacaoAssistida: 16,
   acrescimoHoras: 0,
-  margemPercentual: 15,
-  percentualSustentacao: 5,
-  custoMedioRPA: 200,
-  comentarios: "Dados de teste gerados automaticamente.",
-};
+  margemPercentual: 10,
+  percentualSustentacao: 4.5,
+});
 
 const RPACalculatorForm = () => {
   const { user } = useAuth();
@@ -124,12 +101,17 @@ const RPACalculatorForm = () => {
           <PlusCircle className="w-3.5 h-3.5 mr-1.5" />
           Nova Estimativa
         </Button>
-        {user?.role === "admin" && (
-          <Button variant="outline" size="sm" onClick={() => setInputs(RPA_MOCK)} className="font-display text-xs text-muted-foreground border-dashed">
-            <FlaskConical className="w-3.5 h-3.5 mr-1.5" />
-            Preencher Teste
-          </Button>
-        )}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="outline" size="sm" onClick={() => setInputs(buildMock(user?.email ?? ""))} className="font-display text-xs text-muted-foreground border-dashed">
+              <FlaskConical className="w-3.5 h-3.5 mr-1.5" />
+              Preencher campos
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="max-w-[220px] text-center text-xs">
+            Preenche automaticamente os campos padrão para agilizar o cadastro. Revise e ajuste os valores antes de salvar.
+          </TooltipContent>
+        </Tooltip>
         <Button variant="outline" size="sm" onClick={handleExport} className="font-display text-xs">
           <Download className="w-3.5 h-3.5 mr-1.5" />
           Exportar CSV
