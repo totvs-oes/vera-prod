@@ -115,7 +115,6 @@ const CustomTooltip = ({ active, payload }: any) => {
       <p>Esforço: <span className="text-foreground font-semibold">{d.x}h</span></p>
       <p>Retorno Anual: <span className="text-foreground font-semibold">{fmtR(d.y)}</span></p>
       <p>Payback: <span className="font-semibold" style={{ color: d.color }}>{d.payback.toFixed(1)} meses</span></p>
-      <p>Horas: <span className="text-foreground font-semibold">{typeof d.horas === "number" ? `${d.horas.toFixed(0)}h` : d.horas}</span></p>
     </div>
   );
 };
