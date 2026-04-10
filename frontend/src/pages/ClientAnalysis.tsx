@@ -1,9 +1,8 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import PptxGenJS from "pptxgenjs";
 import {
   Building2, TrendingUp, Clock, DollarSign, Users, AlertTriangle,
-  BarChart3, CheckSquare, Square, ChevronDown, Info, Download, Loader2,
+  BarChart3, CheckSquare, Square, ChevronDown, Info, Loader2,
 } from "lucide-react";
 import {
   ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -146,68 +145,6 @@ const ClientAnalysis = () => {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [recorrenteDisplay, setRecorrenteDisplay] = useState<Record<string, string>>({});
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
-  const chartRef = useRef<HTMLDivElement>(null);
-
-  const exportChart = async () => {
-    const container = chartRef.current;
-    if (!container) return;
-    const svg = container.querySelector("svg");
-    if (!svg) return;
-
-    // render chart to PNG base64
-    const svgClone = svg.cloneNode(true) as SVGElement;
-    const { width, height } = svg.getBoundingClientRect();
-    const bg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-    bg.setAttribute("width", String(width));
-    bg.setAttribute("height", String(height));
-    bg.setAttribute("fill", "#0f172a");
-    svgClone.insertBefore(bg, svgClone.firstChild);
-    svgClone.setAttribute("width", String(width));
-    svgClone.setAttribute("height", String(height));
-
-    const svgData = new XMLSerializer().serializeToString(svgClone);
-    const svgBlob = new Blob([svgData], { type: "image/svg+xml;charset=utf-8" });
-    const svgUrl = URL.createObjectURL(svgBlob);
-
-    const pngBase64 = await new Promise<string>((resolve) => {
-      const img = new Image();
-      img.onload = () => {
-        const scale = 2;
-        const canvas = document.createElement("canvas");
-        canvas.width = width * scale;
-        canvas.height = height * scale;
-        const ctx = canvas.getContext("2d")!;
-        ctx.scale(scale, scale);
-        ctx.drawImage(img, 0, 0);
-        URL.revokeObjectURL(svgUrl);
-        resolve(canvas.toDataURL("image/png").split(",")[1]);
-      };
-      img.src = svgUrl;
-    });
-
-    // load template
-    const templateRes = await fetch("/template.pptx");
-    const templateBuf = await templateRes.arrayBuffer();
-    const templateBase64 = btoa(
-      new Uint8Array(templateBuf).reduce((s, b) => s + String.fromCharCode(b), "")
-    );
-
-    const pptx = new PptxGenJS();
-    await pptx.load(templateBase64);
-
-    const SLIDE_W = 10;
-    const SLIDE_H = 5.625;
-
-    const slide = pptx.addSlide();
-
-    // Gráfico como imagem ocupando a área útil do slide
-    const imgW = SLIDE_W - 0.8;
-    const imgH = imgW * (height / width);
-    const imgY = (SLIDE_H - imgH) / 2;
-    slide.addImage({ data: `image/png;base64,${pngBase64}`, x: 0.4, y: imgY, w: imgW, h: imgH });
-
-    pptx.writeFile({ fileName: `${selectedCliente || "Cliente"} - Apresentação Arquitetura.pptx` });
-  };
 
   useEffect(() => {
     apiGetEstimates()
@@ -462,17 +399,13 @@ const ClientAnalysis = () => {
                       <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-green-500 inline-block" />{"< 12 meses"}</span>
                       <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-yellow-500 inline-block" />12–24 meses</span>
                       <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-500 inline-block" />{"> 24 meses"}</span>
-                      <Button variant="outline" size="sm" onClick={exportChart} className="font-display text-xs h-7 px-2.5">
-                        <Download className="w-3.5 h-3.5 mr-1" />
-                        Exportar
-                      </Button>
                     </div>
                   </div>
                   <p className="text-xs text-muted-foreground flex items-center gap-1">
                     <Info className="w-3 h-3" />
                     Eixo X: Esforço em horas · Eixo Y: Retorno anual estimado (R$) · Tamanho: proporcional às horas
                   </p>
-                  <div ref={chartRef}>
+                  <div>
                   <ResponsiveContainer width="100%" height={380}>
                     <ScatterChart margin={{ top: 24, right: 24, bottom: 24, left: 24 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
