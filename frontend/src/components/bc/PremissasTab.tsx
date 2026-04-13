@@ -10,15 +10,18 @@ export function PremissasTab() {
   const { premises, updatePremises } = useBusinessCase();
   const years = Array.from({ length: 7 }, (_, i) => i);
   const [clients, setClients] = useState<string[]>([]);
+  const [responsibles, setResponsibles] = useState<string[]>([]);
   const [loadingClients, setLoadingClients] = useState(true);
 
   useEffect(() => {
     apiGetEstimates()
       .then(rows => {
-        const unique = [...new Set(rows.map((r: any) => r.cliente).filter(Boolean))] as string[];
-        setClients(unique.sort());
+        const uniqueClients = [...new Set(rows.map((r: any) => r.cliente).filter(Boolean))] as string[];
+        const uniqueResponsibles = [...new Set(rows.map((r: any) => r.responsavel).filter(Boolean))] as string[];
+        setClients(uniqueClients.sort());
+        setResponsibles(uniqueResponsibles.sort());
       })
-      .catch(() => setClients([]))
+      .catch(() => { setClients([]); setResponsibles([]); })
       .finally(() => setLoadingClients(false));
   }, []);
 
@@ -71,8 +74,26 @@ export function PremissasTab() {
           </div>
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">Nome do Responsável</label>
-            <input className="bc-input" value={premises.responsibleName}
-              onChange={e => updatePremises({ responsibleName: e.target.value })} placeholder="Responsável" />
+            {loadingClients ? (
+              <div className="bc-input text-muted-foreground">Carregando...</div>
+            ) : responsibles.length === 0 ? (
+              <div className="space-y-2">
+                <input className="bc-input" value={premises.responsibleName}
+                  onChange={e => updatePremises({ responsibleName: e.target.value })} placeholder="Responsável" />
+                <p className="text-xs text-amber-400">
+                  Nenhum responsável encontrado. Realize o cálculo de viabilidade primeiro.
+                </p>
+              </div>
+            ) : (
+              <select
+                className="bc-select"
+                value={premises.responsibleName}
+                onChange={e => updatePremises({ responsibleName: e.target.value })}
+              >
+                <option value="">Selecione o responsável...</option>
+                {responsibles.map(r => <option key={r} value={r}>{r}</option>)}
+              </select>
+            )}
           </div>
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">Ano de Início</label>
