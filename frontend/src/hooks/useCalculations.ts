@@ -1,20 +1,23 @@
 import { useMemo } from 'react';
 import { type Premises, type Automation, type AutomationCalc, type RecurringCost, type AnnualSummary, type MonthInfo } from '@/types/businessCase';
 
-export function generateMonths(startYear: number, years = 7): MonthInfo[] {
+export function generateMonths(startYear: number, startMonth = 1, years = 7): MonthInfo[] {
   const months: MonthInfo[] = [];
   const labels = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-  for (let y = 0; y < years; y++) {
-    for (let m = 0; m < 12; m++) {
-      months.push({
-        year: startYear + y,
-        month: m,
-        yearIndex: y,
-        monthIndex: y * 12 + m,
-        label: `${labels[m]}/${(startYear + y).toString().slice(2)}`,
-        date: new Date(startYear + y, m, 1),
-      });
-    }
+  const totalMonths = years * 12;
+  for (let i = 0; i < totalMonths; i++) {
+    const absMonth = (startMonth - 1) + i;
+    const year = startYear + Math.floor(absMonth / 12);
+    const m = absMonth % 12;
+    const y = Math.floor(i / 12);
+    months.push({
+      year,
+      month: m,
+      yearIndex: y,
+      monthIndex: i,
+      label: `${labels[m]}/${year.toString().slice(2)}`,
+      date: new Date(year, m, 1),
+    });
   }
   return months;
 }
@@ -53,7 +56,7 @@ export function useCalculations(
   perpetuityGrowth: number,
 ) {
   const enabledAutomations = useMemo(() => automations.filter(a => a.enabled !== false), [automations]);
-  const months = useMemo(() => generateMonths(premises.startYear), [premises.startYear]);
+  const months = useMemo(() => generateMonths(premises.startYear, premises.startMonth ?? 1), [premises.startYear, premises.startMonth]);
   const automationCalcs = useMemo(() => enabledAutomations.map(calcAutomation), [enabledAutomations]);
 
   const salaryInflation = useMemo(() => {
@@ -270,7 +273,7 @@ export function useCalculations(
       const last = yearData[yearData.length - 1];
       summaries.push({
         yearIndex: y,
-        year: premises.startYear + y,
+        year: yearData[0]?.month.year ?? premises.startYear + y,
         payrollAsIs: yearData.reduce((s, d) => s + d.payrollAsIs, 0),
         payrollToBe: yearData.reduce((s, d) => s + d.payrollToBe, 0),
         costSavingsPayroll: yearData.reduce((s, d) => s + d.costSavingsPayroll, 0),
@@ -292,7 +295,7 @@ export function useCalculations(
       });
     }
     return summaries;
-  }, [monthlyData, premises.startYear]);
+  }, [monthlyData, premises.startYear, premises.startMonth]);
 
   const metrics = useMemo(() => {
     const npv3 = monthlyData.slice(0, 36).reduce((s, d) => s + d.discountedCashFlow, 0);

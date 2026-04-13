@@ -11,6 +11,7 @@ export interface Premises {
   clientName: string;
   responsibleName: string;
   startYear: number;
+  startMonth: number; // 1-12
   terminationCost: number;
   terminationFteThreshold: number;
   meritocracy: number[];
@@ -117,6 +118,7 @@ export const DEFAULT_PREMISES: Premises = {
   clientName: '',
   responsibleName: '',
   startYear: new Date().getFullYear(),
+  startMonth: new Date().getMonth() + 1,
   terminationCost: 0,
   terminationFteThreshold: 0,
   meritocracy: [0, 0, 0, 0, 0, 0, 0],

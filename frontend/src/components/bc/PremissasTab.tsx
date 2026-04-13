@@ -84,9 +84,17 @@ export function PremissasTab() {
             </div>
           </div>
           <div>
-            <label className="text-xs text-muted-foreground mb-1 block">Ano de Início</label>
-            <input className="bc-input" type="number" value={premises.startYear}
-              onChange={e => updatePremises({ startYear: parseInt(e.target.value) || new Date().getFullYear() })} />
+            <label className="text-xs text-muted-foreground mb-1 block">Mês / Ano de Início</label>
+            <input
+              className="bc-input"
+              type="month"
+              min={`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`}
+              value={`${premises.startYear}-${String(premises.startMonth ?? 1).padStart(2, '0')}`}
+              onChange={e => {
+                const [y, m] = e.target.value.split('-');
+                if (y && m) updatePremises({ startYear: parseInt(y), startMonth: parseInt(m) });
+              }}
+            />
           </div>
         </div>
       </div>
