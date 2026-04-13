@@ -1,12 +1,26 @@
+import { useEffect, useState } from 'react';
 import { useBusinessCase } from '@/context/BusinessCaseContext';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { CurrencyInput } from '@/components/ui/currency-input';
 import { PercentageInput } from '@/components/ui/percentage-input';
 import { DecimalInput } from '@/components/ui/decimal-input';
+import { apiGetEstimates } from '@/lib/api';
 
 export function PremissasTab() {
   const { premises, updatePremises } = useBusinessCase();
   const years = Array.from({ length: 7 }, (_, i) => i);
+  const [clients, setClients] = useState<string[]>([]);
+  const [loadingClients, setLoadingClients] = useState(true);
+
+  useEffect(() => {
+    apiGetEstimates()
+      .then(rows => {
+        const unique = [...new Set(rows.map((r: any) => r.cliente).filter(Boolean))] as string[];
+        setClients(unique.sort());
+      })
+      .catch(() => setClients([]))
+      .finally(() => setLoadingClients(false));
+  }, []);
 
   const addConsulting = () => {
     updatePremises({
@@ -34,8 +48,26 @@ export function PremissasTab() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">Nome do Cliente</label>
-            <input className="bc-input" value={premises.clientName}
-              onChange={e => updatePremises({ clientName: e.target.value })} placeholder="Nome do cliente" />
+            {loadingClients ? (
+              <div className="bc-input text-muted-foreground">Carregando...</div>
+            ) : clients.length === 0 ? (
+              <div className="space-y-2">
+                <input className="bc-input" value={premises.clientName}
+                  onChange={e => updatePremises({ clientName: e.target.value })} placeholder="Nome do cliente" />
+                <p className="text-xs text-amber-400">
+                  Nenhum cliente encontrado. Realize o cálculo de viabilidade primeiro para que o cliente apareça aqui.
+                </p>
+              </div>
+            ) : (
+              <select
+                className="bc-select"
+                value={premises.clientName}
+                onChange={e => updatePremises({ clientName: e.target.value })}
+              >
+                <option value="">Selecione o cliente...</option>
+                {clients.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+            )}
           </div>
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">Nome do Responsável</label>
