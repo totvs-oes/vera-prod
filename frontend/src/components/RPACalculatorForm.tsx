@@ -39,18 +39,41 @@ const RPACalculatorForm = () => {
   const buildMock = (email: string): RPAInputs => {
     const base: RPAInputs = { ...DEFAULT_RPA_INPUTS, responsavel: email };
     const overrides: Partial<RPAInputs> = {};
-    const s = fillSel("fill_entradaDados",      "digital_estruturado"); if (s !== undefined) overrides.entradaDados      = s;
-    const c = fillSel("fill_captcha",           "nao");                  if (c !== undefined) overrides.captcha           = c;
-    const d = fillSel("fill_dadosEscaneados",   "nao");                  if (d !== undefined) overrides.dadosEscaneados   = d;
-    const ch = fillNum("fill_cargaHorariaDiaria",  8);   if (ch !== undefined) overrides.cargaHorariaDiaria  = ch;
-    const md = fillNum("fill_mediaDiasMes",        22);  if (md !== undefined) overrides.mediaDiasMes         = md;
-    const pd = fillNum("fill_percentualDigital",  100);  if (pd !== undefined) overrides.percentualDigital    = pd;
-    const dc = fillNum("fill_documentacao",        20);  if (dc !== undefined) overrides.documentacao         = dc;
-    const hm = fillNum("fill_homologacao",         20);  if (hm !== undefined) overrides.homologacao          = hm;
-    const oa = fillNum("fill_operacaoAssistida",   16);  if (oa !== undefined) overrides.operacaoAssistida    = oa;
-    const ah = fillNum("fill_acrescimoHoras",       0);  if (ah !== undefined) overrides.acrescimoHoras       = ah;
-    const mp = fillNum("fill_margemPercentual",    10);  if (mp !== undefined) overrides.margemPercentual     = mp;
-    const ps = fillNum("fill_percentualSustentacao",4.5);if (ps !== undefined) overrides.percentualSustentacao= ps;
+    // Viability
+    const dr  = fillSel("fill_decisaoRegras",        "exclusivamente_regras"); if (dr  !== undefined) overrides.decisaoRegras        = dr;
+    const mp2 = fillSel("fill_mudancaProcesso",      "nenhuma");               if (mp2 !== undefined) overrides.mudancaProcesso      = mp2;
+    const ms  = fillSel("fill_mudancaSistema",       "nenhuma");               if (ms  !== undefined) overrides.mudancaSistema       = ms;
+    // Shared - entry/scan
+    const s   = fillSel("fill_entradaDados",         "digital_estruturado");   if (s   !== undefined) overrides.entradaDados         = s;
+    const c   = fillSel("fill_captcha",              "nao");                   if (c   !== undefined) overrides.captcha              = c;
+    const d   = fillSel("fill_dadosEscaneados",      "nao");                   if (d   !== undefined) overrides.dadosEscaneados      = d;
+    // Shared - metrics
+    const fr  = fillSel("fill_frequencia",           "mensal");                if (fr  !== undefined) overrides.frequencia           = fr;
+    const vt  = fillNum("fill_volumeTransacoes",     0);                       if (vt  !== undefined) overrides.volumeTransacoes     = vt;
+    const tt  = fillNum("fill_tempoMedioTransacao",  0);                       if (tt  !== undefined) overrides.tempoMedioTransacao  = tt;
+    const qc  = fillNum("fill_qtdColaboradores",     0);                       if (qc  !== undefined) overrides.qtdColaboradores     = qc;
+    const ct  = fillNum("fill_custoTotalMensal",     0);                       if (ct  !== undefined) overrides.custoTotalMensal     = ct;
+    const me  = fillNum("fill_mediaErrosHumanos",    0);                       if (me  !== undefined) overrides.mediaErrosHumanos    = me;
+    // Shared - complexity
+    const mc  = fillNum("fill_mediaCasosIncompletos",0);                       if (mc  !== undefined) overrides.mediaCasosIncompletos= mc;
+    // RPA complexity
+    const pp  = fillSel("fill_picosProcesso",        "sem_picos");             if (pp  !== undefined) overrides.picosProcesso        = pp;
+    const qe  = fillSel("fill_rpa_qtdEtapas",        "1_50");                 if (qe  !== undefined) overrides.qtdEtapas            = qe;
+    const dd  = fillSel("fill_rpa_dificuldadeDecisoes","linear");              if (dd  !== undefined) overrides.dificuldadeDecisoes  = dd;
+    const qa  = fillSel("fill_rpa_qtdAplicacoes",    "1");                     if (qa  !== undefined) overrides.qtdAplicacoes        = qa;
+    const cv  = fillSel("fill_citrixVDI",            "nao");                   if (cv  !== undefined) overrides.citrixVDI            = cv;
+    const pe  = fillSel("fill_percentualEstruturado","80_mais");               if (pe  !== undefined) overrides.percentualEstruturado= pe;
+    // Shared - estimate
+    const ch  = fillNum("fill_cargaHorariaDiaria",   8);                       if (ch  !== undefined) overrides.cargaHorariaDiaria  = ch;
+    const md  = fillNum("fill_mediaDiasMes",         22);                       if (md  !== undefined) overrides.mediaDiasMes        = md;
+    const pd  = fillNum("fill_percentualDigital",   100);                       if (pd  !== undefined) overrides.percentualDigital   = pd;
+    const dc  = fillNum("fill_documentacao",         20);                       if (dc  !== undefined) overrides.documentacao        = dc;
+    const hm  = fillNum("fill_homologacao",          20);                       if (hm  !== undefined) overrides.homologacao         = hm;
+    const oa  = fillNum("fill_operacaoAssistida",    16);                       if (oa  !== undefined) overrides.operacaoAssistida   = oa;
+    const ah  = fillNum("fill_acrescimoHoras",        0);                       if (ah  !== undefined) overrides.acrescimoHoras      = ah;
+    const mp  = fillNum("fill_margemPercentual",     10);                       if (mp  !== undefined) overrides.margemPercentual    = mp;
+    const ps  = fillNum("fill_percentualSustentacao",4.5);                      if (ps  !== undefined) overrides.percentualSustentacao= ps;
+    const cr  = fillNum("fill_custoMedioRPA",       200);                       if (cr  !== undefined) overrides.custoMedioRPA       = cr;
     return { ...base, ...overrides };
   };
 

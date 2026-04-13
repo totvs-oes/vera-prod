@@ -13,8 +13,16 @@ import {
   apiGetLookup, apiCreateLookup, apiDeleteLookup,
   apiGetSettings, apiUpdateSetting,
 } from "@/lib/api";
-import { ENTRADA_DADOS_OPTIONS, ESCANEADOS_OPTIONS } from "@/lib/rpa-calculator";
-import { PADRAO_ERP_OPTIONS, AI_NAO_ESTRUTURADO_OPTIONS } from "@/lib/ai-calculator";
+import {
+  ENTRADA_DADOS_OPTIONS, ESCANEADOS_OPTIONS, DECISAO_OPTIONS, ESTABILIDADE_OPTIONS,
+  FREQUENCIA_OPTIONS, PICOS_OPTIONS, ETAPAS_OPTIONS, DIFICULDADE_OPTIONS,
+  APLICACOES_OPTIONS, CITRIX_OPTIONS, ESTRUTURADO_OPTIONS,
+} from "@/lib/rpa-calculator";
+import {
+  PADRAO_ERP_OPTIONS, AI_NAO_ESTRUTURADO_OPTIONS, RACIOCINIO_OPTIONS,
+  AI_APRENDIZADO_OPTIONS, AI_ETAPAS_OPTIONS, AI_DIFICULDADE_OPTIONS,
+  AI_APLICACOES_OPTIONS, AI_APIS_OPTIONS,
+} from "@/lib/ai-calculator";
 
 // ── Lookup Section ─────────────────────────────────────────────────────────────
 
@@ -121,31 +129,56 @@ const SETTINGS_GROUPS: { title: string; description?: string; fields: SettingMet
   {
     title: "Compartilhados — RPA e IA",
     fields: [
-      { key: "fill_entradaDados",         label: "Entrada de Dados",        type: "select", options: ENTRADA_DADOS_OPTIONS },
-      { key: "fill_dadosEscaneados",      label: "Dados Escaneados (OCR)",  type: "select", options: ESCANEADOS_OPTIONS },
-      { key: "fill_cargaHorariaDiaria",   label: "Carga Horária Diária (h)",type: "number" },
-      { key: "fill_mediaDiasMes",         label: "Média de Dias Úteis",     type: "number" },
-      { key: "fill_percentualDigital",    label: "% Dados Digitais",        type: "number" },
-      { key: "fill_documentacao",         label: "Documentação (h)",        type: "number" },
-      { key: "fill_homologacao",          label: "Homologação (h)",         type: "number" },
-      { key: "fill_operacaoAssistida",    label: "Operação Assistida (h)",  type: "number" },
-      { key: "fill_acrescimoHoras",       label: "Acréscimo de Horas",      type: "number" },
-      { key: "fill_margemPercentual",     label: "Margem (%)",              type: "number" },
-      { key: "fill_percentualSustentacao",label: "% Sustentação",           type: "number" },
+      { key: "fill_entradaDados",          label: "Entrada de Dados",              type: "select", options: ENTRADA_DADOS_OPTIONS },
+      { key: "fill_dadosEscaneados",       label: "Dados Escaneados (OCR)",        type: "select", options: ESCANEADOS_OPTIONS },
+      { key: "fill_frequencia",            label: "Frequência",                    type: "select", options: FREQUENCIA_OPTIONS },
+      { key: "fill_volumeTransacoes",      label: "Volume de Transações",          type: "number" },
+      { key: "fill_tempoMedioTransacao",   label: "Tempo Médio por Transação (min)", type: "number" },
+      { key: "fill_qtdColaboradores",      label: "Qtd. de Colaboradores",         type: "number" },
+      { key: "fill_custoTotalMensal",      label: "Custo Total Mensal (R$)",       type: "number" },
+      { key: "fill_mediaErrosHumanos",     label: "Média de Erros Humanos (%)",    type: "number" },
+      { key: "fill_mediaCasosIncompletos", label: "Casos Incompletos (%)",         type: "number" },
+      { key: "fill_cargaHorariaDiaria",    label: "Carga Horária Diária (h)",      type: "number" },
+      { key: "fill_mediaDiasMes",          label: "Média de Dias Úteis",           type: "number" },
+      { key: "fill_percentualDigital",     label: "% Dados Digitais",              type: "number" },
+      { key: "fill_documentacao",          label: "Documentação (h)",              type: "number" },
+      { key: "fill_homologacao",           label: "Homologação (h)",               type: "number" },
+      { key: "fill_operacaoAssistida",     label: "Operação Assistida (h)",        type: "number" },
+      { key: "fill_acrescimoHoras",        label: "Acréscimo de Horas",            type: "number" },
+      { key: "fill_margemPercentual",      label: "Margem (%)",                    type: "number" },
+      { key: "fill_percentualSustentacao", label: "% Sustentação",                 type: "number" },
+      { key: "fill_custoMedioRPA",         label: "Custo Médio — TCEC (R$)",       type: "number" },
     ],
   },
   {
     title: "Apenas RPA",
     fields: [
-      { key: "fill_captcha", label: "CAPTCHA", type: "select", options: SIM_NAO },
+      { key: "fill_captcha",                label: "CAPTCHA",                   type: "select", options: SIM_NAO },
+      { key: "fill_decisaoRegras",          label: "Tipo de Decisão",           type: "select", options: DECISAO_OPTIONS },
+      { key: "fill_mudancaProcesso",        label: "Estabilidade do Processo",  type: "select", options: ESTABILIDADE_OPTIONS },
+      { key: "fill_mudancaSistema",         label: "Estabilidade dos Sistemas", type: "select", options: ESTABILIDADE_OPTIONS },
+      { key: "fill_picosProcesso",          label: "Picos do Processo",         type: "select", options: PICOS_OPTIONS },
+      { key: "fill_rpa_qtdEtapas",          label: "Quantidade de Etapas",      type: "select", options: ETAPAS_OPTIONS },
+      { key: "fill_rpa_dificuldadeDecisoes",label: "Dificuldade das Decisões",  type: "select", options: DIFICULDADE_OPTIONS },
+      { key: "fill_rpa_qtdAplicacoes",      label: "Nº de Aplicações",          type: "select", options: APLICACOES_OPTIONS },
+      { key: "fill_citrixVDI",              label: "Citrix / VDI",              type: "select", options: CITRIX_OPTIONS },
+      { key: "fill_percentualEstruturado",  label: "% Dados Estruturados",      type: "select", options: ESTRUTURADO_OPTIONS },
     ],
   },
   {
     title: "Apenas IA",
     fields: [
-      { key: "fill_padraoERP",                label: "Padrão do ERP",              type: "select", options: PADRAO_ERP_OPTIONS },
-      { key: "fill_autenticacaoAvancada",     label: "Autenticação Avançada",      type: "select", options: SIM_NAO },
-      { key: "fill_percentualNaoEstruturado", label: "% Dados Não Estruturados",   type: "select", options: AI_NAO_ESTRUTURADO_OPTIONS },
+      { key: "fill_padraoERP",                label: "Padrão do ERP",                    type: "select", options: PADRAO_ERP_OPTIONS },
+      { key: "fill_autenticacaoAvancada",     label: "Autenticação Avançada",            type: "select", options: SIM_NAO },
+      { key: "fill_nivelRaciocinio",          label: "Nível de Raciocínio",              type: "select", options: RACIOCINIO_OPTIONS },
+      { key: "fill_estabilidadeProcesso",     label: "Estabilidade do Processo (IA)",    type: "select", options: ESTABILIDADE_OPTIONS },
+      { key: "fill_estabilidadeSistemas",     label: "Estabilidade dos Sistemas (IA)",   type: "select", options: ESTABILIDADE_OPTIONS },
+      { key: "fill_aprendizadoContinuo",      label: "Aprendizado Contínuo",             type: "select", options: AI_APRENDIZADO_OPTIONS },
+      { key: "fill_ai_qtdEtapas",             label: "Quantidade de Etapas (IA)",        type: "select", options: AI_ETAPAS_OPTIONS },
+      { key: "fill_ai_dificuldadeDecisoes",   label: "Dificuldade das Decisões (IA)",    type: "select", options: AI_DIFICULDADE_OPTIONS },
+      { key: "fill_ai_qtdAplicacoes",         label: "Nº de Aplicações / Sistemas (IA)", type: "select", options: AI_APLICACOES_OPTIONS },
+      { key: "fill_apisIntegrados",           label: "APIs e Serviços Externos",         type: "select", options: AI_APIS_OPTIONS },
+      { key: "fill_percentualNaoEstruturado", label: "% Dados Não Estruturados",         type: "select", options: AI_NAO_ESTRUTURADO_OPTIONS },
     ],
   },
 ];

@@ -39,20 +39,42 @@ const AICalculatorForm = () => {
   const buildMock = (email: string): AIInputs => {
     const base: AIInputs = { ...DEFAULT_AI_INPUTS, responsavel: email };
     const overrides: Partial<AIInputs> = {};
-    const erp = fillSel("fill_padraoERP",               "padrao");       if (erp !== undefined) overrides.padraoERP               = erp;
-    const ed  = fillSel("fill_entradaDados",             "digital_estruturado"); if (ed !== undefined) overrides.entradaDados      = ed;
-    const aa  = fillSel("fill_autenticacaoAvancada",     "nao");          if (aa !== undefined) overrides.autenticacaoAvancada     = aa;
-    const des = fillSel("fill_dadosEscaneados",          "nao");          if (des !== undefined) overrides.dadosEscaneados         = des;
-    const pne = fillSel("fill_percentualNaoEstruturado", "0_10");         if (pne !== undefined) overrides.percentualNaoEstruturado = pne;
-    const ch  = fillNum("fill_cargaHorariaDiaria",  8);    if (ch !== undefined) overrides.cargaHorariaDiaria  = ch;
-    const md  = fillNum("fill_mediaDiasMes",        22);   if (md !== undefined) overrides.mediaDiasMes         = md;
-    const pd  = fillNum("fill_percentualDigital",  100);   if (pd !== undefined) overrides.percentualDigital    = pd;
-    const dc  = fillNum("fill_documentacao",        20);   if (dc !== undefined) overrides.documentacao         = dc;
-    const hm  = fillNum("fill_homologacao",         20);   if (hm !== undefined) overrides.homologacao          = hm;
-    const oa  = fillNum("fill_operacaoAssistida",   16);   if (oa !== undefined) overrides.operacaoAssistida    = oa;
-    const ah  = fillNum("fill_acrescimoHoras",       0);   if (ah !== undefined) overrides.acrescimoHoras       = ah;
-    const mp  = fillNum("fill_margemPercentual",    10);   if (mp !== undefined) overrides.margemPercentual     = mp;
-    const ps  = fillNum("fill_percentualSustentacao",4.5); if (ps !== undefined) overrides.percentualSustentacao= ps;
+    // IA-specific viability
+    const erp = fillSel("fill_padraoERP",               "padrao");             if (erp !== undefined) overrides.padraoERP               = erp;
+    const nr  = fillSel("fill_nivelRaciocinio",         "linear");             if (nr  !== undefined) overrides.nivelRaciocinio          = nr;
+    const ep  = fillSel("fill_estabilidadeProcesso",    "nenhuma");            if (ep  !== undefined) overrides.estabilidadeProcesso     = ep;
+    const es  = fillSel("fill_estabilidadeSistemas",    "nenhuma");            if (es  !== undefined) overrides.estabilidadeSistemas     = es;
+    const aa  = fillSel("fill_autenticacaoAvancada",    "nao");                if (aa  !== undefined) overrides.autenticacaoAvancada     = aa;
+    // Shared - entry/scan
+    const ed  = fillSel("fill_entradaDados",            "digital_estruturado"); if (ed !== undefined) overrides.entradaDados             = ed;
+    const des = fillSel("fill_dadosEscaneados",         "nao");                if (des !== undefined) overrides.dadosEscaneados          = des;
+    // Shared - metrics
+    const fr  = fillSel("fill_frequencia",              "mensal");             if (fr  !== undefined) overrides.frequencia               = fr;
+    const vt  = fillNum("fill_volumeTransacoes",        0);                    if (vt  !== undefined) overrides.volumeTransacoes         = vt;
+    const tt  = fillNum("fill_tempoMedioTransacao",     0);                    if (tt  !== undefined) overrides.tempoMedioTransacao      = tt;
+    const qc  = fillNum("fill_qtdColaboradores",        0);                    if (qc  !== undefined) overrides.qtdColaboradores         = qc;
+    const ct  = fillNum("fill_custoTotalMensal",        0);                    if (ct  !== undefined) overrides.custoTotalMensal         = ct;
+    const me  = fillNum("fill_mediaErrosHumanos",       0);                    if (me  !== undefined) overrides.mediaErrosHumanos        = me;
+    // Shared - complexity
+    const mc  = fillNum("fill_mediaCasosIncompletos",   0);                    if (mc  !== undefined) overrides.mediaCasosIncompletos    = mc;
+    // IA complexity
+    const ac  = fillSel("fill_aprendizadoContinuo",    "nao");                if (ac  !== undefined) overrides.aprendizadoContinuo      = ac;
+    const qe  = fillSel("fill_ai_qtdEtapas",           "1_50");               if (qe  !== undefined) overrides.qtdEtapas               = qe;
+    const dd  = fillSel("fill_ai_dificuldadeDecisoes", "linear");              if (dd  !== undefined) overrides.dificuldadeDecisoes     = dd;
+    const qa  = fillSel("fill_ai_qtdAplicacoes",       "1");                  if (qa  !== undefined) overrides.qtdAplicacoes            = qa;
+    const ai  = fillSel("fill_apisIntegrados",         "0_2");                if (ai  !== undefined) overrides.apisIntegrados           = ai;
+    const pne = fillSel("fill_percentualNaoEstruturado","0_10");               if (pne !== undefined) overrides.percentualNaoEstruturado = pne;
+    // Shared - estimate
+    const ch  = fillNum("fill_cargaHorariaDiaria",      8);                    if (ch  !== undefined) overrides.cargaHorariaDiaria      = ch;
+    const md  = fillNum("fill_mediaDiasMes",            22);                   if (md  !== undefined) overrides.mediaDiasMes            = md;
+    const pd  = fillNum("fill_percentualDigital",      100);                   if (pd  !== undefined) overrides.percentualDigital       = pd;
+    const dc  = fillNum("fill_documentacao",            20);                   if (dc  !== undefined) overrides.documentacao            = dc;
+    const hm  = fillNum("fill_homologacao",             20);                   if (hm  !== undefined) overrides.homologacao             = hm;
+    const oa  = fillNum("fill_operacaoAssistida",       16);                   if (oa  !== undefined) overrides.operacaoAssistida       = oa;
+    const ah  = fillNum("fill_acrescimoHoras",           0);                   if (ah  !== undefined) overrides.acrescimoHoras          = ah;
+    const mp  = fillNum("fill_margemPercentual",        10);                   if (mp  !== undefined) overrides.margemPercentual        = mp;
+    const ps  = fillNum("fill_percentualSustentacao",  4.5);                   if (ps  !== undefined) overrides.percentualSustentacao   = ps;
+    const cr  = fillNum("fill_custoMedioRPA",          200);                   if (cr  !== undefined) overrides.custoMedioRPA           = cr;
     return { ...base, ...overrides };
   };
 
