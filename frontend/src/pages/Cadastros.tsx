@@ -301,11 +301,140 @@ function SettingsSection() {
   );
 }
 
+// ── BC Settings Section ────────────────────────────────────────────────────────
+
+const YEARS = [1, 2, 3, 4, 5, 6, 7];
+
+function BCSettingsSection() {
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [original, setOriginal] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    apiGetSettings()
+      .then((rows: AppSetting[]) => {
+        const bcRows = rows.filter(r => r.key.startsWith('bc_'));
+        const map = Object.fromEntries(bcRows.map(r => [r.key, r.value]));
+        setValues(map);
+        setOriginal(map);
+      })
+      .catch(() => toast({ title: "Erro", description: "Falha ao carregar configurações do BC.", variant: "destructive" }))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const isDirty = JSON.stringify(values) !== JSON.stringify(original);
+
+  const set = (key: string, v: string) => setValues(prev => ({ ...prev, [key]: v }));
+  const pctToFrac = (v: string) => String(parseFloat(v) / 100 || 0);
+  const fracToPct = (key: string) => {
+    const f = parseFloat(values[key] ?? '0');
+    return isNaN(f) ? '' : String(Math.round(f * 100 * 1e6) / 1e6);
+  };
+
+  const handleSave = async () => {
+    if (!isDirty) return;
+    setSaving(true);
+    try {
+      const changed = Object.entries(values).filter(([k, v]) => original[k] !== v);
+      await Promise.all(changed.map(([k, v]) => apiUpdateSetting(k, v)));
+      setOriginal({ ...values });
+      toast({ title: "Salvo!", description: "Configurações do BC atualizadas." });
+    } catch (err: any) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally { setSaving(false); }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 text-muted-foreground text-sm py-4">
+        <Loader2 className="w-4 h-4 animate-spin" /> Carregando...
+      </div>
+    );
+  }
+
+  const ArrayTable = ({ prefix, label }: { prefix: string; label: string }) => (
+    <div className="space-y-2">
+      <p className="text-xs text-muted-foreground">{label} — %</p>
+      <div className="flex gap-2 flex-wrap">
+        {YEARS.map(y => (
+          <div key={y} className="flex flex-col items-center gap-1">
+            <span className="text-[10px] text-muted-foreground">Ano {y}</span>
+            <Input
+              type="number"
+              step="0.01"
+              className="bg-muted border-border w-20 text-center text-xs"
+              value={fracToPct(`${prefix}_y${y}`)}
+              onChange={e => set(`${prefix}_y${y}`, pctToFrac(e.target.value))}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-8">
+      <p className="text-xs text-muted-foreground">
+        Configure os valores padrão que serão aplicados a novos Business Cases.
+        Percentuais devem ser inseridos como número (ex.: <strong>15</strong> para 15%).
+      </p>
+
+      {/* Scalars */}
+      <div className="space-y-3">
+        <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground border-b border-border pb-2">
+          Parâmetros Financeiros
+        </h3>
+        <div className="flex items-center gap-3">
+          <label className="text-sm text-foreground w-56 shrink-0">WACC Brasil (%)</label>
+          <Input type="number" step="0.01" className="bg-muted border-border w-36"
+            value={fracToPct('bc_wacc')}
+            onChange={e => set('bc_wacc', pctToFrac(e.target.value))} />
+        </div>
+        <div className="flex items-center gap-3">
+          <label className="text-sm text-foreground w-56 shrink-0">Alíquota IR/CSLL (%)</label>
+          <Input type="number" step="0.01" className="bg-muted border-border w-36"
+            value={fracToPct('bc_taxRate')}
+            onChange={e => set('bc_taxRate', pctToFrac(e.target.value))} />
+        </div>
+        <div className="flex items-center gap-3">
+          <label className="text-sm text-foreground w-56 shrink-0">Custo Médio de Desligamento (R$)</label>
+          <Input type="number" step="0.01" className="bg-muted border-border w-36"
+            value={values['bc_terminationCost'] ?? '0'}
+            onChange={e => set('bc_terminationCost', e.target.value)} />
+        </div>
+        <div className="flex items-center gap-3">
+          <label className="text-sm text-foreground w-56 shrink-0">FTE Threshold para Desligamento</label>
+          <Input type="number" step="0.5" className="bg-muted border-border w-36"
+            value={values['bc_terminationFteThreshold'] ?? '1'}
+            onChange={e => set('bc_terminationFteThreshold', e.target.value)} />
+        </div>
+      </div>
+
+      {/* Annual arrays */}
+      <div className="space-y-5">
+        <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground border-b border-border pb-2">
+          Projeções Anuais (7 Anos)
+        </h3>
+        <ArrayTable prefix="bc_meritocracy"      label="Meritocracia" />
+        <ArrayTable prefix="bc_salaryInflation"  label="Inflação de Salário (Dissídio)" />
+        <ArrayTable prefix="bc_otherInflation"   label="Inflação das Demais Despesas" />
+        <ArrayTable prefix="bc_backofficeGrowth" label="Crescimento do BackOffice" />
+      </div>
+
+      <Button onClick={handleSave} disabled={saving || !isDirty} className="font-display text-xs">
+        {saving ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <Save className="w-4 h-4 mr-1.5" />}
+        Salvar Configurações do BC
+      </Button>
+    </div>
+  );
+}
+
 // ── Page ───────────────────────────────────────────────────────────────────────
 
 const Cadastros = () => (
   <AppLayout>
-    <div className="max-w-3xl mx-auto px-6 py-12 space-y-8">
+    <div className="max-w-4xl mx-auto px-6 py-12 space-y-8">
       <header className="space-y-1">
         <div className="flex items-center gap-2 text-primary">
           <ClipboardList className="w-5 h-5" />
@@ -314,26 +443,41 @@ const Cadastros = () => (
         <p className="text-muted-foreground text-sm">Gerencie as opções e configurações dos formulários.</p>
       </header>
 
-      <div className="glass-card p-6">
-        <Tabs defaultValue="area">
-          <TabsList className="mb-6">
-            {LOOKUP_TABS.map((t) => (
-              <TabsTrigger key={t.key} value={t.key} className="font-display text-xs">{t.label}</TabsTrigger>
-            ))}
-            <TabsTrigger value="config" className="font-display text-xs">Configurações Padrão</TabsTrigger>
-          </TabsList>
+      <Tabs defaultValue="viabilidade">
+        <TabsList className="mb-6">
+          <TabsTrigger value="viabilidade" className="font-display text-xs">Calculadora de Viabilidade</TabsTrigger>
+          <TabsTrigger value="bc" className="font-display text-xs">Business Case</TabsTrigger>
+        </TabsList>
 
-          {LOOKUP_TABS.map((t) => (
-            <TabsContent key={t.key} value={t.key}>
-              <LookupSection type={t.key} />
-            </TabsContent>
-          ))}
+        <TabsContent value="viabilidade">
+          <div className="glass-card p-6">
+            <Tabs defaultValue="area">
+              <TabsList className="mb-6">
+                {LOOKUP_TABS.map((t) => (
+                  <TabsTrigger key={t.key} value={t.key} className="font-display text-xs">{t.label}</TabsTrigger>
+                ))}
+                <TabsTrigger value="config" className="font-display text-xs">Configurações Padrão</TabsTrigger>
+              </TabsList>
 
-          <TabsContent value="config">
-            <SettingsSection />
-          </TabsContent>
-        </Tabs>
-      </div>
+              {LOOKUP_TABS.map((t) => (
+                <TabsContent key={t.key} value={t.key}>
+                  <LookupSection type={t.key} />
+                </TabsContent>
+              ))}
+
+              <TabsContent value="config">
+                <SettingsSection />
+              </TabsContent>
+            </Tabs>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="bc">
+          <div className="glass-card p-6">
+            <BCSettingsSection />
+          </div>
+        </TabsContent>
+      </Tabs>
     </div>
   </AppLayout>
 );

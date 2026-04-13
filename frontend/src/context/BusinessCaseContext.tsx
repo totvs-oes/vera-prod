@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, useCallback, type ReactNode } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
 import { type Premises, type Automation, type RecurringCost, type SavedBusinessCase, DEFAULT_PREMISES } from '@/types/businessCase';
 import { generateId } from '@/utils/bc-formatters';
+import { apiGetSettings } from '@/lib/api';
 
 interface BusinessCaseState {
   premises: Premises;
@@ -49,12 +50,42 @@ function createInitialLicenses(startYear: number): RecurringCost[] {
   }));
 }
 
+function parseBCSettings(rows: { key: string; value: string }[]): Partial<Premises> {
+  const map = Object.fromEntries(rows.filter(r => r.key.startsWith('bc_')).map(r => [r.key, r.value]));
+  const p = (k: string) => parseFloat(map[k] ?? '');
+  const arr = (prefix: string) => Array.from({ length: 7 }, (_, i) => {
+    const v = p(`${prefix}_y${i + 1}`);
+    return isNaN(v) ? 0 : v;
+  });
+  const result: Partial<Premises> = {};
+  if (!isNaN(p('bc_wacc')))                    result.wacc = p('bc_wacc');
+  if (!isNaN(p('bc_taxRate')))                  result.taxRate = p('bc_taxRate');
+  if (!isNaN(p('bc_terminationCost')))          result.terminationCost = p('bc_terminationCost');
+  if (!isNaN(p('bc_terminationFteThreshold')))  result.terminationFteThreshold = p('bc_terminationFteThreshold');
+  if (map['bc_meritocracy_y1'] !== undefined)      result.meritocracy = arr('bc_meritocracy');
+  if (map['bc_salaryInflation_y1'] !== undefined)  result.salaryInflation = arr('bc_salaryInflation');
+  if (map['bc_otherInflation_y1'] !== undefined)   result.otherExpensesInflation = arr('bc_otherInflation');
+  if (map['bc_backofficeGrowth_y1'] !== undefined) result.backofficeGrowth = arr('bc_backofficeGrowth');
+  return result;
+}
+
 export function BusinessCaseProvider({ children }: { children: ReactNode }) {
   const [premises, setPremises] = useState<Premises>({ ...DEFAULT_PREMISES });
   const [automations, setAutomations] = useState<Automation[]>([]);
   const [recurringCosts, setRecurringCosts] = useState<RecurringCost[]>(() => createInitialLicenses(DEFAULT_PREMISES.startYear));
   const [perpetuityGrowth, setPerpetuityGrowth] = useState(0.02);
   const [savedCases, setSavedCases] = useState<SavedBusinessCase[]>(loadSaved);
+
+  useEffect(() => {
+    apiGetSettings()
+      .then(rows => {
+        const defaults = parseBCSettings(rows);
+        if (Object.keys(defaults).length > 0) {
+          setPremises(prev => ({ ...prev, ...defaults }));
+        }
+      })
+      .catch(() => {/* silently ignore — keeps DEFAULT_PREMISES */});
+  }, []);
 
   const updatePremises = useCallback((partial: Partial<Premises>) => {
     setPremises(prev => {
