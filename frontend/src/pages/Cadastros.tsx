@@ -147,7 +147,7 @@ const SETTINGS_GROUPS: { title: string; description?: string; fields: SettingMet
       { key: "fill_acrescimoHoras",        label: "Acréscimo de Horas",            type: "number" },
       { key: "fill_margemPercentual",      label: "Margem (%)",                    type: "number" },
       { key: "fill_percentualSustentacao", label: "% Sustentação",                 type: "number" },
-      { key: "fill_custoMedioRPA",         label: "Custo Médio — TCEC (R$)",       type: "number" },
+      { key: "fill_custoMedioRPA",         label: "Valor Recorrente da Automação (Mensal)", type: "number" },
     ],
   },
   {
