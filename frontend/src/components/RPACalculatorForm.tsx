@@ -22,24 +22,37 @@ const RPACalculatorForm = () => {
   const { user } = useAuth();
   const { settings } = useSettings();
 
-  const n = (key: string, fallback: number) => Number(settings[key] ?? fallback);
+  const fillNum = (key: string, fallback: number): number | undefined => {
+    const v = settings[key];
+    if (v === undefined) return fallback;      // settings not loaded yet → use hardcoded default
+    if (v === "__skip__" || v.trim() === "") return undefined; // user chose "Não preencher"
+    return Number(v);
+  };
 
-  const buildMock = (email: string): RPAInputs => ({
-    ...DEFAULT_RPA_INPUTS,
-    responsavel: email,
-    entradaDados: "digital_estruturado",
-    captcha: "nao",
-    cargaHorariaDiaria: n("fill_cargaHorariaDiaria", 8),
-    mediaDiasMes: n("fill_mediaDiasMes", 22),
-    percentualDigital: n("fill_percentualDigital", 100),
-    dadosEscaneados: "nao",
-    documentacao: n("fill_documentacao", 20),
-    homologacao: n("fill_homologacao", 20),
-    operacaoAssistida: n("fill_operacaoAssistida", 16),
-    acrescimoHoras: n("fill_acrescimoHoras", 0),
-    margemPercentual: n("fill_margemPercentual", 10),
-    percentualSustentacao: n("fill_percentualSustentacao", 4.5),
-  });
+  const fillSel = (key: string, fallback: string): string | undefined => {
+    const v = settings[key];
+    if (v === undefined) return fallback;
+    if (v === "__skip__") return undefined;
+    return v;
+  };
+
+  const buildMock = (email: string): RPAInputs => {
+    const base: RPAInputs = { ...DEFAULT_RPA_INPUTS, responsavel: email };
+    const overrides: Partial<RPAInputs> = {};
+    const s = fillSel("fill_entradaDados",      "digital_estruturado"); if (s !== undefined) overrides.entradaDados      = s;
+    const c = fillSel("fill_captcha",           "nao");                  if (c !== undefined) overrides.captcha           = c;
+    const d = fillSel("fill_dadosEscaneados",   "nao");                  if (d !== undefined) overrides.dadosEscaneados   = d;
+    const ch = fillNum("fill_cargaHorariaDiaria",  8);   if (ch !== undefined) overrides.cargaHorariaDiaria  = ch;
+    const md = fillNum("fill_mediaDiasMes",        22);  if (md !== undefined) overrides.mediaDiasMes         = md;
+    const pd = fillNum("fill_percentualDigital",  100);  if (pd !== undefined) overrides.percentualDigital    = pd;
+    const dc = fillNum("fill_documentacao",        20);  if (dc !== undefined) overrides.documentacao         = dc;
+    const hm = fillNum("fill_homologacao",         20);  if (hm !== undefined) overrides.homologacao          = hm;
+    const oa = fillNum("fill_operacaoAssistida",   16);  if (oa !== undefined) overrides.operacaoAssistida    = oa;
+    const ah = fillNum("fill_acrescimoHoras",       0);  if (ah !== undefined) overrides.acrescimoHoras       = ah;
+    const mp = fillNum("fill_margemPercentual",    10);  if (mp !== undefined) overrides.margemPercentual     = mp;
+    const ps = fillNum("fill_percentualSustentacao",4.5);if (ps !== undefined) overrides.percentualSustentacao= ps;
+    return { ...base, ...overrides };
+  };
 
   const blankInputs = (): RPAInputs => ({ ...DEFAULT_RPA_INPUTS, responsavel: (user?.email ?? "").toLowerCase() });
   const [inputs, setInputs] = useState<RPAInputs>(blankInputs);

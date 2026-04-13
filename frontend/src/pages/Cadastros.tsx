@@ -4,16 +4,17 @@ import AppLayout from "@/components/AppLayout";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import {
-  LookupItem,
-  AppSetting,
-  apiGetLookup,
-  apiCreateLookup,
-  apiDeleteLookup,
-  apiGetSettings,
-  apiUpdateSetting,
+  LookupItem, AppSetting,
+  apiGetLookup, apiCreateLookup, apiDeleteLookup,
+  apiGetSettings, apiUpdateSetting,
 } from "@/lib/api";
+import { ENTRADA_DADOS_OPTIONS, ESCANEADOS_OPTIONS } from "@/lib/rpa-calculator";
+import { PADRAO_ERP_OPTIONS, AI_NAO_ESTRUTURADO_OPTIONS } from "@/lib/ai-calculator";
 
 // ── Lookup Section ─────────────────────────────────────────────────────────────
 
@@ -34,13 +35,9 @@ function LookupSection({ type }: { type: string }) {
 
   const fetchItems = async () => {
     setLoading(true);
-    try {
-      setItems(await apiGetLookup(type));
-    } catch (err: any) {
-      toast({ title: "Erro", description: err.message, variant: "destructive" });
-    } finally {
-      setLoading(false);
-    }
+    try { setItems(await apiGetLookup(type)); }
+    catch (err: any) { toast({ title: "Erro", description: err.message, variant: "destructive" }); }
+    finally { setLoading(false); }
   };
 
   const handleAdd = async () => {
@@ -59,9 +56,7 @@ function LookupSection({ type }: { type: string }) {
       toast({ title: "Cadastrado!", description: `"${label}" adicionado.` });
     } catch (err: any) {
       toast({ title: "Erro", description: err.message, variant: "destructive" });
-    } finally {
-      setSaving(false);
-    }
+    } finally { setSaving(false); }
   };
 
   const handleDelete = async (item: LookupItem) => {
@@ -72,29 +67,20 @@ function LookupSection({ type }: { type: string }) {
       toast({ title: "Removido", description: `"${item.label}" foi removido.` });
     } catch (err: any) {
       toast({ title: "Erro", description: err.message, variant: "destructive" });
-    } finally {
-      setDeletingId(null);
-    }
+    } finally { setDeletingId(null); }
   };
 
   return (
     <div className="space-y-5">
       <div className="flex gap-2">
-        <Input
-          ref={inputRef}
-          value={newLabel}
-          onChange={(e) => setNewLabel(e.target.value)}
+        <Input ref={inputRef} value={newLabel} onChange={(e) => setNewLabel(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleAdd()}
-          placeholder="Novo item..."
-          className="bg-muted border-border max-w-sm"
-          disabled={saving}
-        />
+          placeholder="Novo item..." className="bg-muted border-border max-w-sm" disabled={saving} />
         <Button size="sm" onClick={handleAdd} disabled={saving || !newLabel.trim()}>
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
           <span className="ml-1.5">Adicionar</span>
         </Button>
       </div>
-
       {loading ? (
         <div className="flex items-center gap-2 text-muted-foreground text-sm py-4">
           <Loader2 className="w-4 h-4 animate-spin" /> Carregando...
@@ -106,11 +92,8 @@ function LookupSection({ type }: { type: string }) {
           {items.map((item) => (
             <div key={item.id} className="flex items-center justify-between px-3 py-2 rounded-lg bg-muted/50 border border-border/50 group">
               <span className="text-sm text-foreground">{item.label}</span>
-              <button
-                onClick={() => handleDelete(item)}
-                disabled={deletingId === item.id}
-                className="text-muted-foreground hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 disabled:opacity-50"
-              >
+              <button onClick={() => handleDelete(item)} disabled={deletingId === item.id}
+                className="text-muted-foreground hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 disabled:opacity-50">
                 {deletingId === item.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
               </button>
             </div>
@@ -126,35 +109,120 @@ function LookupSection({ type }: { type: string }) {
 
 // ── Settings Section ───────────────────────────────────────────────────────────
 
+const SKIP = "__skip__";
+
+type SettingMeta =
+  | { key: string; label: string; type: "number" }
+  | { key: string; label: string; type: "select"; options: { value: string; label: string }[] };
+
+const SIM_NAO = [{ value: "sim", label: "Sim" }, { value: "nao", label: "Não" }];
+
+const SETTINGS_GROUPS: { title: string; description?: string; fields: SettingMeta[] }[] = [
+  {
+    title: "Compartilhados — RPA e IA",
+    fields: [
+      { key: "fill_entradaDados",         label: "Entrada de Dados",        type: "select", options: ENTRADA_DADOS_OPTIONS },
+      { key: "fill_dadosEscaneados",      label: "Dados Escaneados (OCR)",  type: "select", options: ESCANEADOS_OPTIONS },
+      { key: "fill_cargaHorariaDiaria",   label: "Carga Horária Diária (h)",type: "number" },
+      { key: "fill_mediaDiasMes",         label: "Média de Dias Úteis",     type: "number" },
+      { key: "fill_percentualDigital",    label: "% Dados Digitais",        type: "number" },
+      { key: "fill_documentacao",         label: "Documentação (h)",        type: "number" },
+      { key: "fill_homologacao",          label: "Homologação (h)",         type: "number" },
+      { key: "fill_operacaoAssistida",    label: "Operação Assistida (h)",  type: "number" },
+      { key: "fill_acrescimoHoras",       label: "Acréscimo de Horas",      type: "number" },
+      { key: "fill_margemPercentual",     label: "Margem (%)",              type: "number" },
+      { key: "fill_percentualSustentacao",label: "% Sustentação",           type: "number" },
+    ],
+  },
+  {
+    title: "Apenas RPA",
+    fields: [
+      { key: "fill_captcha", label: "CAPTCHA", type: "select", options: SIM_NAO },
+    ],
+  },
+  {
+    title: "Apenas IA",
+    fields: [
+      { key: "fill_padraoERP",                label: "Padrão do ERP",              type: "select", options: PADRAO_ERP_OPTIONS },
+      { key: "fill_autenticacaoAvancada",     label: "Autenticação Avançada",      type: "select", options: SIM_NAO },
+      { key: "fill_percentualNaoEstruturado", label: "% Dados Não Estruturados",   type: "select", options: AI_NAO_ESTRUTURADO_OPTIONS },
+    ],
+  },
+];
+
+function SettingRow({
+  meta,
+  value,
+  onChange,
+}: {
+  meta: SettingMeta;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  if (meta.type === "select") {
+    return (
+      <div className="flex items-center gap-3">
+        <label className="text-sm text-foreground w-56 shrink-0">{meta.label}</label>
+        <Select value={value} onValueChange={onChange}>
+          <SelectTrigger className="bg-muted border-border w-72">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={SKIP} className="text-muted-foreground italic">Não preencher</SelectItem>
+            {meta.options.map((o) => (
+              <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-3">
+      <label className="text-sm text-foreground w-56 shrink-0">{meta.label}</label>
+      <Input
+        type="number"
+        value={value === SKIP ? "" : value}
+        placeholder="Não preencher"
+        onChange={(e) => onChange(e.target.value === "" ? SKIP : e.target.value)}
+        className="bg-muted border-border w-36"
+      />
+    </div>
+  );
+}
+
 function SettingsSection() {
-  const [settings, setSettings] = useState<AppSetting[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
+  const [original, setOriginal] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
-  const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     apiGetSettings()
-      .then((rows) => {
-        setSettings(rows);
-        const map: Record<string, string> = {};
-        rows.forEach((r) => { map[r.key] = r.value; });
+      .then((rows: AppSetting[]) => {
+        const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
         setValues(map);
+        setOriginal(map);
       })
       .catch(() => toast({ title: "Erro", description: "Falha ao carregar configurações.", variant: "destructive" }))
       .finally(() => setLoading(false));
   }, []);
 
-  const handleSave = async (key: string) => {
-    const value = values[key];
-    if (value === undefined || value.trim() === "") return;
-    setSavingKey(key);
+  const isDirty = JSON.stringify(values) !== JSON.stringify(original);
+
+  const handleSaveAll = async () => {
+    if (!isDirty) return;
+    setSaving(true);
     try {
-      await apiUpdateSetting(key, value.trim());
-      toast({ title: "Salvo!", description: "Configuração atualizada." });
+      const changed = Object.entries(values).filter(([k, v]) => original[k] !== v);
+      await Promise.all(changed.map(([k, v]) => apiUpdateSetting(k, v)));
+      setOriginal({ ...values });
+      toast({ title: "Salvo!", description: "Configurações atualizadas com sucesso." });
     } catch (err: any) {
       toast({ title: "Erro", description: err.message, variant: "destructive" });
     } finally {
-      setSavingKey(null);
+      setSaving(false);
     }
   };
 
@@ -167,81 +235,73 @@ function SettingsSection() {
   }
 
   return (
-    <div className="space-y-3">
-      <p className="text-xs text-muted-foreground pb-2">
-        Valores padrão preenchidos pelo botão <strong>"Preencher Campos"</strong> nas estimativas.
+    <div className="space-y-8">
+      <p className="text-xs text-muted-foreground">
+        Configure os valores padrão preenchidos pelo botão <strong>"Preencher Campos"</strong>.
+        Selecione <em>"Não preencher"</em> para deixar o campo em branco (preenchimento manual).
       </p>
-      {settings.map((s) => (
-        <div key={s.key} className="flex items-center gap-3">
-          <label className="text-sm text-foreground w-52 shrink-0">{s.label}</label>
-          <Input
-            type="number"
-            value={values[s.key] ?? ""}
-            onChange={(e) => setValues((prev) => ({ ...prev, [s.key]: e.target.value }))}
-            onKeyDown={(e) => e.key === "Enter" && handleSave(s.key)}
-            className="bg-muted border-border w-32"
-          />
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => handleSave(s.key)}
-            disabled={savingKey === s.key}
-            className="text-xs"
-          >
-            {savingKey === s.key ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-            <span className="ml-1.5">Salvar</span>
-          </Button>
+
+      {SETTINGS_GROUPS.map((group) => (
+        <div key={group.title} className="space-y-3">
+          <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground border-b border-border pb-2">
+            {group.title}
+          </h3>
+          <div className="space-y-3">
+            {group.fields.map((meta) => (
+              <SettingRow
+                key={meta.key}
+                meta={meta}
+                value={values[meta.key] ?? SKIP}
+                onChange={(v) => setValues((prev) => ({ ...prev, [meta.key]: v }))}
+              />
+            ))}
+          </div>
         </div>
       ))}
+
+      <Button onClick={handleSaveAll} disabled={saving || !isDirty} className="font-display text-xs">
+        {saving ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <Save className="w-4 h-4 mr-1.5" />}
+        Salvar Configurações
+      </Button>
     </div>
   );
 }
 
 // ── Page ───────────────────────────────────────────────────────────────────────
 
-const Cadastros = () => {
-  return (
-    <AppLayout>
-      <div className="max-w-3xl mx-auto px-6 py-12 space-y-8">
-        <header className="space-y-1">
-          <div className="flex items-center gap-2 text-primary">
-            <ClipboardList className="w-5 h-5" />
-            <h1 className="text-2xl font-bold tracking-tight text-foreground font-display">
-              Cadastros
-            </h1>
-          </div>
-          <p className="text-muted-foreground text-sm">
-            Gerencie as opções e configurações dos formulários.
-          </p>
-        </header>
-
-        <div className="glass-card p-6">
-          <Tabs defaultValue="area">
-            <TabsList className="mb-6">
-              {LOOKUP_TABS.map((t) => (
-                <TabsTrigger key={t.key} value={t.key} className="font-display text-xs">
-                  {t.label}
-                </TabsTrigger>
-              ))}
-              <TabsTrigger value="config" className="font-display text-xs">
-                Configurações Padrão
-              </TabsTrigger>
-            </TabsList>
-
-            {LOOKUP_TABS.map((t) => (
-              <TabsContent key={t.key} value={t.key}>
-                <LookupSection type={t.key} />
-              </TabsContent>
-            ))}
-
-            <TabsContent value="config">
-              <SettingsSection />
-            </TabsContent>
-          </Tabs>
+const Cadastros = () => (
+  <AppLayout>
+    <div className="max-w-3xl mx-auto px-6 py-12 space-y-8">
+      <header className="space-y-1">
+        <div className="flex items-center gap-2 text-primary">
+          <ClipboardList className="w-5 h-5" />
+          <h1 className="text-2xl font-bold tracking-tight text-foreground font-display">Cadastros</h1>
         </div>
+        <p className="text-muted-foreground text-sm">Gerencie as opções e configurações dos formulários.</p>
+      </header>
+
+      <div className="glass-card p-6">
+        <Tabs defaultValue="area">
+          <TabsList className="mb-6">
+            {LOOKUP_TABS.map((t) => (
+              <TabsTrigger key={t.key} value={t.key} className="font-display text-xs">{t.label}</TabsTrigger>
+            ))}
+            <TabsTrigger value="config" className="font-display text-xs">Configurações Padrão</TabsTrigger>
+          </TabsList>
+
+          {LOOKUP_TABS.map((t) => (
+            <TabsContent key={t.key} value={t.key}>
+              <LookupSection type={t.key} />
+            </TabsContent>
+          ))}
+
+          <TabsContent value="config">
+            <SettingsSection />
+          </TabsContent>
+        </Tabs>
       </div>
-    </AppLayout>
-  );
-};
+    </div>
+  </AppLayout>
+);
 
 export default Cadastros;
