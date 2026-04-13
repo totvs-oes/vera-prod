@@ -18,7 +18,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 const navItems = [
   { label: "Calculadora de Viabilidade", icon: LayoutDashboard, to: "/", exact: true },
   { label: "Painel Executivo", icon: Building2, to: "/client-analysis" },
-  { label: "Business Case", icon: Briefcase, to: "/business-case" },
 ];
 
 function NavItem({
@@ -99,6 +98,12 @@ const AppSidebar = () => {
 
         {user?.role === "admin" && (
           <>
+            <NavItem
+              to="/business-case"
+              icon={Briefcase}
+              label="Business Case"
+              collapsed={collapsed}
+            />
             <NavItem
               to="/cadastros"
               icon={ClipboardList}

@@ -82,3 +82,19 @@
     background-color: hsl(0 0% 8%);
   }
 }
+
+@layer components {
+  .bc-table { @apply w-full text-sm; }
+  .bc-table th { @apply bg-secondary/50 text-muted-foreground font-semibold px-3 py-2 text-left border-b border-border whitespace-nowrap; }
+  .bc-table td { @apply px-3 py-1.5 border-b border-border/50; }
+  .bc-table tr:hover td { @apply bg-secondary/30; }
+  .bc-input { @apply bg-input border border-border rounded-md px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring w-full; }
+  .bc-select { @apply bg-input border border-border rounded-md px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring w-full appearance-none; }
+  .bc-card { @apply bg-card border border-border rounded-lg p-4; }
+  .bc-section-title { @apply text-sm font-semibold text-primary uppercase tracking-wider mb-3; }
+  .value-positive { @apply text-green-400; }
+  .value-negative { @apply text-destructive; }
+  .metric-card { @apply bg-card border border-border rounded-lg p-4 flex flex-col gap-1; }
+  .metric-label { @apply text-xs text-muted-foreground uppercase tracking-wider font-medium; }
+  .metric-value { @apply text-xl font-bold; }
+}
