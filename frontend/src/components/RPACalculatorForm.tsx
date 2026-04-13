@@ -41,7 +41,7 @@ const RPACalculatorForm = () => {
     percentualSustentacao: n("fill_percentualSustentacao", 4.5),
   });
 
-  const blankInputs = (): RPAInputs => ({ ...DEFAULT_RPA_INPUTS, responsavel: user?.email ?? "" });
+  const blankInputs = (): RPAInputs => ({ ...DEFAULT_RPA_INPUTS, responsavel: (user?.email ?? "").toLowerCase() });
   const [inputs, setInputs] = useState<RPAInputs>(blankInputs);
   const [activeTab, setActiveTab] = useState("info");
   const [savedKey, setSavedKey] = useState(0);

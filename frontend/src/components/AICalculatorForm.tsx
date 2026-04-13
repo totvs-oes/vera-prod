@@ -43,7 +43,7 @@ const AICalculatorForm = () => {
     percentualSustentacao: n("fill_percentualSustentacao", 4.5),
   });
 
-  const blankInputs = (): AIInputs => ({ ...DEFAULT_AI_INPUTS, responsavel: user?.email ?? "" });
+  const blankInputs = (): AIInputs => ({ ...DEFAULT_AI_INPUTS, responsavel: (user?.email ?? "").toLowerCase() });
   const [inputs, setInputs] = useState<AIInputs>(blankInputs);
   const [activeTab, setActiveTab] = useState("info");
   const [savedKey, setSavedKey] = useState(0);
