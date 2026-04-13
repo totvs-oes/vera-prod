@@ -15,6 +15,7 @@ interface BusinessCaseState {
   addAutomation: () => void;
   updateAutomation: (id: string, partial: Partial<Automation>) => void;
   removeAutomation: (id: string) => void;
+  loadAutomationsFromEstimates: (rows: any[]) => void;
   setRecurringCosts: (r: RecurringCost[]) => void;
   addRecurringCost: () => void;
   updateRecurringCost: (id: string, partial: Partial<RecurringCost>) => void;
@@ -39,16 +40,32 @@ function persistSaved(cases: SavedBusinessCase[]) {
   localStorage.setItem('bc_saved_cases', JSON.stringify(cases));
 }
 
-function createInitialLicenses(startYear: number): RecurringCost[] {
-  return Array.from({ length: 7 }, (_, i) => ({
-    id: generateId(),
-    description: `Licenciamento Ano ${String(i + 1).padStart(2, '0')}`,
-    monthlyValue: 0,
-    quantity: 1,
-    startDate: `${startYear + i}-01`,
-    endDate: `${startYear + i}-12`,
-  }));
+function addMonths(year: number, month: number, n: number) {
+  const total = (year * 12 + month - 1) + n;
+  return { year: Math.floor(total / 12), month: total % 12 + 1 };
 }
+
+function pad2(n: number) { return String(n).padStart(2, '0'); }
+
+function createInitialLicenses(startYear: number, startMonth = 1): RecurringCost[] {
+  return Array.from({ length: 7 }, (_, i) => {
+    const s = addMonths(startYear, startMonth, i * 12);
+    const e = addMonths(startYear, startMonth, i * 12 + 11);
+    return {
+      id: generateId(),
+      description: `Licenciamento Ano ${String(i + 1).padStart(2, '0')}`,
+      monthlyValue: 0,
+      quantity: 1,
+      startDate: `${s.year}-${pad2(s.month)}`,
+      endDate: `${e.year}-${pad2(e.month)}`,
+    };
+  });
+}
+
+const FREQ_MAP: Record<string, string> = {
+  diario: 'Diário', semanal: 'Semanal', quinzenal: 'Quinzenal',
+  mensal: 'Mensal', quadrimestral: 'Quadrimestral', anualmente: 'Anual',
+};
 
 function parseBCSettings(rows: { key: string; value: string }[]): Partial<Premises> {
   const map = Object.fromEntries(rows.filter(r => r.key.startsWith('bc_')).map(r => [r.key, r.value]));
@@ -72,7 +89,7 @@ function parseBCSettings(rows: { key: string; value: string }[]): Partial<Premis
 export function BusinessCaseProvider({ children }: { children: ReactNode }) {
   const [premises, setPremises] = useState<Premises>({ ...DEFAULT_PREMISES });
   const [automations, setAutomations] = useState<Automation[]>([]);
-  const [recurringCosts, setRecurringCosts] = useState<RecurringCost[]>(() => createInitialLicenses(DEFAULT_PREMISES.startYear));
+  const [recurringCosts, setRecurringCosts] = useState<RecurringCost[]>(() => createInitialLicenses(DEFAULT_PREMISES.startYear, DEFAULT_PREMISES.startMonth));
   const [perpetuityGrowth, setPerpetuityGrowth] = useState(0.02);
   const [savedCases, setSavedCases] = useState<SavedBusinessCase[]>(loadSaved);
 
@@ -90,21 +107,51 @@ export function BusinessCaseProvider({ children }: { children: ReactNode }) {
   const updatePremises = useCallback((partial: Partial<Premises>) => {
     setPremises(prev => {
       const next = { ...prev, ...partial };
-      if (partial.startYear !== undefined && partial.startYear !== prev.startYear) {
+      const yearChanged  = partial.startYear  !== undefined && partial.startYear  !== prev.startYear;
+      const monthChanged = partial.startMonth !== undefined && partial.startMonth !== prev.startMonth;
+      if (yearChanged || monthChanged) {
         setRecurringCosts(prevRC =>
           prevRC.map((rc, i) => {
             if (rc.description.startsWith('Licenciamento Ano') && i < 7) {
-              return {
-                ...rc,
-                startDate: `${partial.startYear! + i}-01`,
-                endDate: `${partial.startYear! + i}-12`,
-              };
+              const s = addMonths(next.startYear, next.startMonth, i * 12);
+              const e = addMonths(next.startYear, next.startMonth, i * 12 + 11);
+              return { ...rc, startDate: `${s.year}-${pad2(s.month)}`, endDate: `${e.year}-${pad2(e.month)}` };
             }
             return rc;
           })
         );
       }
       return next;
+    });
+  }, []);
+
+  const loadAutomationsFromEstimates = useCallback((rows: any[]) => {
+    setAutomations(prev => {
+      const prevByEstimateId = Object.fromEntries(
+        prev.filter(a => a.estimateId).map(a => [a.estimateId!, a])
+      );
+      return rows.map(row => {
+        const existing = prevByEstimateId[row.id];
+        return {
+          id: existing?.id ?? generateId(),
+          estimateId: row.id,
+          macroprocess: '',
+          process: row.area ?? '',
+          robotName: row.nome ?? '',
+          stepByStep: row.passo_a_passo ?? '',
+          frequency: FREQ_MAP[row.frequencia] ?? 'Mensal',
+          transactionVolume: Number(row.volume_transacoes ?? 0),
+          avgTimePerTransaction: Number(row.tempo_medio_transacao ?? 0),
+          employeeCount: Number(row.qtd_colaboradores ?? 0),
+          totalMonthlyCost: Number(row.custo_total_mensal ?? 0),
+          humanErrorRate: Number(row.media_erros_humanos ?? 0) / 100,
+          dailyHours: Number(row.carga_horaria_diaria ?? 8),
+          avgWorkDays: Number(row.media_dias_mes ?? 22),
+          goLiveDate: existing?.goLiveDate ?? '',
+          automationCompression: existing?.automationCompression ?? 0,
+          enabled: existing?.enabled !== false,
+        };
+      });
     });
   }, []);
 
@@ -182,14 +229,14 @@ export function BusinessCaseProvider({ children }: { children: ReactNode }) {
   const resetAll = useCallback(() => {
     setPremises({ ...DEFAULT_PREMISES });
     setAutomations([]);
-    setRecurringCosts(createInitialLicenses(DEFAULT_PREMISES.startYear));
+    setRecurringCosts(createInitialLicenses(DEFAULT_PREMISES.startYear, DEFAULT_PREMISES.startMonth));
     setPerpetuityGrowth(0.02);
   }, []);
 
   return (
     <BusinessCaseContext.Provider value={{
       premises, automations, recurringCosts, perpetuityGrowth, savedCases,
-      setPremises, updatePremises, setAutomations, addAutomation, updateAutomation, removeAutomation,
+      setPremises, updatePremises, setAutomations, addAutomation, updateAutomation, removeAutomation, loadAutomationsFromEstimates,
       setRecurringCosts, addRecurringCost, updateRecurringCost, removeRecurringCost,
       setPerpetuityGrowth, saveCase, loadCase, deleteCase, resetAll,
     }}>

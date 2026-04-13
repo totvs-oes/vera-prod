@@ -25,6 +25,7 @@ export interface Premises {
 
 export interface Automation {
   id: string;
+  estimateId?: string;
   macroprocess: string;
   process: string;
   robotName: string;

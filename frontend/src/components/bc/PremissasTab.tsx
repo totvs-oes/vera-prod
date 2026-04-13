@@ -8,7 +8,7 @@ import { apiGetEstimates } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 
 export function PremissasTab() {
-  const { premises, updatePremises } = useBusinessCase();
+  const { premises, updatePremises, loadAutomationsFromEstimates } = useBusinessCase();
   const { user } = useAuth();
   const years = Array.from({ length: 7 }, (_, i) => i);
   const [clients, setClients] = useState<string[]>([]);
@@ -70,7 +70,20 @@ export function PremissasTab() {
               <select
                 className="bc-select"
                 value={premises.clientName}
-                onChange={e => updatePremises({ clientName: e.target.value })}
+                onChange={e => {
+                  const name = e.target.value;
+                  updatePremises({ clientName: name });
+                  if (name) {
+                    apiGetEstimates()
+                      .then(rows => {
+                        const clientRows = rows.filter((r: any) => r.cliente === name);
+                        loadAutomationsFromEstimates(clientRows);
+                      })
+                      .catch(() => {});
+                  } else {
+                    loadAutomationsFromEstimates([]);
+                  }
+                }}
               >
                 <option value="">Selecione o cliente...</option>
                 {clients.map(c => <option key={c} value={c}>{c}</option>)}
