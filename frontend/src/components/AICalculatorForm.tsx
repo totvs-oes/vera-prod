@@ -74,7 +74,7 @@ const AICalculatorForm = () => {
     const ah  = fillNum("fill_acrescimoHoras",           0);                   if (ah  !== undefined) overrides.acrescimoHoras          = ah;
     const mp  = fillNum("fill_margemPercentual",        10);                   if (mp  !== undefined) overrides.margemPercentual        = mp;
     const ps  = fillNum("fill_percentualSustentacao",  4.5);                   if (ps  !== undefined) overrides.percentualSustentacao   = ps;
-    const cr  = fillNum("fill_custoMedioRPA",          200);                   if (cr  !== undefined) overrides.custoMedioRPA           = cr;
+    const cr  = fillNum("fill_ai_custoMedioRPA",       200);                   if (cr  !== undefined) overrides.custoMedioRPA           = cr;
     return { ...base, ...overrides };
   };
 

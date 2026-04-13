@@ -147,12 +147,12 @@ const SETTINGS_GROUPS: { title: string; description?: string; fields: SettingMet
       { key: "fill_acrescimoHoras",        label: "Acréscimo de Horas",            type: "number" },
       { key: "fill_margemPercentual",      label: "Margem (%)",                    type: "number" },
       { key: "fill_percentualSustentacao", label: "% Sustentação",                 type: "number" },
-      { key: "fill_custoMedioRPA",         label: "Valor Recorrente da Automação (Mensal)", type: "number" },
     ],
   },
   {
     title: "Apenas RPA",
     fields: [
+      { key: "fill_custoMedioRPA",          label: "Custo Médio — TCEC (R$)",    type: "number" },
       { key: "fill_captcha",                label: "CAPTCHA",                   type: "select", options: SIM_NAO },
       { key: "fill_decisaoRegras",          label: "Tipo de Decisão",           type: "select", options: DECISAO_OPTIONS },
       { key: "fill_mudancaProcesso",        label: "Estabilidade do Processo",  type: "select", options: ESTABILIDADE_OPTIONS },
@@ -177,8 +177,9 @@ const SETTINGS_GROUPS: { title: string; description?: string; fields: SettingMet
       { key: "fill_ai_qtdEtapas",             label: "Quantidade de Etapas (IA)",        type: "select", options: AI_ETAPAS_OPTIONS },
       { key: "fill_ai_dificuldadeDecisoes",   label: "Dificuldade das Decisões (IA)",    type: "select", options: AI_DIFICULDADE_OPTIONS },
       { key: "fill_ai_qtdAplicacoes",         label: "Nº de Aplicações / Sistemas (IA)", type: "select", options: AI_APLICACOES_OPTIONS },
-      { key: "fill_apisIntegrados",           label: "APIs e Serviços Externos",         type: "select", options: AI_APIS_OPTIONS },
-      { key: "fill_percentualNaoEstruturado", label: "% Dados Não Estruturados",         type: "select", options: AI_NAO_ESTRUTURADO_OPTIONS },
+      { key: "fill_apisIntegrados",           label: "APIs e Serviços Externos",              type: "select", options: AI_APIS_OPTIONS },
+      { key: "fill_percentualNaoEstruturado", label: "% Dados Não Estruturados",              type: "select", options: AI_NAO_ESTRUTURADO_OPTIONS },
+      { key: "fill_ai_custoMedioRPA",         label: "Valor Recorrente da Automação (Mensal)", type: "number" },
     ],
   },
 ];
