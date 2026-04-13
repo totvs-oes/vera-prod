@@ -613,6 +613,37 @@ const ClientAnalysis = () => {
                       ))}
                   </div>
                 </div>
+
+                {/* Observações */}
+                {enriched.some((e) => selected.has(e.row.id) && e.inputs.comentarios) && (
+                  <div className="glass-card p-5 space-y-3">
+                    <h2 className="font-display text-sm font-semibold uppercase tracking-widest text-foreground/80">
+                      Observações
+                    </h2>
+                    <div className="space-y-3">
+                      {enriched
+                        .filter((e) => selected.has(e.row.id) && e.inputs.comentarios)
+                        .map(({ row, inputs }) => (
+                          <Collapsible key={row.id}>
+                            <CollapsibleTrigger className="flex items-center justify-between w-full text-left p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
+                              <div className="flex items-center gap-2">
+                                <Badge variant="secondary" className="text-[10px] font-display">
+                                  {row.type === "ai" ? "IA" : "RPA"}
+                                </Badge>
+                                <span className="text-sm font-semibold text-foreground">{row.nome}</span>
+                              </div>
+                              <ChevronDown className="w-4 h-4 text-muted-foreground" />
+                            </CollapsibleTrigger>
+                            <CollapsibleContent>
+                              <div className="p-3 pt-2 text-xs text-muted-foreground whitespace-pre-wrap border border-border/50 rounded-b-lg bg-muted/20">
+                                {inputs.comentarios}
+                              </div>
+                            </CollapsibleContent>
+                          </Collapsible>
+                        ))}
+                    </div>
+                  </div>
+                )}
               </>
             )}
 

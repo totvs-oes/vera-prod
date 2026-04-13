@@ -57,6 +57,38 @@ export async function apiDeleteEstimate(id: string): Promise<void> {
   }
 }
 
+// ── Settings ──────────────────────────────────────────────────────────────────
+
+export interface AppSetting {
+  key: string;
+  value: string;
+  label: string;
+}
+
+export async function apiGetSettings(): Promise<AppSetting[]> {
+  const res = await fetch(apiUrl('/api/settings'), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao buscar configurações');
+  return res.json();
+}
+
+export async function apiUpdateSetting(key: string, value: string): Promise<AppSetting> {
+  const res = await fetch(apiUrl(`/api/settings/${encodeURIComponent(key)}`), {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${getToken()}`,
+    },
+    body: JSON.stringify({ value }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao salvar configuração');
+  }
+  return res.json();
+}
+
 // ── Lookup ────────────────────────────────────────────────────────────────────
 
 export interface LookupItem {

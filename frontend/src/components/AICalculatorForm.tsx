@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download, Save, FlaskConical, PlusCircle } from "lucide-react";
+import { Download, Save, FlaskConical, PlusCircle, Loader2 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -14,35 +14,41 @@ import AIDashboard from "./ai/AIDashboard";
 import SavedEstimatesTab from "./rpa/SavedEstimatesTab";
 import { AIInputs, calculateAI, DEFAULT_AI_INPUTS } from "@/lib/ai-calculator";
 import { useAuth } from "@/context/AuthContext";
+import { useSettings } from "@/hooks/useSettings";
 import { apiSaveEstimate, apiUpdateEstimate } from "@/lib/api";
 import { exportAIToCSV } from "@/lib/export-utils";
 
-const buildMock = (email: string): AIInputs => ({
-  ...DEFAULT_AI_INPUTS,
-  responsavel: email,
-  padraoERP: "padrao",
-  entradaDados: "digital_estruturado",
-  autenticacaoAvancada: "nao",
-  cargaHorariaDiaria: 8,
-  mediaDiasMes: 22,
-  percentualDigital: 100,
-  dadosEscaneados: "nao",
-  percentualNaoEstruturado: "0_10",
-  documentacao: 20,
-  homologacao: 20,
-  operacaoAssistida: 16,
-  acrescimoHoras: 0,
-  margemPercentual: 10,
-  percentualSustentacao: 4.5,
-});
-
 const AICalculatorForm = () => {
   const { user } = useAuth();
+  const { settings } = useSettings();
+
+  const n = (key: string, fallback: number) => Number(settings[key] ?? fallback);
+
+  const buildMock = (email: string): AIInputs => ({
+    ...DEFAULT_AI_INPUTS,
+    responsavel: email,
+    padraoERP: "padrao",
+    entradaDados: "digital_estruturado",
+    autenticacaoAvancada: "nao",
+    cargaHorariaDiaria: n("fill_cargaHorariaDiaria", 8),
+    mediaDiasMes: n("fill_mediaDiasMes", 22),
+    percentualDigital: n("fill_percentualDigital", 100),
+    dadosEscaneados: "nao",
+    percentualNaoEstruturado: "0_10",
+    documentacao: n("fill_documentacao", 20),
+    homologacao: n("fill_homologacao", 20),
+    operacaoAssistida: n("fill_operacaoAssistida", 16),
+    acrescimoHoras: n("fill_acrescimoHoras", 0),
+    margemPercentual: n("fill_margemPercentual", 10),
+    percentualSustentacao: n("fill_percentualSustentacao", 4.5),
+  });
+
   const blankInputs = (): AIInputs => ({ ...DEFAULT_AI_INPUTS, responsavel: user?.email ?? "" });
   const [inputs, setInputs] = useState<AIInputs>(blankInputs);
   const [activeTab, setActiveTab] = useState("info");
   const [savedKey, setSavedKey] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const results = calculateAI(inputs);
 
   const update = <K extends keyof AIInputs>(key: K, value: AIInputs[K]) =>
@@ -54,6 +60,8 @@ const AICalculatorForm = () => {
   };
 
   const handleSave = async () => {
+    if (saving) return;
+    setSaving(true);
     const payload = { type: "ai", ...inputs };
     try {
       if (editingId) {
@@ -63,10 +71,14 @@ const AICalculatorForm = () => {
       } else {
         await apiSaveEstimate(payload);
         toast({ title: "Salvo!", description: "Estimativa salva com sucesso." });
+        setInputs(blankInputs());
+        setActiveTab("info");
       }
       setSavedKey((k) => k + 1);
     } catch (err: any) {
       toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -109,8 +121,8 @@ const AICalculatorForm = () => {
           <Download className="w-3.5 h-3.5 mr-1.5" />
           Exportar CSV
         </Button>
-        <Button size="sm" onClick={handleSave} className="font-display text-xs">
-          <Save className="w-3.5 h-3.5 mr-1.5" />
+        <Button size="sm" onClick={handleSave} disabled={saving} className="font-display text-xs">
+          {saving ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Save className="w-3.5 h-3.5 mr-1.5" />}
           {editingId ? "Salvar Alterações" : "Salvar Estimativa"}
         </Button>
       </div>
@@ -148,7 +160,6 @@ const AICalculatorForm = () => {
           <SavedEstimatesTab key={savedKey} onEdit={handleEdit} />
         </TabsContent>
       </Tabs>
-
     </div>
   );
 };

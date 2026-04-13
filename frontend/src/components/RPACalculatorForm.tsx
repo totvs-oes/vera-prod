@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download, Save, FlaskConical, PlusCircle } from "lucide-react";
+import { Download, Save, FlaskConical, PlusCircle, Loader2 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -15,32 +15,38 @@ import SavedEstimatesTab from "./rpa/SavedEstimatesTab";
 import { RPAInputs, calculateRPA, DEFAULT_RPA_INPUTS } from "@/lib/rpa-calculator";
 import { exportToCSV } from "@/lib/export-utils";
 import { useAuth } from "@/context/AuthContext";
+import { useSettings } from "@/hooks/useSettings";
 import { apiSaveEstimate, apiUpdateEstimate } from "@/lib/api";
-
-const buildMock = (email: string): RPAInputs => ({
-  ...DEFAULT_RPA_INPUTS,
-  responsavel: email,
-  entradaDados: "digital_estruturado",
-  captcha: "nao",
-  cargaHorariaDiaria: 8,
-  mediaDiasMes: 22,
-  percentualDigital: 100,
-  dadosEscaneados: "nao",
-  documentacao: 20,
-  homologacao: 20,
-  operacaoAssistida: 16,
-  acrescimoHoras: 0,
-  margemPercentual: 10,
-  percentualSustentacao: 4.5,
-});
 
 const RPACalculatorForm = () => {
   const { user } = useAuth();
+  const { settings } = useSettings();
+
+  const n = (key: string, fallback: number) => Number(settings[key] ?? fallback);
+
+  const buildMock = (email: string): RPAInputs => ({
+    ...DEFAULT_RPA_INPUTS,
+    responsavel: email,
+    entradaDados: "digital_estruturado",
+    captcha: "nao",
+    cargaHorariaDiaria: n("fill_cargaHorariaDiaria", 8),
+    mediaDiasMes: n("fill_mediaDiasMes", 22),
+    percentualDigital: n("fill_percentualDigital", 100),
+    dadosEscaneados: "nao",
+    documentacao: n("fill_documentacao", 20),
+    homologacao: n("fill_homologacao", 20),
+    operacaoAssistida: n("fill_operacaoAssistida", 16),
+    acrescimoHoras: n("fill_acrescimoHoras", 0),
+    margemPercentual: n("fill_margemPercentual", 10),
+    percentualSustentacao: n("fill_percentualSustentacao", 4.5),
+  });
+
   const blankInputs = (): RPAInputs => ({ ...DEFAULT_RPA_INPUTS, responsavel: user?.email ?? "" });
   const [inputs, setInputs] = useState<RPAInputs>(blankInputs);
   const [activeTab, setActiveTab] = useState("info");
   const [savedKey, setSavedKey] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const results = calculateRPA(inputs);
 
   const update = <K extends keyof RPAInputs>(key: K, value: RPAInputs[K]) =>
@@ -52,6 +58,8 @@ const RPACalculatorForm = () => {
   };
 
   const handleSave = async () => {
+    if (saving) return;
+    setSaving(true);
     const payload = { type: "rpa", ...inputs };
     try {
       if (editingId) {
@@ -61,20 +69,15 @@ const RPACalculatorForm = () => {
       } else {
         await apiSaveEstimate(payload);
         toast({ title: "Salvo!", description: "Estimativa salva com sucesso." });
+        setInputs(blankInputs());
+        setActiveTab("info");
       }
       setSavedKey((k) => k + 1);
     } catch (err: any) {
       toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
     }
-  };
-
-  const handleOverwriteCancel = () => {
-    // Save as new
-    saveEstimate(inputs);
-    setSavedKey((k) => k + 1);
-    setPendingOverwriteId(null);
-    setOverwriteDialogOpen(false);
-    toast({ title: "Salvo!", description: "Nova estimativa salva com sucesso." });
   };
 
   const handleEdit = (savedInputs: RPAInputs, estimateId: string) => {
@@ -86,7 +89,6 @@ const RPACalculatorForm = () => {
 
   return (
     <div className="space-y-4">
-      {/* Action buttons */}
       <div className="flex items-center gap-3 justify-end">
         {editingId && (
           <Badge className="bg-primary/10 text-primary border-primary/20 text-xs font-display">
@@ -117,8 +119,8 @@ const RPACalculatorForm = () => {
           <Download className="w-3.5 h-3.5 mr-1.5" />
           Exportar CSV
         </Button>
-        <Button size="sm" onClick={handleSave} className="font-display text-xs">
-          <Save className="w-3.5 h-3.5 mr-1.5" />
+        <Button size="sm" onClick={handleSave} disabled={saving} className="font-display text-xs">
+          {saving ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Save className="w-3.5 h-3.5 mr-1.5" />}
           {editingId ? "Salvar Alterações" : "Salvar Estimativa"}
         </Button>
       </div>
@@ -156,7 +158,6 @@ const RPACalculatorForm = () => {
           <SavedEstimatesTab key={savedKey} onEdit={handleEdit} />
         </TabsContent>
       </Tabs>
-
     </div>
   );
 };

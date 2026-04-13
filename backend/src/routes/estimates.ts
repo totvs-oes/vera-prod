@@ -27,6 +27,20 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const d = req.body;
     const isAI = d.type === 'ai';
+    const nome = isAI ? (d.nomeAgente ?? '') : (d.nomeAutomacao ?? '');
+    const cliente = d.cliente ?? '';
+
+    // Verificar duplicata: mesmo nome + cliente (case-insensitive)
+    if (nome && cliente) {
+      const dup = await pool.query(
+        `SELECT id FROM estimates WHERE LOWER(nome) = LOWER($1) AND LOWER(cliente) = LOWER($2)`,
+        [nome, cliente]
+      );
+      if (dup.rows.length > 0) {
+        res.status(409).json({ error: `Já existe uma estimativa com o nome "${nome}" para o cliente "${cliente}".` });
+        return;
+      }
+    }
 
     const result = await pool.query(
       `INSERT INTO estimates (
@@ -142,6 +156,20 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
 
     const d = req.body;
     const isAI = d.type === 'ai';
+    const nome = isAI ? (d.nomeAgente ?? '') : (d.nomeAutomacao ?? '');
+    const cliente = d.cliente ?? '';
+
+    // Verificar duplicata excluindo a própria estimativa sendo editada
+    if (nome && cliente) {
+      const dup = await pool.query(
+        `SELECT id FROM estimates WHERE LOWER(nome) = LOWER($1) AND LOWER(cliente) = LOWER($2) AND id != $3`,
+        [nome, cliente, id]
+      );
+      if (dup.rows.length > 0) {
+        res.status(409).json({ error: `Já existe outra estimativa com o nome "${nome}" para o cliente "${cliente}".` });
+        return;
+      }
+    }
 
     const result = await pool.query(
       `UPDATE estimates SET
