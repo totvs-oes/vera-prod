@@ -16,6 +16,7 @@ import ForgotPassword from "./pages/ForgotPassword";
 import ChangePassword from "./pages/ChangePassword";
 import ClientAnalysis from "./pages/ClientAnalysis";
 import Cadastros from "./pages/Cadastros";
+import BusinessCase from "./pages/BusinessCase";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -67,6 +68,15 @@ const App = () => (
               element={
                 <ProtectedRoute>
                   <ClientAnalysis />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/business-case"
+              element={
+                <ProtectedRoute>
+                  <BusinessCase />
                 </ProtectedRoute>
               }
             />

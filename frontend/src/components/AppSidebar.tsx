@@ -3,6 +3,7 @@ import {
   Bot,
   LayoutDashboard,
   Building2,
+  Briefcase,
   ClipboardList,
   Shield,
   LogOut,
@@ -17,6 +18,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 const navItems = [
   { label: "Calculadora de Viabilidade", icon: LayoutDashboard, to: "/", exact: true },
   { label: "Painel Executivo", icon: Building2, to: "/client-analysis" },
+  { label: "Business Case", icon: Briefcase, to: "/business-case" },
 ];
 
 function NavItem({
