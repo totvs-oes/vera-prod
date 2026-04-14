@@ -12,7 +12,8 @@ import { FluxoCaixaTab } from '@/components/bc/FluxoCaixaTab';
 import { DashboardTab } from '@/components/bc/DashboardTab';
 import { SavedTab } from '@/components/bc/SavedTab';
 import { exportToXLSX } from '@/utils/bc-exportUtils';
-import { toast } from 'sonner';
+import { toast as sonnerToast } from 'sonner';
+import { toast } from '@/hooks/use-toast';
 import { type Premises, type Automation } from '@/types/businessCase';
 
 function validateBC(premises: Premises, automations: Automation[]): string[] {
@@ -79,13 +80,10 @@ function BusinessCaseContent() {
   const handleSave = async () => {
     const errors = validateBC(ctx.premises, ctx.automations);
     if (errors.length > 0) {
-      toast.error('Corrija os campos antes de salvar', {
-        description: (
-          <ul className="mt-1 space-y-0.5 list-disc list-inside text-xs">
-            {errors.map((e, i) => <li key={i}>{e}</li>)}
-          </ul>
-        ),
-        duration: 8000,
+      toast({
+        title: 'Campos obrigatórios não preenchidos',
+        description: errors.join(' • '),
+        variant: 'destructive',
       });
       return;
     }
@@ -102,9 +100,9 @@ function BusinessCaseContent() {
     }
     try {
       const wasOverwrite = await ctx.saveCase();
-      toast.success(wasOverwrite ? 'Business Case atualizado!' : 'Business Case salvo!');
+      sonnerToast.success(wasOverwrite ? 'Business Case atualizado!' : 'Business Case salvo!');
     } catch (err: any) {
-      toast.error(err?.message ?? 'Erro ao salvar business case.');
+      sonnerToast.error(err?.message ?? 'Erro ao salvar business case.');
     }
   };
 
