@@ -13,6 +13,7 @@ export function PremissasTab() {
   const years = Array.from({ length: 7 }, (_, i) => i);
   const [clients, setClients] = useState<string[]>([]);
   const [loadingClients, setLoadingClients] = useState(true);
+  const [clientProjects, setClientProjects] = useState<string[]>([]);
 
   useEffect(() => {
     if (user?.email && !premises.responsibleName) {
@@ -78,10 +79,13 @@ export function PremissasTab() {
                       .then(rows => {
                         const clientRows = rows.filter((r: any) => r.cliente === name);
                         loadAutomationsFromEstimates(clientRows);
+                        const projects = [...new Set(clientRows.map((r: any) => r.nome).filter(Boolean))] as string[];
+                        setClientProjects(projects.sort());
                       })
                       .catch(() => {});
                   } else {
                     loadAutomationsFromEstimates([]);
+                    setClientProjects([]);
                   }
                 }}
               >
@@ -231,7 +235,19 @@ export function PremissasTab() {
               {premises.consultingProjects.map(cp => (
                 <tr key={cp.id}>
                   <td><input className="bc-input" value={cp.providerName} onChange={e => updateConsulting(cp.id, 'providerName', e.target.value)} placeholder="Empresa" /></td>
-                  <td><input className="bc-input" value={cp.projectName} onChange={e => updateConsulting(cp.id, 'projectName', e.target.value)} placeholder="Projeto" /></td>
+                  <td>
+                    {clientProjects.length > 0 ? (
+                      <select className="bc-select" value={cp.projectName}
+                        onChange={e => updateConsulting(cp.id, 'projectName', e.target.value)}>
+                        <option value="">Selecione...</option>
+                        {clientProjects.map(p => <option key={p} value={p}>{p}</option>)}
+                      </select>
+                    ) : (
+                      <div className="bc-input bg-secondary/30 text-muted-foreground cursor-default text-xs">
+                        {premises.clientName ? 'Nenhum projeto encontrado' : 'Selecione um cliente'}
+                      </div>
+                    )}
+                  </td>
                   <td><CurrencyInput value={cp.estimatedCost} onChange={n => updateConsulting(cp.id, 'estimatedCost', n)} placeholder="0,00" /></td>
                   <td><input className="bc-input w-36" type="month" value={cp.paymentEndDate} onChange={e => updateConsulting(cp.id, 'paymentEndDate', e.target.value)} /></td>
                   <td><input className="bc-input w-20" type="number" min="1" value={cp.installments || ''} onChange={e => updateConsulting(cp.id, 'installments', parseInt(e.target.value) || 1)} /></td>
