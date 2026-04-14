@@ -24,7 +24,7 @@ export function generateMonths(startYear: number, startMonth = 1, years = 7): Mo
 
 export function calcAutomation(a: Automation): AutomationCalc {
   const avgCostPerEmployee = a.employeeCount > 0 ? a.totalMonthlyCost / a.employeeCount : 0;
-  const reworkCost = a.transactionVolume * a.humanErrorRate * avgCostPerEmployee;
+  const reworkCost = a.humanErrorRate * a.totalMonthlyCost;
   const timeInvested = (a.transactionVolume * a.avgTimePerTransaction) / 60;
   const monthlyCapacity = a.dailyHours * a.avgWorkDays;
   const fte = monthlyCapacity > 0 ? Math.round((timeInvested / monthlyCapacity) * 1e6) / 1e6 : 0;

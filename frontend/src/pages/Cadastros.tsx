@@ -305,6 +305,40 @@ function SettingsSection() {
 
 const YEARS = [1, 2, 3, 4, 5, 6, 7];
 
+function BCArrayTable({
+  prefix, label,
+  values,
+  fracToPct,
+  onChange,
+}: {
+  prefix: string;
+  label: string;
+  values: Record<string, string>;
+  fracToPct: (key: string) => string;
+  onChange: (key: string, v: string) => void;
+}) {
+  const pctToFrac = (v: string) => String(parseFloat(v) / 100 || 0);
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-muted-foreground">{label} — %</p>
+      <div className="flex gap-2 flex-wrap">
+        {YEARS.map(y => (
+          <div key={y} className="flex flex-col items-center gap-1">
+            <span className="text-[10px] text-muted-foreground">Ano {y}</span>
+            <Input
+              type="number"
+              step="0.01"
+              className="bg-muted border-border w-20 text-center text-xs"
+              value={fracToPct(`${prefix}_y${y}`)}
+              onChange={e => onChange(`${prefix}_y${y}`, pctToFrac(e.target.value))}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function BCSettingsSection() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [original, setOriginal] = useState<Record<string, string>>({});
@@ -353,26 +387,6 @@ function BCSettingsSection() {
     );
   }
 
-  const ArrayTable = ({ prefix, label }: { prefix: string; label: string }) => (
-    <div className="space-y-2">
-      <p className="text-xs text-muted-foreground">{label} — %</p>
-      <div className="flex gap-2 flex-wrap">
-        {YEARS.map(y => (
-          <div key={y} className="flex flex-col items-center gap-1">
-            <span className="text-[10px] text-muted-foreground">Ano {y}</span>
-            <Input
-              type="number"
-              step="0.01"
-              className="bg-muted border-border w-20 text-center text-xs"
-              value={fracToPct(`${prefix}_y${y}`)}
-              onChange={e => set(`${prefix}_y${y}`, pctToFrac(e.target.value))}
-            />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-
   return (
     <div className="space-y-8">
       <p className="text-xs text-muted-foreground">
@@ -416,10 +430,10 @@ function BCSettingsSection() {
         <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground border-b border-border pb-2">
           Projeções Anuais (7 Anos)
         </h3>
-        <ArrayTable prefix="bc_meritocracy"      label="Meritocracia" />
-        <ArrayTable prefix="bc_salaryInflation"  label="Inflação de Salário (Dissídio)" />
-        <ArrayTable prefix="bc_otherInflation"   label="Inflação das Demais Despesas" />
-        <ArrayTable prefix="bc_backofficeGrowth" label="Crescimento do BackOffice" />
+        <BCArrayTable prefix="bc_meritocracy"      label="Meritocracia"                    values={values} fracToPct={fracToPct} onChange={set} />
+        <BCArrayTable prefix="bc_salaryInflation"  label="Inflação de Salário (Dissídio)"  values={values} fracToPct={fracToPct} onChange={set} />
+        <BCArrayTable prefix="bc_otherInflation"   label="Inflação das Demais Despesas"    values={values} fracToPct={fracToPct} onChange={set} />
+        <BCArrayTable prefix="bc_backofficeGrowth" label="Crescimento do BackOffice"       values={values} fracToPct={fracToPct} onChange={set} />
       </div>
 
       <Button onClick={handleSave} disabled={saving || !isDirty} className="font-display text-xs">
