@@ -1,14 +1,79 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { Building2, User, Filter, Check, ChevronsUpDown, Save } from 'lucide-react';
 import { useBusinessCase } from '@/context/BusinessCaseContext';
-import { formatCurrency } from '@/utils/bc-formatters';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+
+// ── Combobox filter (same pattern as SavedEstimatesTab) ──────────────────────
+
+interface ComboboxFilterProps {
+  icon: React.ElementType;
+  placeholder: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: { value: string; label: string }[];
+  allLabel?: string;
+}
+
+function ComboboxFilter({ icon: Icon, placeholder, value, onChange, options, allLabel = 'Todos' }: ComboboxFilterProps) {
+  const [open, setOpen] = useState(false);
+  const selectedLabel = options.find(o => o.value === value)?.label ?? value;
+
+  return (
+    <div className="flex items-center gap-2 w-56">
+      <Icon className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button className="flex h-8 w-full items-center justify-between rounded-md border border-border bg-muted px-3 text-xs text-left gap-1 focus:outline-none focus:ring-1 focus:ring-ring">
+            <span className={value ? 'text-foreground truncate' : 'text-muted-foreground'}>
+              {value ? selectedLabel : placeholder}
+            </span>
+            <ChevronsUpDown className="w-3 h-3 text-muted-foreground shrink-0" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent className="p-0 w-56" align="start">
+          <Command>
+            <CommandInput placeholder={`Buscar ${placeholder.toLowerCase()}...`} className="h-9 text-xs" />
+            <CommandList>
+              <CommandEmpty className="py-4 text-xs">Nenhum resultado.</CommandEmpty>
+              <CommandGroup>
+                <CommandItem value="__all__" onSelect={() => { onChange(''); setOpen(false); }}>
+                  <Check className={cn('mr-2 h-3.5 w-3.5', !value ? 'opacity-100' : 'opacity-0')} />
+                  {allLabel}
+                </CommandItem>
+                {options.map(o => (
+                  <CommandItem key={o.value} value={o.value} onSelect={() => { onChange(o.value); setOpen(false); }}>
+                    <Check className={cn('mr-2 h-3.5 w-3.5', value === o.value ? 'opacity-100' : 'opacity-0')} />
+                    {o.label}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
+// ── Main component ───────────────────────────────────────────────────────────
 
 export function SavedTab() {
   const { savedCases, loadCase, deleteCase } = useBusinessCase();
   const [filterClient, setFilterClient] = useState('');
   const [filterResponsible, setFilterResponsible] = useState('');
 
-  const clients = [...new Set(savedCases.map(c => c.clientName).filter(Boolean))];
-  const responsibles = [...new Set(savedCases.map(c => c.responsibleName).filter(Boolean))];
+  const clientOptions = useMemo(() =>
+    [...new Set(savedCases.map(c => c.clientName).filter(Boolean))].sort().map(v => ({ value: v, label: v })),
+    [savedCases]);
+
+  const responsibleOptions = useMemo(() =>
+    [...new Set(savedCases.map(c => c.responsibleName).filter(Boolean))].sort().map(v => ({ value: v, label: v })),
+    [savedCases]);
+
+  const hasFilters = filterClient || filterResponsible;
 
   const filtered = savedCases.filter(c => {
     if (filterClient && c.clientName !== filterClient) return false;
@@ -20,26 +85,46 @@ export function SavedTab() {
     <div className="space-y-4 max-w-5xl">
       <h3 className="bc-section-title">Business Cases Salvos</h3>
 
-      <div className="bc-card flex flex-wrap gap-4">
-        <div>
-          <label className="text-xs text-muted-foreground block mb-1">Filtrar por Cliente</label>
-          <select className="bc-select w-48" value={filterClient} onChange={e => setFilterClient(e.target.value)}>
-            <option value="">Todos</option>
-            {clients.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
+      <div className="bc-card">
+        <div className="flex items-center gap-2 mb-3">
+          <Filter className="w-4 h-4 text-muted-foreground" />
+          <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Filtros</span>
+          {hasFilters && (
+            <Button variant="ghost" size="sm" className="text-xs h-6 ml-auto"
+              onClick={() => { setFilterClient(''); setFilterResponsible(''); }}>
+              Limpar
+            </Button>
+          )}
         </div>
-        <div>
-          <label className="text-xs text-muted-foreground block mb-1">Filtrar por Responsável</label>
-          <select className="bc-select w-48" value={filterResponsible} onChange={e => setFilterResponsible(e.target.value)}>
-            <option value="">Todos</option>
-            {responsibles.map(r => <option key={r} value={r}>{r}</option>)}
-          </select>
+        <div className="flex flex-wrap gap-3">
+          <ComboboxFilter
+            icon={Building2}
+            placeholder="Cliente"
+            value={filterClient}
+            onChange={setFilterClient}
+            options={clientOptions}
+            allLabel="Todos"
+          />
+          <ComboboxFilter
+            icon={User}
+            placeholder="Responsável"
+            value={filterResponsible}
+            onChange={setFilterResponsible}
+            options={responsibleOptions}
+            allLabel="Todos"
+          />
         </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {savedCases.length === 0 ? (
         <div className="bc-card text-center text-muted-foreground py-12">
-          Nenhum business case salvo encontrado.
+          <Save className="w-10 h-10 mx-auto mb-4 opacity-30" />
+          Nenhum business case salvo ainda.
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="bc-card text-center text-muted-foreground py-12">
+          <Filter className="w-10 h-10 mx-auto mb-4 opacity-30" />
+          Nenhum business case encontrado com os filtros aplicados.
         </div>
       ) : (
         <div className="space-y-3">
