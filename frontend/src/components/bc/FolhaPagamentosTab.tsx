@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useBusinessCase } from '@/context/BusinessCaseContext';
 import { useCalculations, calcAutomation } from '@/hooks/useCalculations';
 import { formatCurrency, formatNumber } from '@/utils/bc-formatters';
@@ -12,13 +12,11 @@ export function FolhaPagamentosTab() {
   const automationCalcs = useMemo(() => enabledAutomations.map(calcAutomation), [enabledAutomations]);
 
   const processGroups = useMemo(() => {
-    const groups: Record<string, Record<string, typeof automationCalcs>> = {};
+    const groups: Record<string, typeof automationCalcs> = {};
     automationCalcs.forEach(a => {
-      const macro = a.macroprocess || 'Sem Macroprocesso';
       const proc = a.process || 'Sem Processo';
-      if (!groups[macro]) groups[macro] = {};
-      if (!groups[macro][proc]) groups[macro][proc] = [];
-      groups[macro][proc].push(a);
+      if (!groups[proc]) groups[proc] = [];
+      groups[proc].push(a);
     });
     return groups;
   }, [automationCalcs]);
@@ -87,47 +85,23 @@ export function FolhaPagamentosTab() {
               </tr>
             </thead>
             <tbody>
-              {Object.entries(processGroups).map(([macro, processes]) => (
-                <React.Fragment key={macro}>
-                  <tr className="bg-secondary/20">
-                    <td className="sticky left-0 bg-secondary/20 z-10 font-bold text-xs text-primary">{macro}</td>
-                    <td className="text-right text-xs font-bold">
-                      {(() => {
-                        const baselineCost = Object.values(processes).reduce((s, pa) => s + getBaseline(pa), 0);
-                        const baselineFte = Object.values(processes).reduce((s, pa) => s + pa.reduce((s2, a) => s2 + getFteForAutomation(a).asIs, 0), 0);
-                        return <div>{formatCurrency(baselineCost)}<div className="text-xs text-muted-foreground">{formatNumber(baselineFte, 3)} FTE</div></div>;
-                      })()}
-                    </td>
-                    {years.map(y => {
-                      const total = Object.values(processes).reduce((s, pa) => {
-                        return s + Array.from({ length: 12 }, (_, m) => {
-                          const monthInfo = months[y * 12 + m];
-                          if (!monthInfo) return 0;
-                          return getPayroll(pa, monthInfo.date);
-                        }).reduce((s2, v) => s2 + v, 0);
-                      }, 0);
-                      return <td key={y} className="text-right text-xs font-bold">{formatCurrency(total)}</td>;
-                    })}
-                  </tr>
-                  {Object.entries(processes).map(([proc, pa]) => (
-                    <tr key={proc}>
-                      <td className="sticky left-0 bg-card z-10 text-xs pl-6">{proc}</td>
-                      <td className="text-right text-xs">{(() => {
-                        const cost = getBaseline(pa);
-                        const fte = pa.reduce((s, a) => s + getFteForAutomation(a).asIs, 0);
-                        return <div>{formatCurrency(cost)}<div className="text-xs text-muted-foreground">{formatNumber(fte, 3)} FTE</div></div>;
-                      })()}</td>
-                      {years.map(y => {
-                        const total = Array.from({ length: 12 }, (_, m) => {
-                          const monthInfo = months[y * 12 + m];
-                          if (!monthInfo) return 0;
-                          return getPayroll(pa, monthInfo.date);
-                        }).reduce((s, v) => s + v, 0);
-                        return <td key={y} className="text-right text-xs">{formatCurrency(total)}</td>;
-                      })}
-                    </tr>
-                  ))}
-                </React.Fragment>
+              {Object.entries(processGroups).map(([proc, pa]) => (
+                <tr key={proc}>
+                  <td className="sticky left-0 bg-card z-10 text-xs">{proc}</td>
+                  <td className="text-right text-xs">{(() => {
+                    const cost = getBaseline(pa);
+                    const fte = pa.reduce((s, a) => s + getFteForAutomation(a).asIs, 0);
+                    return <div>{formatCurrency(cost)}<div className="text-xs text-muted-foreground">{formatNumber(fte, 3)} FTE</div></div>;
+                  })()}</td>
+                  {years.map(y => {
+                    const total = Array.from({ length: 12 }, (_, m) => {
+                      const monthInfo = months[y * 12 + m];
+                      if (!monthInfo) return 0;
+                      return getPayroll(pa, monthInfo.date);
+                    }).reduce((s, v) => s + v, 0);
+                    return <td key={y} className="text-right text-xs">{formatCurrency(total)}</td>;
+                  })}
+                </tr>
               ))}
             </tbody>
           </table>
@@ -143,41 +117,21 @@ export function FolhaPagamentosTab() {
               </tr>
             </thead>
             <tbody>
-              {Object.entries(processGroups).map(([macro, processes]) => (
-                <React.Fragment key={macro}>
-                  <tr className="bg-secondary/20">
-                    <td className="sticky left-0 bg-secondary/20 z-10 font-bold text-xs text-primary">{macro}</td>
-                    <td className="text-right text-xs font-bold">
-                      {formatCurrency(Object.values(processes).reduce((s, pa) => s + getBaseline(pa), 0))}
-                    </td>
-                    {months.map((m, i) => {
-                      const total = Object.values(processes).reduce((s, pa) => s + getPayroll(pa, m.date), 0);
-                      const totalFte = Object.values(processes).reduce((s, pa) => s + getFteForProcess(pa, m.date), 0);
-                      return (
-                        <td key={i} className="text-right text-xs font-bold whitespace-nowrap">
-                          <div>{formatCurrency(total)}</div>
-                          <div className="text-xs text-muted-foreground">{formatNumber(totalFte, 3)} FTE</div>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                  {Object.entries(processes).map(([proc, pa]) => (
-                    <tr key={proc}>
-                      <td className="sticky left-0 bg-card z-10 text-xs pl-6">{proc}</td>
-                      <td className="text-right text-xs">{formatCurrency(getBaseline(pa))}</td>
-                      {months.map((m, i) => {
-                        const payroll = getPayroll(pa, m.date);
-                        const fte = getFteForProcess(pa, m.date);
-                        return (
-                          <td key={i} className="text-right text-xs whitespace-nowrap">
-                            <div>{formatCurrency(payroll)}</div>
-                            <div className="text-xs text-muted-foreground">{formatNumber(fte, 3)} FTE</div>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </React.Fragment>
+              {Object.entries(processGroups).map(([proc, pa]) => (
+                <tr key={proc}>
+                  <td className="sticky left-0 bg-card z-10 text-xs">{proc}</td>
+                  <td className="text-right text-xs">{formatCurrency(getBaseline(pa))}</td>
+                  {months.map((m, i) => {
+                    const payroll = getPayroll(pa, m.date);
+                    const fte = getFteForProcess(pa, m.date);
+                    return (
+                      <td key={i} className="text-right text-xs whitespace-nowrap">
+                        <div>{formatCurrency(payroll)}</div>
+                        <div className="text-xs text-muted-foreground">{formatNumber(fte, 3)} FTE</div>
+                      </td>
+                    );
+                  })}
+                </tr>
               ))}
             </tbody>
           </table>

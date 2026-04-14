@@ -32,22 +32,34 @@ export function OutrosCustosTab() {
 
   const threshold = premises.terminationFteThreshold > 0 ? premises.terminationFteThreshold : 1;
   const terminationEvents = useMemo(() => {
-    const events: { monthKey: string; process: string; fteReduction: number; units: number; cost: number }[] = [];
+    // Group by process: sum FTE reductions, use latest goLiveDate per process
+    const byProcess: Record<string, { totalReduction: number; latestGoLive: string }> = {};
     automationCalcs.forEach(a => {
       if (!a.goLiveDate) return;
       const reduction = a.fte - a.ftePostAutomation;
-      if (reduction > 0) {
-        const t = threshold > 0 ? threshold : 1;
-        const units = Math.floor((reduction + 1e-9) / t);
-        if (units > 0) {
-          events.push({
-            monthKey: a.goLiveDate,
-            process: a.process,
-            fteReduction: reduction,
-            units,
-            cost: units * premises.terminationCost,
-          });
-        }
+      if (reduction <= 0) return;
+      const proc = a.process || 'Sem Processo';
+      if (!byProcess[proc]) {
+        byProcess[proc] = { totalReduction: 0, latestGoLive: a.goLiveDate };
+      }
+      byProcess[proc].totalReduction += reduction;
+      if (a.goLiveDate > byProcess[proc].latestGoLive) {
+        byProcess[proc].latestGoLive = a.goLiveDate;
+      }
+    });
+
+    const events: { monthKey: string; process: string; fteReduction: number; units: number; cost: number }[] = [];
+    const t = threshold > 0 ? threshold : 1;
+    Object.entries(byProcess).forEach(([proc, { totalReduction, latestGoLive }]) => {
+      const units = Math.floor((totalReduction + 1e-9) / t);
+      if (units > 0) {
+        events.push({
+          monthKey: latestGoLive,
+          process: proc,
+          fteReduction: totalReduction,
+          units,
+          cost: units * premises.terminationCost,
+        });
       }
     });
     return events;

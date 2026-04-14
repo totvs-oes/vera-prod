@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useBusinessCase } from '@/context/BusinessCaseContext';
 import { useCalculations, calcAutomation } from '@/hooks/useCalculations';
 import { formatNumber } from '@/utils/bc-formatters';
@@ -12,13 +12,11 @@ export function EstruturaOrgTab() {
   const automationCalcs = useMemo(() => enabledAutomations.map(calcAutomation), [enabledAutomations]);
 
   const processGroups = useMemo(() => {
-    const groups: Record<string, Record<string, typeof automationCalcs>> = {};
+    const groups: Record<string, typeof automationCalcs> = {};
     automationCalcs.forEach(a => {
-      const macro = a.macroprocess || 'Sem Macroprocesso';
       const proc = a.process || 'Sem Processo';
-      if (!groups[macro]) groups[macro] = {};
-      if (!groups[macro][proc]) groups[macro][proc] = [];
-      groups[macro][proc].push(a);
+      if (!groups[proc]) groups[proc] = [];
+      groups[proc].push(a);
     });
     return groups;
   }, [automationCalcs]);
@@ -81,32 +79,16 @@ export function EstruturaOrgTab() {
               </tr>
             </thead>
             <tbody>
-              {Object.entries(processGroups).map(([macro, processes]) => {
-                const macroBaseline = Object.values(processes).reduce((s, pa) => s + getBaseline(pa), 0);
-                return (
-                  <React.Fragment key={macro}>
-                    <tr className="bg-secondary/20">
-                      <td className="sticky left-0 bg-secondary/20 z-10 font-bold text-xs text-primary">{macro}</td>
-                      <td className="text-right text-xs font-bold">{formatNumber(macroBaseline, 3)}</td>
-                      {years.map(y => {
-                        const midYearMonth = months[y * 12 + 6]?.date || new Date();
-                        const total = Object.values(processes).reduce((s, pa) => s + getFTE(pa, midYearMonth), 0);
-                        return <td key={y} className="text-right text-xs font-bold">{formatNumber(total, 3)}</td>;
-                      })}
-                    </tr>
-                    {Object.entries(processes).map(([proc, pa]) => (
-                      <tr key={proc}>
-                        <td className="sticky left-0 bg-card z-10 text-xs pl-6">{proc}</td>
-                        <td className="text-right text-xs">{formatNumber(getBaseline(pa), 3)}</td>
-                        {years.map(y => {
-                          const midYearMonth = months[y * 12 + 6]?.date || new Date();
-                          return <td key={y} className="text-right text-xs">{formatNumber(getFTE(pa, midYearMonth), 3)}</td>;
-                        })}
-                      </tr>
-                    ))}
-                  </React.Fragment>
-                );
-              })}
+              {Object.entries(processGroups).map(([proc, pa]) => (
+                <tr key={proc}>
+                  <td className="sticky left-0 bg-card z-10 text-xs">{proc}</td>
+                  <td className="text-right text-xs">{formatNumber(getBaseline(pa), 3)}</td>
+                  {years.map(y => {
+                    const midYearMonth = months[y * 12 + 6]?.date || new Date();
+                    return <td key={y} className="text-right text-xs">{formatNumber(getFTE(pa, midYearMonth), 3)}</td>;
+                  })}
+                </tr>
+              ))}
               <tr className="border-t-2 border-primary">
                 <td className="sticky left-0 bg-card z-10 font-bold text-xs">TOTAL</td>
                 <td className="text-right text-xs font-bold">{formatNumber(automationCalcs.reduce((s, a) => s + a.fte, 0), 3)}</td>
@@ -133,28 +115,14 @@ export function EstruturaOrgTab() {
               </tr>
             </thead>
             <tbody>
-              {Object.entries(processGroups).map(([macro, processes]) => (
-                <React.Fragment key={macro}>
-                  <tr className="bg-secondary/20">
-                    <td className="sticky left-0 bg-secondary/20 z-10 font-bold text-xs text-primary">{macro}</td>
-                    <td className="text-right text-xs font-bold">
-                      {formatNumber(Object.values(processes).reduce((s, pa) => s + getBaseline(pa), 0))}
-                    </td>
-                    {months.map((m, i) => {
-                      const total = Object.values(processes).reduce((s, pa) => s + getFTE(pa, m.date), 0);
-                      return <td key={i} className="text-right text-xs font-bold">{formatNumber(total, 3)}</td>;
-                    })}
-                  </tr>
-                  {Object.entries(processes).map(([proc, pa]) => (
-                    <tr key={proc}>
-                      <td className="sticky left-0 bg-card z-10 text-xs pl-6">{proc}</td>
-                      <td className="text-right text-xs">{formatNumber(getBaseline(pa), 3)}</td>
-                      {months.map((m, i) => (
-                        <td key={i} className="text-right text-xs">{formatNumber(getFTE(pa, m.date), 3)}</td>
-                      ))}
-                    </tr>
+              {Object.entries(processGroups).map(([proc, pa]) => (
+                <tr key={proc}>
+                  <td className="sticky left-0 bg-card z-10 text-xs">{proc}</td>
+                  <td className="text-right text-xs">{formatNumber(getBaseline(pa), 3)}</td>
+                  {months.map((m, i) => (
+                    <td key={i} className="text-right text-xs">{formatNumber(getFTE(pa, m.date), 3)}</td>
                   ))}
-                </React.Fragment>
+                </tr>
               ))}
             </tbody>
           </table>
