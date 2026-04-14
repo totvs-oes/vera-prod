@@ -34,15 +34,6 @@ app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// Diagnóstico temporário — remover após confirmar vars
-app.get('/api/debug-env', (_req, res) => {
-  res.json({
-    AI_API_URL: process.env.AI_API_URL ? '✓ definida' : '✗ ausente',
-    AI_API_KEY: process.env.AI_API_KEY ? '✓ definida' : '✗ ausente',
-    FRONTEND_URL: process.env.FRONTEND_URL ?? 'não definida',
-    NODE_ENV: process.env.NODE_ENV ?? 'não definido',
-  });
-});
 
 // Sobe servidor local apenas fora do Vercel
 if (process.env.VERCEL !== '1') {
