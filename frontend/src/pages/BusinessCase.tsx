@@ -13,6 +13,42 @@ import { DashboardTab } from '@/components/bc/DashboardTab';
 import { SavedTab } from '@/components/bc/SavedTab';
 import { exportToXLSX } from '@/utils/bc-exportUtils';
 import { toast } from 'sonner';
+import { type Premises, type Automation } from '@/types/businessCase';
+
+function validateBC(premises: Premises, automations: Automation[]): string[] {
+  const errors: string[] = [];
+
+  // ── Premissas ──
+  if (!premises.clientName)
+    errors.push('Cliente não selecionado — aba Premissas');
+  if (!premises.wacc || premises.wacc <= 0)
+    errors.push('WACC deve ser maior que 0% — aba Premissas');
+
+  // Projetos de consultoria
+  premises.consultingProjects.forEach((cp, i) => {
+    const n = i + 1;
+    if (!cp.providerName)
+      errors.push(`Consultoria ${n}: Prestador não preenchido — aba Premissas`);
+    if (cp.estimatedCost <= 0)
+      errors.push(`Consultoria ${n}: Custo estimado deve ser maior que 0 — aba Premissas`);
+    if (!cp.paymentEndDate)
+      errors.push(`Consultoria ${n}: Data fim de pagamento não preenchida — aba Premissas`);
+    if (!cp.installments || cp.installments < 1)
+      errors.push(`Consultoria ${n}: Qtd. parcelas inválida — aba Premissas`);
+  });
+
+  // ── Automações ──
+  const enabled = automations.filter(a => a.enabled !== false);
+  if (enabled.length === 0)
+    errors.push('Nenhuma automação selecionada — aba Data Request');
+
+  enabled.forEach(a => {
+    if (!a.goLiveDate)
+      errors.push(`Go Live não definido para "${a.robotName || 'sem nome'}" — aba Data Request`);
+  });
+
+  return errors;
+}
 
 const TABS = [
   { id: 'dashboard', label: 'Painel Executivo' },
@@ -41,10 +77,19 @@ function BusinessCaseContent() {
   };
 
   const handleSave = async () => {
-    if (!ctx.premises.clientName) {
-      toast.error('Preencha o nome do cliente antes de salvar.');
+    const errors = validateBC(ctx.premises, ctx.automations);
+    if (errors.length > 0) {
+      toast.error('Corrija os campos antes de salvar', {
+        description: (
+          <ul className="mt-1 space-y-0.5 list-disc list-inside text-xs">
+            {errors.map((e, i) => <li key={i}>{e}</li>)}
+          </ul>
+        ),
+        duration: 8000,
+      });
       return;
     }
+
     const robotNames = ctx.automations.map(a => a.robotName).filter(Boolean);
     const duplicate = ctx.savedCases.find(sc =>
       sc.clientName === ctx.premises.clientName &&
@@ -71,11 +116,7 @@ function BusinessCaseContent() {
           {ctx.premises.clientName || 'Novo projeto'}{ctx.premises.responsibleName ? ` • ${ctx.premises.responsibleName}` : ''}
         </p>
         <div className="flex gap-2">
-          <button onClick={handleExport}
-            className="bg-secondary text-secondary-foreground px-3 py-1.5 rounded-md text-xs font-medium hover:bg-secondary/80 border border-border">
-            Exportar XLSX
-          </button>
-          <button onClick={handleSave}
+<button onClick={handleSave}
             className="bg-primary text-primary-foreground px-3 py-1.5 rounded-md text-xs font-medium hover:bg-primary/90">
             Salvar Estimativa
           </button>
@@ -108,7 +149,7 @@ function BusinessCaseContent() {
         {activeTab === 'folha' && <FolhaPagamentosTab />}
         {activeTab === 'outros' && <OutrosCustosTab />}
         {activeTab === 'fluxo' && <FluxoCaixaTab />}
-        {activeTab === 'salvos' && <SavedTab />}
+        {activeTab === 'salvos' && <SavedTab onEdit={() => setActiveTab('premissas')} />}
       </div>
     </div>
   );

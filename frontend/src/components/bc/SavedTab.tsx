@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Building2, User, Filter, Check, ChevronsUpDown, Save } from 'lucide-react';
+import { toast } from 'sonner';
 import { useBusinessCase } from '@/context/BusinessCaseContext';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -60,7 +61,11 @@ function ComboboxFilter({ icon: Icon, placeholder, value, onChange, options, all
 
 // ── Main component ───────────────────────────────────────────────────────────
 
-export function SavedTab() {
+interface SavedTabProps {
+  onEdit?: () => void;
+}
+
+export function SavedTab({ onEdit }: SavedTabProps) {
   const { savedCases, loadCase, deleteCase } = useBusinessCase();
   const [filterClient, setFilterClient] = useState('');
   const [filterResponsible, setFilterResponsible] = useState('');
@@ -138,7 +143,12 @@ export function SavedTab() {
                 </p>
               </div>
               <div className="flex gap-2">
-                <button onClick={() => loadCase(c)}
+                <button
+                  onClick={() => {
+                    loadCase(c);
+                    toast.success(`Business case "${c.clientName}" carregado!`);
+                    onEdit?.();
+                  }}
                   className="bg-primary text-primary-foreground px-3 py-1.5 rounded text-sm hover:bg-primary/90">
                   Editar
                 </button>
