@@ -3,6 +3,7 @@ import { useEffect, useState, ChangeEvent } from 'react';
 export type CurrencyInputProps = {
   value: number;
   onChange: (n: number) => void;
+  onBlur?: () => void;
   placeholder?: string;
   className?: string;
 };
@@ -15,7 +16,7 @@ function parseInput(raw: string): number {
   return isNaN(n) ? 0 : n;
 }
 
-export function CurrencyInput({ value, onChange, placeholder, className }: CurrencyInputProps) {
+export function CurrencyInput({ value, onChange, onBlur: onBlurProp, placeholder, className }: CurrencyInputProps) {
   const [input, setInput] = useState<string>('');
   const [focused, setFocused] = useState(false);
 
@@ -45,6 +46,7 @@ export function CurrencyInput({ value, onChange, placeholder, className }: Curre
       onChange(n);
       setInput(n === 0 ? '' : formatter.format(n));
     }
+    onBlurProp?.();
   };
 
   return (
