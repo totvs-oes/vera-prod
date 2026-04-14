@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Download, Save, FlaskConical, PlusCircle, Loader2 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -18,7 +18,12 @@ import { useAuth } from "@/context/AuthContext";
 import { useSettings } from "@/hooks/useSettings";
 import { apiSaveEstimate, apiUpdateEstimate } from "@/lib/api";
 
-const RPACalculatorForm = () => {
+interface Props {
+  pendingEdit?: { inputs: RPAInputs; id: string } | null;
+  onEditLoaded?: () => void;
+}
+
+const RPACalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
   const { user } = useAuth();
   const { settings } = useSettings();
 
@@ -122,6 +127,13 @@ const RPACalculatorForm = () => {
     setActiveTab("info");
     toast({ title: "Estimativa carregada", description: "Edite os parâmetros. Ao salvar, o registro será sobrescrito." });
   };
+
+  useEffect(() => {
+    if (pendingEdit) {
+      handleEdit(pendingEdit.inputs, pendingEdit.id);
+      onEditLoaded?.();
+    }
+  }, [pendingEdit]);
 
   return (
     <div className="space-y-4">

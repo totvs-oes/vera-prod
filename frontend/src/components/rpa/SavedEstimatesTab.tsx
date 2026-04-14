@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Save, Pencil, Trash2, Calendar, Building2, Bot, Filter, User, FolderOpen, BrainCircuit } from "lucide-react";
+import { Save, Pencil, Trash2, Calendar, Building2, Bot, Filter, User, FolderOpen, BrainCircuit, ChevronsUpDown, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,6 +20,7 @@ import { AIInputs, calculateAI } from "@/lib/ai-calculator";
 import { apiGetEstimates, apiDeleteEstimate } from "@/lib/api";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
+import { cn } from "@/lib/utils";
 
 function dbRowToInputs(row: any): any {
   const isAI = row.type === "ai";
@@ -85,6 +87,60 @@ function dbRowToInputs(row: any): any {
   };
 }
 
+// ── Combobox filter ──────────────────────────────────────────────────────────
+
+interface ComboboxFilterProps {
+  icon: React.ElementType;
+  placeholder: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: { value: string; label: string }[];
+  allLabel?: string;
+}
+
+function ComboboxFilter({ icon: Icon, placeholder, value, onChange, options, allLabel = "Todos" }: ComboboxFilterProps) {
+  const [open, setOpen] = useState(false);
+  const selectedLabel = options.find(o => o.value === value)?.label ?? value;
+
+  return (
+    <div className="flex items-center gap-2 w-full">
+      <Icon className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button className="flex h-8 w-full items-center justify-between rounded-md border border-border bg-muted px-3 text-xs text-left gap-1 focus:outline-none focus:ring-1 focus:ring-ring">
+            <span className={value ? "text-foreground truncate" : "text-muted-foreground"}>
+              {value ? selectedLabel : placeholder}
+            </span>
+            <ChevronsUpDown className="w-3 h-3 text-muted-foreground shrink-0" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent className="p-0 w-56" align="start">
+          <Command>
+            <CommandInput placeholder={`Buscar ${placeholder.toLowerCase()}...`} className="h-9 text-xs" />
+            <CommandList>
+              <CommandEmpty className="py-4 text-xs">Nenhum resultado.</CommandEmpty>
+              <CommandGroup>
+                <CommandItem value="__all__" onSelect={() => { onChange(""); setOpen(false); }}>
+                  <Check className={cn("mr-2 h-3.5 w-3.5", !value ? "opacity-100" : "opacity-0")} />
+                  {allLabel}
+                </CommandItem>
+                {options.map(o => (
+                  <CommandItem key={o.value} value={o.value} onSelect={() => { onChange(o.value); setOpen(false); }}>
+                    <Check className={cn("mr-2 h-3.5 w-3.5", value === o.value ? "opacity-100" : "opacity-0")} />
+                    {o.label}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
+// ── Main component ───────────────────────────────────────────────────────────
+
 interface Props {
   onEdit: (inputs: any, estimateId: string) => void;
 }
@@ -132,20 +188,23 @@ const SavedEstimatesTab = ({ onEdit }: Props) => {
     });
   }, [estimates, filterCliente, filterArea, filterResponsavel, filterTecnologia]);
 
-  const clienteOptions = useMemo(() => {
-    const unique = new Set(estimates.map((e) => e.cliente).filter(Boolean));
-    return Array.from(unique).sort();
+  const clienteOptions = useMemo(() =>
+    [...new Set(estimates.map(e => e.cliente).filter(Boolean))].sort().map(c => ({ value: c, label: c })),
+    [estimates]);
+
+  const responsavelOptions = useMemo(() =>
+    [...new Set(estimates.map(e => e.responsavel ?? "").filter(Boolean))].sort().map(r => ({ value: r, label: r })),
+    [estimates]);
+
+  const areaOptions = useMemo(() => {
+    const savedAreas = new Set(estimates.map(e => e.area).filter(Boolean));
+    return AREA_OPTIONS.filter(a => savedAreas.has(a)).map(a => ({ value: a, label: a }));
   }, [estimates]);
 
-  const responsavelOptions = useMemo(() => {
-    const unique = new Set(estimates.map((e) => e.responsavel ?? "").filter(Boolean));
-    return Array.from(unique).sort();
-  }, [estimates]);
-
-  const areaOptionsFiltered = useMemo(() => {
-    const savedAreas = new Set(estimates.map((e) => e.area).filter(Boolean));
-    return AREA_OPTIONS.filter((a) => savedAreas.has(a));
-  }, [estimates]);
+  const tecnologiaOptions = [
+    { value: "rpa", label: "RPA" },
+    { value: "ai", label: "LYNN - IA" },
+  ];
 
   const hasFilters = filterCliente || filterArea || filterResponsavel || filterTecnologia;
 
@@ -170,61 +229,38 @@ const SavedEstimatesTab = ({ onEdit }: Props) => {
           )}
         </div>
         <div className="grid sm:grid-cols-4 gap-3">
-          <div className="flex items-center gap-2">
-            <BrainCircuit className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-            <Select value={filterTecnologia} onValueChange={(v) => setFilterTecnologia(v === "__all__" ? "" : v)}>
-              <SelectTrigger className="bg-muted border-border h-8 text-xs">
-                <SelectValue placeholder="Tecnologia" />
-              </SelectTrigger>
-              <SelectContent className="z-50 bg-popover">
-                <SelectItem value="__all__">Todas</SelectItem>
-                <SelectItem value="rpa">RPA</SelectItem>
-                <SelectItem value="ai">LYNN - IA</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex items-center gap-2">
-            <Building2 className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-            <Select value={filterCliente} onValueChange={(v) => setFilterCliente(v === "__all__" ? "" : v)}>
-              <SelectTrigger className="bg-muted border-border h-8 text-xs">
-                <SelectValue placeholder="Cliente" />
-              </SelectTrigger>
-              <SelectContent className="z-50 bg-popover">
-                <SelectItem value="__all__">Todos</SelectItem>
-                {clienteOptions.map((c) => (
-                  <SelectItem key={c} value={c}>{c}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex items-center gap-2">
-            <FolderOpen className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-            <Select value={filterArea} onValueChange={(v) => setFilterArea(v === "__all__" ? "" : v)}>
-              <SelectTrigger className="bg-muted border-border h-8 text-xs">
-                <SelectValue placeholder="Área" />
-              </SelectTrigger>
-              <SelectContent className="z-50 bg-popover max-h-60">
-                <SelectItem value="__all__">Todas</SelectItem>
-                {areaOptionsFiltered.map((a) => (
-                  <SelectItem key={a} value={a}>{a}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex items-center gap-2">
-            <User className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-            <Select value={filterResponsavel} onValueChange={(v) => setFilterResponsavel(v === "__all__" ? "" : v)}>
-              <SelectTrigger className="bg-muted border-border h-8 text-xs">
-                <SelectValue placeholder="Responsável" />
-              </SelectTrigger>
-              <SelectContent className="z-50 bg-popover">
-                <SelectItem value="__all__">Todos</SelectItem>
-                {responsavelOptions.map((r) => (
-                  <SelectItem key={r} value={r}>{r}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <ComboboxFilter
+            icon={BrainCircuit}
+            placeholder="Tecnologia"
+            value={filterTecnologia}
+            onChange={setFilterTecnologia}
+            options={tecnologiaOptions}
+            allLabel="Todas"
+          />
+          <ComboboxFilter
+            icon={Building2}
+            placeholder="Cliente"
+            value={filterCliente}
+            onChange={setFilterCliente}
+            options={clienteOptions}
+            allLabel="Todos"
+          />
+          <ComboboxFilter
+            icon={FolderOpen}
+            placeholder="Área"
+            value={filterArea}
+            onChange={setFilterArea}
+            options={areaOptions}
+            allLabel="Todas"
+          />
+          <ComboboxFilter
+            icon={User}
+            placeholder="Responsável"
+            value={filterResponsavel}
+            onChange={setFilterResponsavel}
+            options={responsavelOptions}
+            allLabel="Todos"
+          />
         </div>
       </div>
 

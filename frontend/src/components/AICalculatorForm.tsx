@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Download, Save, FlaskConical, PlusCircle, Loader2 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -18,7 +18,12 @@ import { useSettings } from "@/hooks/useSettings";
 import { apiSaveEstimate, apiUpdateEstimate } from "@/lib/api";
 import { exportAIToCSV } from "@/lib/export-utils";
 
-const AICalculatorForm = () => {
+interface Props {
+  pendingEdit?: { inputs: AIInputs; id: string } | null;
+  onEditLoaded?: () => void;
+}
+
+const AICalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
   const { user } = useAuth();
   const { settings } = useSettings();
 
@@ -123,6 +128,13 @@ const AICalculatorForm = () => {
     setActiveTab("info");
     toast({ title: "Estimativa carregada", description: "Edite os parâmetros. Ao salvar, o registro será sobrescrito." });
   };
+
+  useEffect(() => {
+    if (pendingEdit) {
+      handleEdit(pendingEdit.inputs, pendingEdit.id);
+      onEditLoaded?.();
+    }
+  }, [pendingEdit]);
 
   return (
     <div className="space-y-4">
