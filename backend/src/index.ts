@@ -7,6 +7,7 @@ import estimatesRoutes from './routes/estimates';
 import lookupRoutes from './routes/lookup';
 import settingsRoutes from './routes/settings';
 import businessCasesRoutes from './routes/businessCases';
+import aiChatRoutes from './routes/aiChat';
 
 dotenv.config();
 
@@ -27,6 +28,7 @@ app.use('/api/estimates', estimatesRoutes);
 app.use('/api/lookup', lookupRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/business-cases', businessCasesRoutes);
+app.use('/api/ai-chat', aiChatRoutes);
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });

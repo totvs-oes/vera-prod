@@ -171,6 +171,37 @@ export async function apiUpdateBusinessCase(id: string, data: Record<string, unk
   return res.json();
 }
 
+// ── AI Chat ───────────────────────────────────────────────────────────────────
+
+export interface ChatMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+export interface AIChatOptions {
+  messages: ChatMessage[];
+  model?: string;
+  temperature?: number;
+  max_tokens?: number;
+}
+
+export interface AIChatResponse {
+  choices: { message: { role: string; content: string } }[];
+}
+
+export async function apiAIChat(options: AIChatOptions): Promise<AIChatResponse> {
+  const res = await fetch(apiUrl('/api/ai-chat'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(options),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao chamar API de IA');
+  }
+  return res.json();
+}
+
 export async function apiDeleteBusinessCase(id: string): Promise<void> {
   const res = await fetch(apiUrl(`/api/business-cases/${id}`), {
     method: 'DELETE',
