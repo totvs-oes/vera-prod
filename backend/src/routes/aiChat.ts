@@ -1,4 +1,6 @@
 import { Router, Response } from 'express';
+import https from 'https';
+import http from 'http';
 import { authenticate, requireApproved, AuthRequest } from '../middleware/auth';
 
 const router = Router();
@@ -17,6 +19,32 @@ interface ChatRequest {
   max_tokens?: number;
 }
 
+function httpRequest(url: string, options: { method: string; headers: Record<string, string>; body: string }): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(url);
+    const lib = parsed.protocol === 'https:' ? https : http;
+
+    const req = lib.request(
+      {
+        hostname: parsed.hostname,
+        port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
+        path: parsed.pathname + parsed.search,
+        method: options.method,
+        headers: options.headers,
+      },
+      (res) => {
+        let data = '';
+        res.on('data', chunk => { data += chunk; });
+        res.on('end', () => resolve({ status: res.statusCode ?? 0, body: data }));
+      }
+    );
+
+    req.on('error', reject);
+    req.write(options.body);
+    req.end();
+  });
+}
+
 router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
   const apiUrl = process.env.AI_API_URL;
   const apiKey = process.env.AI_API_KEY;
@@ -33,33 +61,35 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
     return;
   }
 
+  const body = JSON.stringify({
+    model,
+    messages,
+    temperature,
+    max_tokens,
+    top_p: 1,
+    presence_penalty: 0,
+    frequency_penalty: 0,
+    stop: [],
+  });
+
   try {
-    const response = await fetch(`${apiUrl}/v1/chat/completions`, {
+    const response = await httpRequest(`${apiUrl}/v1/chat/completions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${apiKey}`,
+        'Content-Length': Buffer.byteLength(body).toString(),
       },
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature,
-        max_tokens,
-        top_p: 1,
-        presence_penalty: 0,
-        frequency_penalty: 0,
-        stop: [],
-      }),
+      body,
     });
 
-    if (!response.ok) {
-      const err = await response.text();
-      console.error('[ai-chat] upstream error', response.status, err);
-      res.status(502).json({ error: 'Erro na resposta da API de IA.' });
+    if (response.status < 200 || response.status >= 300) {
+      console.error('[ai-chat] upstream error', response.status, response.body);
+      res.status(502).json({ error: 'Erro na resposta da API de IA.', detail: response.body });
       return;
     }
 
-    const data = await response.json();
+    const data = JSON.parse(response.body);
     res.json(data);
   } catch (err) {
     console.error('[ai-chat]', err);
