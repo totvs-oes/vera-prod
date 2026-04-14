@@ -444,6 +444,112 @@ function BCSettingsSection() {
   );
 }
 
+// ── AI Settings Section ────────────────────────────────────────────────────────
+
+function AISettingsSection() {
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [original, setOriginal] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    apiGetSettings()
+      .then((rows: AppSetting[]) => {
+        const aiRows = rows.filter(r => r.key.startsWith('ai_'));
+        const map = Object.fromEntries(aiRows.map(r => [r.key, r.value]));
+        setValues(map);
+        setOriginal(map);
+      })
+      .catch(() => toast({ title: "Erro", description: "Falha ao carregar configurações da IA.", variant: "destructive" }))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const isDirty = JSON.stringify(values) !== JSON.stringify(original);
+  const set = (key: string, v: string) => setValues(prev => ({ ...prev, [key]: v }));
+
+  const handleSave = async () => {
+    if (!isDirty) return;
+    setSaving(true);
+    try {
+      const changed = Object.entries(values).filter(([k, v]) => original[k] !== v && v.trim() !== '');
+      await Promise.all(changed.map(([k, v]) => apiUpdateSetting(k, v)));
+      setOriginal({ ...values });
+      toast({ title: "Salvo!", description: "Configurações da IA atualizadas." });
+    } catch (err: any) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally { setSaving(false); }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 text-muted-foreground text-sm py-4">
+        <Loader2 className="w-4 h-4 animate-spin" /> Carregando...
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <p className="text-xs text-muted-foreground">
+        Configure o comportamento do assistente IA disponível no chat flutuante.
+      </p>
+
+      <div className="space-y-4">
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium text-foreground">Prompt do Sistema</label>
+          <p className="text-xs text-muted-foreground">
+            Define o comportamento e contexto do assistente. Equivalente ao campo <code className="bg-secondary px-1 rounded text-xs">system</code> da API.
+          </p>
+          <textarea
+            rows={6}
+            className="w-full rounded-md border border-border bg-muted px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-y"
+            value={values['ai_system_prompt'] ?? ''}
+            onChange={e => set('ai_system_prompt', e.target.value)}
+            placeholder="Você é uma assistente virtual..."
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium text-foreground">Modelo</label>
+            <Input
+              className="bg-muted border-border"
+              value={values['ai_model'] ?? 'gpt-4o'}
+              onChange={e => set('ai_model', e.target.value)}
+              placeholder="gpt-4o"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium text-foreground">Temperatura</label>
+            <p className="text-xs text-muted-foreground">0 = determinístico, 1 = criativo</p>
+            <Input
+              type="number" min="0" max="2" step="0.1"
+              className="bg-muted border-border"
+              value={values['ai_temperature'] ?? '0'}
+              onChange={e => set('ai_temperature', e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium text-foreground">Máx. Tokens</label>
+            <p className="text-xs text-muted-foreground">Limite de tokens por resposta</p>
+            <Input
+              type="number" min="64" max="4096" step="64"
+              className="bg-muted border-border"
+              value={values['ai_max_tokens'] ?? '512'}
+              onChange={e => set('ai_max_tokens', e.target.value)}
+            />
+          </div>
+        </div>
+      </div>
+
+      <Button onClick={handleSave} disabled={saving || !isDirty} className="font-display text-xs">
+        {saving ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <Save className="w-4 h-4 mr-1.5" />}
+        Salvar Configurações da IA
+      </Button>
+    </div>
+  );
+}
+
 // ── Page ───────────────────────────────────────────────────────────────────────
 
 const Cadastros = () => (
@@ -461,6 +567,7 @@ const Cadastros = () => (
         <TabsList className="mb-6">
           <TabsTrigger value="viabilidade" className="font-display text-xs">Calculadora de Viabilidade</TabsTrigger>
           <TabsTrigger value="bc" className="font-display text-xs">Business Case</TabsTrigger>
+          <TabsTrigger value="ia" className="font-display text-xs">Assistente IA</TabsTrigger>
         </TabsList>
 
         <TabsContent value="viabilidade">
@@ -489,6 +596,12 @@ const Cadastros = () => (
         <TabsContent value="bc">
           <div className="glass-card p-6">
             <BCSettingsSection />
+          </div>
+        </TabsContent>
+
+        <TabsContent value="ia">
+          <div className="glass-card p-6">
+            <AISettingsSection />
           </div>
         </TabsContent>
       </Tabs>
