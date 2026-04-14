@@ -1,61 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useBusinessCase } from '@/context/BusinessCaseContext';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { CurrencyInput } from '@/components/ui/currency-input';
 import { PercentageInput } from '@/components/ui/percentage-input';
 import { DecimalInput } from '@/components/ui/decimal-input';
 import { apiGetEstimates } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
-import { Check, ChevronsUpDown } from 'lucide-react';
-import { cn } from '@/lib/utils';
-
-function ProjectCombobox({ value, onChange, options, disabled, placeholder }: {
-  value: string;
-  onChange: (v: string) => void;
-  options: string[];
-  disabled?: boolean;
-  placeholder?: string;
-}) {
-  const [open, setOpen] = useState(false);
-
-  if (disabled || options.length === 0) {
-    return (
-      <div className="bc-input bg-secondary/30 text-muted-foreground cursor-default text-xs">
-        {placeholder}
-      </div>
-    );
-  }
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button className="bc-input flex items-center justify-between gap-1 text-left w-full">
-          <span className={cn('truncate text-xs', value ? 'text-foreground' : 'text-muted-foreground')}>
-            {value || placeholder}
-          </span>
-          <ChevronsUpDown className="w-3 h-3 text-muted-foreground shrink-0" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent className="p-0 w-64" align="start">
-        <Command>
-          <CommandInput placeholder="Buscar projeto..." className="h-9 text-xs" />
-          <CommandList>
-            <CommandEmpty className="py-4 text-xs">Nenhum projeto encontrado.</CommandEmpty>
-            <CommandGroup>
-              {options.map(p => (
-                <CommandItem key={p} value={p} onSelect={() => { onChange(p); setOpen(false); }}>
-                  <Check className={cn('mr-2 h-3.5 w-3.5', value === p ? 'opacity-100' : 'opacity-0')} />
-                  {p}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  );
-}
 
 export function PremissasTab() {
   const { premises, updatePremises, loadAutomationsFromEstimates } = useBusinessCase();
@@ -63,7 +13,6 @@ export function PremissasTab() {
   const years = Array.from({ length: 7 }, (_, i) => i);
   const [clients, setClients] = useState<string[]>([]);
   const [loadingClients, setLoadingClients] = useState(true);
-  const [clientProjects, setClientProjects] = useState<string[]>([]);
 
   useEffect(() => {
     if (user?.email && !premises.responsibleName) {
@@ -131,13 +80,10 @@ export function PremissasTab() {
                       .then(rows => {
                         const clientRows = rows.filter((r: any) => r.cliente === name);
                         loadAutomationsFromEstimates(clientRows);
-                        const projects = [...new Set(clientRows.map((r: any) => r.nome).filter(Boolean))] as string[];
-                        setClientProjects(projects.sort());
                       })
                       .catch(() => {});
                   } else {
                     loadAutomationsFromEstimates([]);
-                    setClientProjects([]);
                   }
                 }}
               >
@@ -279,7 +225,7 @@ export function PremissasTab() {
           <table className="bc-table">
             <thead>
               <tr>
-                <th>Prestador</th><th>Projeto</th><th>Custo Estimado (R$)</th>
+                <th>Prestador</th><th>Custo Estimado (R$)</th>
                 <th>Data Fim Pagamento</th><th>Parcelas</th><th></th>
               </tr>
             </thead>
@@ -287,15 +233,6 @@ export function PremissasTab() {
               {premises.consultingProjects.map(cp => (
                 <tr key={cp.id}>
                   <td><input className="bc-input" value={cp.providerName} onChange={e => updateConsulting(cp.id, 'providerName', e.target.value)} placeholder="Empresa" /></td>
-                  <td>
-                    <ProjectCombobox
-                      value={cp.projectName}
-                      onChange={v => updateConsulting(cp.id, 'projectName', v)}
-                      options={clientProjects}
-                      disabled={!premises.clientName}
-                      placeholder={premises.clientName ? 'Selecione ou busque...' : 'Selecione um cliente'}
-                    />
-                  </td>
                   <td><CurrencyInput value={cp.estimatedCost} onChange={n => updateConsulting(cp.id, 'estimatedCost', n)} placeholder="0,00" /></td>
                   <td><input className="bc-input w-36" type="month" value={cp.paymentEndDate} onChange={e => updateConsulting(cp.id, 'paymentEndDate', e.target.value)} /></td>
                   <td><input className="bc-input w-20" type="number" min="1" value={cp.installments || ''} onChange={e => updateConsulting(cp.id, 'installments', parseInt(e.target.value) || 1)} /></td>
