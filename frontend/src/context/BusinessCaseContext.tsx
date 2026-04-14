@@ -1,7 +1,9 @@
-import React, { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
 import { type Premises, type Automation, type RecurringCost, type SavedBusinessCase, DEFAULT_PREMISES } from '@/types/businessCase';
 import { generateId } from '@/utils/bc-formatters';
 import { apiGetSettings } from '@/lib/api';
+import { calculateRPA } from '@/lib/rpa-calculator';
+import { calculateAI } from '@/lib/ai-calculator';
 
 interface BusinessCaseState {
   premises: Premises;
@@ -132,6 +134,59 @@ export function BusinessCaseProvider({ children }: { children: ReactNode }) {
       );
       return rows.map(row => {
         const existing = prevByEstimateId[row.id];
+
+        // Calculate % Automação from the estimate inputs
+        let percentualAutomacao = 0;
+        try {
+          if (row.type === 'ai') {
+            const r = calculateAI({
+              cliente: row.cliente ?? '', area: row.area ?? '', responsavel: row.responsavel ?? '',
+              nomeAgente: row.nome ?? '', sistemasUtilizados: row.sistemas_utilizados ?? '',
+              passoAPasso: row.passo_a_passo ?? '', padraoERP: row.padrao_erp ?? '',
+              linkEspecificacao: row.link_especificacao ?? '', nivelRaciocinio: row.nivel_raciocinio ?? '',
+              entradaDados: row.entrada_dados ?? '', estabilidadeProcesso: row.estabilidade_processo ?? '',
+              estabilidadeSistemas: row.estabilidade_sistemas ?? '', autenticacaoAvancada: row.autenticacao_avancada ?? '',
+              frequencia: row.frequencia ?? '', volumeTransacoes: Number(row.volume_transacoes ?? 0),
+              tempoMedioTransacao: Number(row.tempo_medio_transacao ?? 0), qtdColaboradores: Number(row.qtd_colaboradores ?? 0),
+              custoTotalMensal: Number(row.custo_total_mensal ?? 0), mediaErrosHumanos: Number(row.media_erros_humanos ?? 0),
+              cargaHorariaDiaria: Number(row.carga_horaria_diaria ?? 8), mediaDiasMes: Number(row.media_dias_mes ?? 22),
+              aprendizadoContinuo: row.aprendizado_continuo ?? '', qtdEtapas: row.qtd_etapas ?? '',
+              dificuldadeDecisoes: row.dificuldade_decisoes ?? '', mediaCasosIncompletos: Number(row.media_casos_incompletos ?? 0),
+              qtdAplicacoes: row.qtd_aplicacoes ?? '', apisIntegrados: row.apis_integrados ?? '',
+              percentualDigital: Number(row.percentual_digital ?? 0), dadosEscaneados: row.dados_escaneados ?? '',
+              percentualNaoEstruturado: row.percentual_nao_estruturado ?? '',
+              documentacao: Number(row.documentacao ?? 0), homologacao: Number(row.homologacao ?? 0),
+              operacaoAssistida: Number(row.operacao_assistida ?? 0), acrescimoHoras: Number(row.acrescimo_horas ?? 0),
+              margemPercentual: Number(row.margem_percentual ?? 15), percentualSustentacao: Number(row.percentual_sustentacao ?? 5),
+              custoMedioRPA: Number(row.custo_medio_rpa ?? 200), comentarios: '',
+            });
+            percentualAutomacao = r.percentualAutomacao;
+          } else {
+            const r = calculateRPA({
+              cliente: row.cliente ?? '', area: row.area ?? '', responsavel: row.responsavel ?? '',
+              nomeAutomacao: row.nome ?? '', passoAPasso: row.passo_a_passo ?? '',
+              sistemasUtilizados: row.sistemas_utilizados ?? '', linkEspecificacao: row.link_especificacao ?? '',
+              decisaoRegras: row.decisao_regras ?? '', entradaDados: row.entrada_dados ?? '',
+              mudancaProcesso: row.mudanca_processo ?? '', mudancaSistema: row.mudanca_sistema ?? '',
+              captcha: row.captcha ?? '', frequencia: row.frequencia ?? '',
+              volumeTransacoes: Number(row.volume_transacoes ?? 0), tempoMedioTransacao: Number(row.tempo_medio_transacao ?? 0),
+              qtdColaboradores: Number(row.qtd_colaboradores ?? 0), custoTotalMensal: Number(row.custo_total_mensal ?? 0),
+              cargaHorariaDiaria: Number(row.carga_horaria_diaria ?? 8), mediaDiasMes: Number(row.media_dias_mes ?? 22),
+              mediaErrosHumanos: Number(row.media_erros_humanos ?? 0), picosProcesso: row.picos_processo ?? '',
+              qtdEtapas: row.qtd_etapas ?? '', dificuldadeDecisoes: row.dificuldade_decisoes ?? '',
+              mediaCasosIncompletos: Number(row.media_casos_incompletos ?? 0), qtdAplicacoes: row.qtd_aplicacoes ?? '',
+              citrixVDI: row.citrix_vdi ?? '', tiposAcoes: row.tipos_acoes ?? [],
+              percentualDigital: Number(row.percentual_digital ?? 0), dadosEscaneados: row.dados_escaneados ?? '',
+              percentualEstruturado: row.percentual_estruturado ?? '',
+              documentacao: Number(row.documentacao ?? 0), homologacao: Number(row.homologacao ?? 0),
+              operacaoAssistida: Number(row.operacao_assistida ?? 0), acrescimoHoras: Number(row.acrescimo_horas ?? 0),
+              margemPercentual: Number(row.margem_percentual ?? 15), percentualSustentacao: Number(row.percentual_sustentacao ?? 5),
+              custoMedioRPA: Number(row.custo_medio_rpa ?? 200), comentarios: '',
+            });
+            percentualAutomacao = r.percentualAutomacao;
+          }
+        } catch { percentualAutomacao = 0; }
+
         return {
           id: existing?.id ?? generateId(),
           estimateId: row.id,
@@ -148,7 +203,7 @@ export function BusinessCaseProvider({ children }: { children: ReactNode }) {
           dailyHours: Number(row.carga_horaria_diaria ?? 8),
           avgWorkDays: Number(row.media_dias_mes ?? 22),
           goLiveDate: existing?.goLiveDate ?? '',
-          automationCompression: existing?.automationCompression ?? 0,
+          automationCompression: existing?.automationCompression ?? percentualAutomacao,
           enabled: existing?.enabled !== false,
         };
       });
