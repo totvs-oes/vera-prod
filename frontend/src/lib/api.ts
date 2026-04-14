@@ -134,3 +134,50 @@ export async function apiDeleteLookup(id: string): Promise<void> {
     throw new Error(err.error ?? 'Erro ao excluir item');
   }
 }
+
+// ── Business Cases ─────────────────────────────────────────────────────────────
+
+export async function apiGetBusinessCases(): Promise<any[]> {
+  const res = await fetch(apiUrl('/api/business-cases'), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao buscar business cases');
+  return res.json();
+}
+
+export async function apiCreateBusinessCase(data: Record<string, unknown>): Promise<{ id: string; savedAt: string }> {
+  const res = await fetch(apiUrl('/api/business-cases'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao salvar business case');
+  }
+  return res.json();
+}
+
+export async function apiUpdateBusinessCase(id: string, data: Record<string, unknown>): Promise<{ id: string; savedAt: string }> {
+  const res = await fetch(apiUrl(`/api/business-cases/${id}`), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao atualizar business case');
+  }
+  return res.json();
+}
+
+export async function apiDeleteBusinessCase(id: string): Promise<void> {
+  const res = await fetch(apiUrl(`/api/business-cases/${id}`), {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao excluir business case');
+  }
+}

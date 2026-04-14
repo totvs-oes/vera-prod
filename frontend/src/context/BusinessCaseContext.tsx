@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
 import { type Premises, type Automation, type RecurringCost, type SavedBusinessCase, DEFAULT_PREMISES } from '@/types/businessCase';
 import { generateId } from '@/utils/bc-formatters';
-import { apiGetSettings } from '@/lib/api';
+import { apiGetSettings, apiGetBusinessCases, apiCreateBusinessCase, apiUpdateBusinessCase, apiDeleteBusinessCase } from '@/lib/api';
 import { calculateRPA } from '@/lib/rpa-calculator';
 import { calculateAI } from '@/lib/ai-calculator';
 
@@ -23,24 +23,13 @@ interface BusinessCaseState {
   updateRecurringCost: (id: string, partial: Partial<RecurringCost>) => void;
   removeRecurringCost: (id: string) => void;
   setPerpetuityGrowth: (v: number) => void;
-  saveCase: () => boolean;
+  saveCase: () => Promise<boolean>;
   loadCase: (c: SavedBusinessCase) => void;
-  deleteCase: (id: string) => void;
+  deleteCase: (id: string) => Promise<void>;
   resetAll: () => void;
 }
 
 const BusinessCaseContext = createContext<BusinessCaseState | null>(null);
-
-function loadSaved(): SavedBusinessCase[] {
-  try {
-    const data = localStorage.getItem('bc_saved_cases');
-    return data ? JSON.parse(data) : [];
-  } catch { return []; }
-}
-
-function persistSaved(cases: SavedBusinessCase[]) {
-  localStorage.setItem('bc_saved_cases', JSON.stringify(cases));
-}
 
 function addMonths(year: number, month: number, n: number) {
   const total = (year * 12 + month - 1) + n;
@@ -93,7 +82,7 @@ export function BusinessCaseProvider({ children }: { children: ReactNode }) {
   const [automations, setAutomations] = useState<Automation[]>([]);
   const [recurringCosts, setRecurringCosts] = useState<RecurringCost[]>(() => createInitialLicenses(DEFAULT_PREMISES.startYear, DEFAULT_PREMISES.startMonth));
   const [perpetuityGrowth, setPerpetuityGrowth] = useState(0.02);
-  const [savedCases, setSavedCases] = useState<SavedBusinessCase[]>(loadSaved);
+  const [savedCases, setSavedCases] = useState<SavedBusinessCase[]>([]);
 
   useEffect(() => {
     apiGetSettings()
@@ -104,6 +93,12 @@ export function BusinessCaseProvider({ children }: { children: ReactNode }) {
         }
       })
       .catch(() => {/* silently ignore — keeps DEFAULT_PREMISES */});
+  }, []);
+
+  useEffect(() => {
+    apiGetBusinessCases()
+      .then(rows => setSavedCases(rows))
+      .catch(() => {/* silently ignore */});
   }, []);
 
   const updatePremises = useCallback((partial: Partial<Premises>) => {
@@ -262,15 +257,13 @@ export function BusinessCaseProvider({ children }: { children: ReactNode }) {
     setRecurringCosts(prev => prev.filter(r => r.id !== id));
   }, []);
 
-  const saveCase = useCallback((): boolean => {
+  const saveCase = useCallback(async (): Promise<boolean> => {
     const existing = savedCases.find(
       c => c.clientName === premises.clientName &&
            automations.some(a => c.automations?.some(ca => ca.robotName === a.robotName))
     );
 
-    const newCase: SavedBusinessCase = {
-      id: existing?.id || generateId(),
-      savedAt: new Date().toISOString(),
+    const payload = {
       clientName: premises.clientName,
       responsibleName: premises.responsibleName,
       premises: { ...premises },
@@ -279,13 +272,19 @@ export function BusinessCaseProvider({ children }: { children: ReactNode }) {
       perpetuityGrowth,
     };
 
-    const updated = existing
-      ? savedCases.map(c => c.id === existing.id ? newCase : c)
-      : [...savedCases, newCase];
-
-    setSavedCases(updated);
-    persistSaved(updated);
-    return !!existing;
+    if (existing) {
+      const { savedAt } = await apiUpdateBusinessCase(existing.id, payload);
+      setSavedCases(prev => prev.map(c => c.id === existing.id
+        ? { ...c, ...payload, savedAt }
+        : c
+      ));
+      return true;
+    } else {
+      const { id, savedAt } = await apiCreateBusinessCase(payload);
+      const newCase: SavedBusinessCase = { id, savedAt, ...payload };
+      setSavedCases(prev => [newCase, ...prev]);
+      return false;
+    }
   }, [premises, automations, recurringCosts, perpetuityGrowth, savedCases]);
 
   const loadCase = useCallback((c: SavedBusinessCase) => {
@@ -295,11 +294,10 @@ export function BusinessCaseProvider({ children }: { children: ReactNode }) {
     setPerpetuityGrowth(c.perpetuityGrowth);
   }, []);
 
-  const deleteCase = useCallback((id: string) => {
-    const updated = savedCases.filter(c => c.id !== id);
-    setSavedCases(updated);
-    persistSaved(updated);
-  }, [savedCases]);
+  const deleteCase = useCallback(async (id: string) => {
+    await apiDeleteBusinessCase(id);
+    setSavedCases(prev => prev.filter(c => c.id !== id));
+  }, []);
 
   const resetAll = useCallback(() => {
     setPremises({ ...DEFAULT_PREMISES });

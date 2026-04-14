@@ -40,7 +40,7 @@ function BusinessCaseContent() {
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!ctx.premises.clientName) {
       toast.error('Preencha o nome do cliente antes de salvar.');
       return;
@@ -55,8 +55,12 @@ function BusinessCaseContent() {
         return;
       }
     }
-    const wasOverwrite = ctx.saveCase();
-    toast.success(wasOverwrite ? 'Business Case atualizado!' : 'Business Case salvo!');
+    try {
+      const wasOverwrite = await ctx.saveCase();
+      toast.success(wasOverwrite ? 'Business Case atualizado!' : 'Business Case salvo!');
+    } catch (err: any) {
+      toast.error(err?.message ?? 'Erro ao salvar business case.');
+    }
   };
 
   return (

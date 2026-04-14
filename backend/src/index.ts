@@ -6,6 +6,7 @@ import adminRoutes from './routes/admin';
 import estimatesRoutes from './routes/estimates';
 import lookupRoutes from './routes/lookup';
 import settingsRoutes from './routes/settings';
+import businessCasesRoutes from './routes/businessCases';
 
 dotenv.config();
 
@@ -25,6 +26,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/estimates', estimatesRoutes);
 app.use('/api/lookup', lookupRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/api/business-cases', businessCasesRoutes);
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });

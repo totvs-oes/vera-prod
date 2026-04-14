@@ -142,7 +142,7 @@ export function SavedTab() {
                   className="bg-primary text-primary-foreground px-3 py-1.5 rounded text-sm hover:bg-primary/90">
                   Editar
                 </button>
-                <button onClick={() => { if (confirm('Deseja realmente excluir?')) deleteCase(c.id); }}
+                <button onClick={async () => { if (confirm('Deseja realmente excluir?')) await deleteCase(c.id); }}
                   className="bg-destructive text-destructive-foreground px-3 py-1.5 rounded text-sm hover:bg-destructive/90">
                   Excluir
                 </button>
