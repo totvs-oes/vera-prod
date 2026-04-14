@@ -22,15 +22,31 @@ export function generateMonths(startYear: number, startMonth = 1, years = 7): Mo
   return months;
 }
 
+// Mirrors getFteDivisor from rpa-calculator: normalises FTE denominator per frequency
+function getFreqDivisor(frequency: string, avgWorkDays: number): number {
+  switch (frequency) {
+    case 'Diário':        return 1;
+    case 'Semanal':       return 5;
+    case 'Quinzenal':     return 10;
+    case 'Mensal':        return avgWorkDays;
+    case 'Quadrimestral': return avgWorkDays * 4;
+    case 'Anual':         return avgWorkDays * 12;
+    default:              return avgWorkDays;
+  }
+}
+
 export function calcAutomation(a: Automation): AutomationCalc {
   const avgCostPerEmployee = a.employeeCount > 0 ? a.totalMonthlyCost / a.employeeCount : 0;
   const reworkCost = a.humanErrorRate * a.totalMonthlyCost;
   const timeInvested = (a.transactionVolume * a.avgTimePerTransaction) / 60;
-  const monthlyCapacity = a.dailyHours * a.avgWorkDays;
+  const freqDivisor = getFreqDivisor(a.frequency, a.avgWorkDays);
+  const monthlyCapacity = a.dailyHours * freqDivisor;
   const fte = monthlyCapacity > 0 ? Math.round((timeInvested / monthlyCapacity) * 1e6) / 1e6 : 0;
-  const activityCost = Math.round(a.totalMonthlyCost * fte * 1e6) / 1e6;
+  // activityCost = Custo por Transação (matches calculator field "Custo da Transação")
+  const activityCost = a.transactionVolume > 0 ? Math.round((a.totalMonthlyCost / a.transactionVolume) * 1e6) / 1e6 : 0;
   const ftePostAutomation = Math.round(fte * (1 - a.automationCompression) * 1e6) / 1e6;
-  const costSavings = ((ftePostAutomation * activityCost) - activityCost) * (-1) + reworkCost;
+  // costSavings = Retorno Mensal (matches calculator formula: custoMedioEnvolvidos * %automação * fte + retrabalho)
+  const costSavings = Math.round(((avgCostPerEmployee * a.automationCompression * fte) + reworkCost) * 1e6) / 1e6;
   const annualCostSavings = costSavings * 12;
   return { ...a, avgCostPerEmployee, reworkCost, timeInvested, fte, activityCost, ftePostAutomation, costSavings, annualCostSavings };
 }
@@ -162,7 +178,7 @@ export function useCalculations(
       const growF = asIsGrowthFactor[mi];
 
       Object.entries(processByName).forEach(([, processAutos]) => {
-        const baselineActivityCost = processAutos.reduce((s, a) => s + a.activityCost, 0);
+        const baselineActivityCost = processAutos.reduce((s, a) => s + a.totalMonthlyCost, 0);
         const baselineFte = processAutos.reduce((s, a) => s + a.fte, 0);
         const currentFte = getFteForProcess(processAutos, month.date);
 

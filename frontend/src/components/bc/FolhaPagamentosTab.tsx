@@ -21,37 +21,26 @@ export function FolhaPagamentosTab() {
     return groups;
   }, [automationCalcs]);
 
-  const getFteForAutomation = (a: typeof automationCalcs[number]): { asIs: number; post: number } => {
-    const timeInvested = (a.transactionVolume * a.avgTimePerTransaction) / 60;
-    const monthlyCapacity = (a.dailyHours || 0) * (a.avgWorkDays || 0);
-    const fte = monthlyCapacity > 0 ? Math.round((timeInvested / monthlyCapacity) * 1e6) / 1e6 : 0;
-    const ftePost = Math.round(fte * (1 - (a.automationCompression || 0)) * 1e6) / 1e6;
-    return { asIs: fte, post: ftePost };
-  };
-
   const getFteForProcess = (processAutomations: typeof automationCalcs, monthDate: Date): number => {
-    let totalFTE = 0;
-    processAutomations.forEach(a => {
+    const total = processAutomations.reduce((s, a) => {
       const goLive = a.goLiveDate
         ? new Date(parseInt(a.goLiveDate.split('-')[0]), parseInt(a.goLiveDate.split('-')[1]) - 1, 1)
         : null;
-      const { asIs, post } = getFteForAutomation(a);
-      totalFTE += (!goLive || monthDate < goLive) ? asIs : post;
-    });
-    return Math.round(totalFTE * 1e6) / 1e6;
+      return s + ((!goLive || monthDate < goLive) ? a.fte : a.ftePostAutomation);
+    }, 0);
+    return Math.round(total * 1e6) / 1e6;
   };
 
   const getPayroll = (processAutomations: typeof automationCalcs, monthDate: Date): number => {
-    const baselineActivityCost = processAutomations.reduce((s, a) => s + a.activityCost, 0);
-    const baselineFte = processAutomations.reduce((s, a) => s + getFteForAutomation(a).asIs, 0);
+    const baselineCost = processAutomations.reduce((s, a) => s + a.totalMonthlyCost, 0);
+    const baselineFte = processAutomations.reduce((s, a) => s + a.fte, 0);
     const currentFte = getFteForProcess(processAutomations, monthDate);
-    if (baselineFte <= 0) return baselineActivityCost;
-    return baselineActivityCost * (currentFte / baselineFte);
+    if (baselineFte <= 0) return baselineCost;
+    return baselineCost * (currentFte / baselineFte);
   };
 
-  const getBaseline = (processAutomations: typeof automationCalcs): number => {
-    return processAutomations.reduce((s, a) => s + a.activityCost, 0);
-  };
+  const getBaseline = (processAutomations: typeof automationCalcs): number =>
+    processAutomations.reduce((s, a) => s + a.totalMonthlyCost, 0);
 
   const years = Array.from({ length: 7 }, (_, i) => i);
 
@@ -90,7 +79,7 @@ export function FolhaPagamentosTab() {
                   <td className="sticky left-0 bg-card z-10 text-xs">{proc}</td>
                   <td className="text-right text-xs">{(() => {
                     const cost = getBaseline(pa);
-                    const fte = pa.reduce((s, a) => s + getFteForAutomation(a).asIs, 0);
+                    const fte = pa.reduce((s, a) => s + a.fte, 0);
                     return <div>{formatCurrency(cost)}<div className="text-xs text-muted-foreground">{formatNumber(fte, 3)} FTE</div></div>;
                   })()}</td>
                   {years.map(y => {

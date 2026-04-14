@@ -21,31 +21,14 @@ export function EstruturaOrgTab() {
     return groups;
   }, [automationCalcs]);
 
-  const getFTE = (processAutomations: typeof automationCalcs, monthDate: Date): number => {
-    let totalFTE = 0;
-    processAutomations.forEach(a => {
+  const getFTE = (processAutomations: typeof automationCalcs, monthDate: Date): number =>
+    processAutomations.reduce((s, a) => {
       const goLive = a.goLiveDate ? new Date(a.goLiveDate + '-01') : null;
-      const timeInvested = (a.transactionVolume * a.avgTimePerTransaction) / 60;
-      const monthlyCapacity = (a.dailyHours || 0) * (a.avgWorkDays || 0);
-      const fte = monthlyCapacity > 0 ? timeInvested / monthlyCapacity : 0;
-      const ftePost = fte * (1 - (a.automationCompression || 0));
-      if (!goLive || monthDate < goLive) {
-        totalFTE += fte;
-      } else {
-        totalFTE += ftePost;
-      }
-    });
-    return totalFTE;
-  };
-
-  const getBaseline = (processAutomations: typeof automationCalcs): number => {
-    return processAutomations.reduce((s, a) => {
-      const timeInvested = (a.transactionVolume * a.avgTimePerTransaction) / 60;
-      const monthlyCapacity = (a.dailyHours || 0) * (a.avgWorkDays || 0);
-      const fte = monthlyCapacity > 0 ? timeInvested / monthlyCapacity : 0;
-      return s + fte;
+      return s + (!goLive || monthDate < goLive ? a.fte : a.ftePostAutomation);
     }, 0);
-  };
+
+  const getBaseline = (processAutomations: typeof automationCalcs): number =>
+    processAutomations.reduce((s, a) => s + a.fte, 0);
 
   const years = Array.from({ length: 7 }, (_, i) => i);
 
