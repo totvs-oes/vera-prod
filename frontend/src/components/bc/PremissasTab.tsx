@@ -101,7 +101,6 @@ export function PremissasTab() {
             <input
               className="bc-input"
               type="month"
-              min={`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`}
               value={`${premises.startYear}-${String(premises.startMonth ?? 1).padStart(2, '0')}`}
               onChange={e => {
                 const [y, m] = e.target.value.split('-');

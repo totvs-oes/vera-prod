@@ -11,7 +11,7 @@ export function LicencasTab() {
   // Track the last value that prompted a replication offer to avoid repeated toasts
   const lastPromptedValue = useRef<number | null>(null);
 
-  const licenseRows = recurringCosts.filter(rc => rc.description.startsWith('Licenciamento Ano'));
+  const licenseRows = recurringCosts.slice(0, 7);
   const firstLicenseId = licenseRows[0]?.id;
 
   const handleFirstLicenseValueChange = (newValue: number) => {
@@ -67,9 +67,12 @@ export function LicencasTab() {
               return (
                 <tr key={rc.id}>
                   <td>
-                    <div className="bc-input bg-secondary/30 text-foreground cursor-default select-text">
-                      {rc.description || <span className="text-muted-foreground">—</span>}
-                    </div>
+                    <input
+                      className="bc-input"
+                      value={rc.description}
+                      onChange={e => updateRecurringCost(rc.id, { description: e.target.value })}
+                      placeholder="Descrição do custo"
+                    />
                   </td>
                   <td>
                     {isFirstLicense ? (

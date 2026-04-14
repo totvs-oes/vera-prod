@@ -2,11 +2,13 @@ import { useBusinessCase } from '@/context/BusinessCaseContext';
 import { useCalculations } from '@/hooks/useCalculations';
 import { formatCurrency, formatNumber } from '@/utils/bc-formatters';
 import { useState } from 'react';
+import { VplMemoriaModal } from './VplMemoriaModal';
 
 export function FluxoCaixaTab() {
   const { premises, automations, recurringCosts, perpetuityGrowth } = useBusinessCase();
-  const { annualSummaries, monthlyData, metrics } = useCalculations(premises, automations, recurringCosts, perpetuityGrowth);
+  const { annualSummaries, monthlyData, metrics, automationCalcs } = useCalculations(premises, automations, recurringCosts, perpetuityGrowth);
   const [showMonthly, setShowMonthly] = useState(false);
+  const [showMemoria, setShowMemoria] = useState(false);
 
   const valClass = (v: number) => v > 0 ? 'value-positive' : v < 0 ? 'value-negative' : '';
 
@@ -42,8 +44,8 @@ export function FluxoCaixaTab() {
         </div>
       </div>
 
-      {/* Toggle */}
-      <div className="flex gap-2">
+      {/* Toggle + Memória de Cálculo */}
+      <div className="flex items-center gap-2 flex-wrap">
         <button onClick={() => setShowMonthly(false)}
           className={`px-3 py-1.5 rounded text-sm font-medium ${!showMonthly ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}>
           Visão Anual
@@ -52,7 +54,23 @@ export function FluxoCaixaTab() {
           className={`px-3 py-1.5 rounded text-sm font-medium ${showMonthly ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}>
           Visão Mensal
         </button>
+        <button
+          onClick={() => setShowMemoria(true)}
+          className="ml-auto px-3 py-1.5 rounded text-sm font-medium border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
+        >
+          Memória de Cálculo
+        </button>
       </div>
+
+      <VplMemoriaModal
+        open={showMemoria}
+        onClose={() => setShowMemoria(false)}
+        premises={premises}
+        perpetuityGrowth={perpetuityGrowth}
+        automationCalcs={automationCalcs}
+        annualSummaries={annualSummaries}
+        metrics={metrics}
+      />
 
       {/* Annual View */}
       {!showMonthly && (

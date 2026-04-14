@@ -55,7 +55,7 @@ function createInitialLicenses(startYear: number, startMonth = 1): RecurringCost
     const e = addMonths(startYear, startMonth, i * 12 + 11);
     return {
       id: generateId(),
-      description: `Licenciamento Ano ${String(i + 1).padStart(2, '0')}`,
+      description: `Licenciamento Ano ${i + 1}`,
       monthlyValue: 0,
       quantity: 1,
       startDate: `${s.year}-${pad2(s.month)}`,
@@ -114,7 +114,7 @@ export function BusinessCaseProvider({ children }: { children: ReactNode }) {
       if (yearChanged || monthChanged) {
         setRecurringCosts(prevRC =>
           prevRC.map((rc, i) => {
-            if (rc.description.startsWith('Licenciamento Ano') && i < 7) {
+            if (i < 7) {
               const s = addMonths(next.startYear, next.startMonth, i * 12);
               const e = addMonths(next.startYear, next.startMonth, i * 12 + 11);
               return { ...rc, startDate: `${s.year}-${pad2(s.month)}`, endDate: `${e.year}-${pad2(e.month)}` };
@@ -232,9 +232,6 @@ export function BusinessCaseProvider({ children }: { children: ReactNode }) {
   const addRecurringCost = useCallback(() => {
     setRecurringCosts(prev => {
       const last = prev[prev.length - 1];
-      const licenseCount = prev.filter(rc => rc.description.startsWith('Licenciamento Ano')).length;
-      const description = `Licenciamento Ano ${String(licenseCount + 1).padStart(2, '0')}`;
-
       let startDate = '';
       let endDate = '';
       if (last?.endDate) {
@@ -247,7 +244,7 @@ export function BusinessCaseProvider({ children }: { children: ReactNode }) {
 
       const rc: RecurringCost = {
         id: generateId(),
-        description,
+        description: '',
         monthlyValue: last?.monthlyValue ?? 0,
         quantity: last?.quantity ?? 1,
         startDate,

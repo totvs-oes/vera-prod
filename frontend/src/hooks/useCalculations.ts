@@ -357,6 +357,7 @@ export function useCalculations(
   }, [monthlyData, annualSummaries, waccFactors, premises.wacc, perpetuityGrowth]);
 
   return { months, automationCalcs, monthlyData, annualSummaries, metrics };
+
 }
 
 function calculateIRR(cashflows: number[], guess = 0.1): number | null {
