@@ -1,7 +1,6 @@
 import { useBusinessCase } from '@/context/BusinessCaseContext';
 import { calcAutomation } from '@/hooks/useCalculations';
 import { formatCurrency, formatNumber, formatPercent } from '@/utils/bc-formatters';
-import { PercentageInput } from '@/components/ui/percentage-input';
 import { Bot, BrainCircuit } from 'lucide-react';
 
 function ReadField({ value }: { value: string | number }) {
@@ -161,9 +160,7 @@ export function DataRequestTab() {
                     </div>
                     <div>
                       <label className="text-xs text-muted-foreground block mb-1">Compressão da Automação (%)</label>
-                      <PercentageInput value={a.automationCompression}
-                        onChange={v => updateAutomation(a.id, { automationCompression: v })}
-                        className="bc-input" />
+                      <ReadField value={`${(a.automationCompression * 100).toFixed(1)}%`} />
                     </div>
                   </div>
 
