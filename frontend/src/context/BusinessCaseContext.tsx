@@ -230,8 +230,31 @@ export function BusinessCaseProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addRecurringCost = useCallback(() => {
-    const rc: RecurringCost = { id: generateId(), description: '', monthlyValue: 0, quantity: 1, startDate: '', endDate: '' };
-    setRecurringCosts(prev => [...prev, rc]);
+    setRecurringCosts(prev => {
+      const last = prev[prev.length - 1];
+      const licenseCount = prev.filter(rc => rc.description.startsWith('Licenciamento Ano')).length;
+      const description = `Licenciamento Ano ${String(licenseCount + 1).padStart(2, '0')}`;
+
+      let startDate = '';
+      let endDate = '';
+      if (last?.endDate) {
+        const [y, m] = last.endDate.split('-').map(Number);
+        const s = addMonths(y, m, 1);
+        const e = addMonths(y, m, 12);
+        startDate = `${s.year}-${pad2(s.month)}`;
+        endDate = `${e.year}-${pad2(e.month)}`;
+      }
+
+      const rc: RecurringCost = {
+        id: generateId(),
+        description,
+        monthlyValue: last?.monthlyValue ?? 0,
+        quantity: last?.quantity ?? 1,
+        startDate,
+        endDate,
+      };
+      return [...prev, rc];
+    });
   }, []);
 
   const updateRecurringCost = useCallback((id: string, partial: Partial<RecurringCost>) => {

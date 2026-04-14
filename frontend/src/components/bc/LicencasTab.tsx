@@ -67,8 +67,9 @@ export function LicencasTab() {
               return (
                 <tr key={rc.id}>
                   <td>
-                    <input className="bc-input" value={rc.description}
-                      onChange={e => updateRecurringCost(rc.id, { description: e.target.value })} placeholder="Descrição" />
+                    <div className="bc-input bg-secondary/30 text-foreground cursor-default select-text">
+                      {rc.description || <span className="text-muted-foreground">—</span>}
+                    </div>
                   </td>
                   <td>
                     {isFirstLicense ? (
