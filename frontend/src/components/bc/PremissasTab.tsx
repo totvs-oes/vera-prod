@@ -82,10 +82,12 @@ export function PremissasTab() {
   }, []);
 
   const addConsulting = () => {
+    const prev = premises.consultingProjects[premises.consultingProjects.length - 1];
+    const nextInstallments = prev ? (prev.installments || 1) + 1 : 1;
     updatePremises({
       consultingProjects: [...premises.consultingProjects, {
         id: Math.random().toString(36).slice(2, 10),
-        providerName: '', projectName: '', estimatedCost: 0, paymentEndDate: '', installments: 1,
+        providerName: '', projectName: '', estimatedCost: 0, paymentEndDate: '', installments: nextInstallments,
       }],
     });
   };
