@@ -21,9 +21,10 @@ import { exportAIToCSV } from "@/lib/export-utils";
 interface Props {
   pendingEdit?: { inputs: AIInputs; id: string } | null;
   onEditLoaded?: () => void;
+  onSaved?: () => void;
 }
 
-const AICalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
+const AICalculatorForm = ({ pendingEdit, onEditLoaded, onSaved }: Props) => {
   const { user } = useAuth();
   const { settings } = useSettings();
 
@@ -146,6 +147,7 @@ const AICalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
         setActiveTab("info");
       }
       setSavedKey((k) => k + 1);
+      onSaved?.();
     } catch (err: any) {
       toast({ title: "Erro", description: err.message, variant: "destructive" });
     } finally {

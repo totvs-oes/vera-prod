@@ -21,9 +21,10 @@ import { apiSaveEstimate, apiUpdateEstimate } from "@/lib/api";
 interface Props {
   pendingEdit?: { inputs: RPAInputs; id: string } | null;
   onEditLoaded?: () => void;
+  onSaved?: () => void;
 }
 
-const RPACalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
+const RPACalculatorForm = ({ pendingEdit, onEditLoaded, onSaved }: Props) => {
   const { user } = useAuth();
   const { settings } = useSettings();
 
@@ -145,6 +146,7 @@ const RPACalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
         setActiveTab("info");
       }
       setSavedKey((k) => k + 1);
+      onSaved?.();
     } catch (err: any) {
       toast({ title: "Erro", description: err.message, variant: "destructive" });
     } finally {
