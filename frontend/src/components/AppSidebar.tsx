@@ -9,6 +9,7 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
+  Kanban,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
@@ -98,6 +99,12 @@ const AppSidebar = () => {
 
         {user?.role === "admin" && (
           <>
+            <NavItem
+              to="/pipeline"
+              icon={Kanban}
+              label="Pipeline"
+              collapsed={collapsed}
+            />
             <NavItem
               to="/business-case"
               icon={Briefcase}

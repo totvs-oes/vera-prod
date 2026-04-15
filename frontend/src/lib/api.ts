@@ -202,6 +202,75 @@ export async function apiAIChat(options: AIChatOptions): Promise<AIChatResponse>
   return res.json();
 }
 
+// ── Pipeline ──────────────────────────────────────────────────────────────────
+
+export async function apiGetPipelineColumns(): Promise<any[]> {
+  const res = await fetch(apiUrl('/api/pipeline/columns'), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao buscar colunas do pipeline');
+  return res.json();
+}
+
+export async function apiGetPipelineCards(): Promise<any[]> {
+  const res = await fetch(apiUrl('/api/pipeline/cards'), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao buscar cards do pipeline');
+  return res.json();
+}
+
+export async function apiCreatePipelineCard(data: Record<string, unknown>): Promise<any> {
+  const res = await fetch(apiUrl('/api/pipeline/cards'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao criar card');
+  }
+  return res.json();
+}
+
+export async function apiUpdatePipelineCard(id: string, data: Record<string, unknown>): Promise<any> {
+  const res = await fetch(apiUrl(`/api/pipeline/cards/${id}`), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao atualizar card');
+  }
+  return res.json();
+}
+
+export async function apiDeletePipelineCard(id: string): Promise<void> {
+  const res = await fetch(apiUrl(`/api/pipeline/cards/${id}`), {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao excluir card');
+}
+
+export async function apiGetPipelineHistory(cardId: string): Promise<any[]> {
+  const res = await fetch(apiUrl(`/api/pipeline/cards/${cardId}/history`), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao buscar histórico');
+  return res.json();
+}
+
+export async function apiAddPipelineHistory(cardId: string, data: { action?: string; detail: string }): Promise<void> {
+  const res = await fetch(apiUrl(`/api/pipeline/cards/${cardId}/history`), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error('Erro ao registrar histórico');
+}
+
 export async function apiDeleteBusinessCase(id: string): Promise<void> {
   const res = await fetch(apiUrl(`/api/business-cases/${id}`), {
     method: 'DELETE',

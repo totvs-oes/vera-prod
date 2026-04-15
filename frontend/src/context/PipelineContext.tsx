@@ -1,0 +1,107 @@
+import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import { PipelineCard, PipelineColumn } from '@/types/pipeline';
+import {
+  apiGetPipelineColumns,
+  apiGetPipelineCards,
+  apiCreatePipelineCard,
+  apiUpdatePipelineCard,
+  apiDeletePipelineCard,
+} from '@/lib/api';
+import { toast } from 'sonner';
+
+interface PipelineContextType {
+  columns: PipelineColumn[];
+  cards: PipelineCard[];
+  loading: boolean;
+  refresh: () => Promise<void>;
+  createCard: (data: Partial<PipelineCard>) => Promise<PipelineCard | null>;
+  updateCard: (id: string, data: Partial<PipelineCard>) => Promise<PipelineCard | null>;
+  moveCard: (cardId: string, newColumnId: string, newPosition: number) => Promise<void>;
+  deleteCard: (id: string) => Promise<void>;
+  // optimistic
+  setCards: React.Dispatch<React.SetStateAction<PipelineCard[]>>;
+}
+
+const PipelineContext = createContext<PipelineContextType | null>(null);
+
+export function PipelineProvider({ children }: { children: ReactNode }) {
+  const [columns, setColumns] = useState<PipelineColumn[]>([]);
+  const [cards, setCards] = useState<PipelineCard[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const refresh = useCallback(async () => {
+    try {
+      const [cols, cds] = await Promise.all([apiGetPipelineColumns(), apiGetPipelineCards()]);
+      setColumns(cols);
+      setCards(cds);
+    } catch {
+      toast.error('Erro ao carregar pipeline');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { refresh(); }, [refresh]);
+
+  const createCard = useCallback(async (data: Partial<PipelineCard>): Promise<PipelineCard | null> => {
+    try {
+      const card = await apiCreatePipelineCard(data as Record<string, unknown>);
+      setCards(prev => [...prev, card]);
+      return card;
+    } catch (err: any) {
+      toast.error(err?.message ?? 'Erro ao criar card');
+      return null;
+    }
+  }, []);
+
+  const updateCard = useCallback(async (id: string, data: Partial<PipelineCard>): Promise<PipelineCard | null> => {
+    try {
+      const updated = await apiUpdatePipelineCard(id, data as Record<string, unknown>);
+      setCards(prev => prev.map(c => (c.id === id ? updated : c)));
+      return updated;
+    } catch (err: any) {
+      toast.error(err?.message ?? 'Erro ao atualizar card');
+      return null;
+    }
+  }, []);
+
+  const moveCard = useCallback(async (cardId: string, newColumnId: string, newPosition: number) => {
+    // Optimistic update
+    setCards(prev => {
+      const card = prev.find(c => c.id === cardId);
+      if (!card) return prev;
+      const rest = prev.filter(c => c.id !== cardId);
+      const updated = { ...card, columnId: newColumnId, position: newPosition };
+      return [...rest, updated];
+    });
+    try {
+      await apiUpdatePipelineCard(cardId, { columnId: newColumnId, position: newPosition });
+    } catch {
+      toast.error('Erro ao mover card');
+      refresh();
+    }
+  }, [refresh]);
+
+  const deleteCard = useCallback(async (id: string) => {
+    if (!confirm('Excluir este cliente do pipeline?')) return;
+    try {
+      await apiDeletePipelineCard(id);
+      setCards(prev => prev.filter(c => c.id !== id));
+      toast.success('Card excluído');
+    } catch (err: any) {
+      toast.error(err?.message ?? 'Erro ao excluir card');
+    }
+  }, []);
+
+  return (
+    <PipelineContext.Provider value={{ columns, cards, loading, refresh, createCard, updateCard, moveCard, deleteCard, setCards }}>
+      {children}
+    </PipelineContext.Provider>
+  );
+}
+
+export function usePipeline() {
+  const ctx = useContext(PipelineContext);
+  if (!ctx) throw new Error('usePipeline must be used within PipelineProvider');
+  return ctx;
+}
