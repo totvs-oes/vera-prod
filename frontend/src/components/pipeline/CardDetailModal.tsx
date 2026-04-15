@@ -357,18 +357,20 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
 
         {/* Tabs */}
         <div className="flex border-b border-border px-5 shrink-0">
-          {(['info', 'score', 'history'] as const).map(t => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={cn(
-                'px-3 py-2 text-xs font-medium border-b-2 -mb-px transition-colors',
-                tab === t ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {t === 'info' ? 'Informações' : t === 'score' ? 'Pontuação' : 'Histórico'}
-            </button>
-          ))}
+          {(['info', 'score', 'history'] as const)
+            .filter(t => !(isNew && t === 'history'))
+            .map(t => (
+              <button
+                key={t}
+                onClick={() => setTab(t)}
+                className={cn(
+                  'px-3 py-2 text-xs font-medium border-b-2 -mb-px transition-colors',
+                  tab === t ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {t === 'info' ? 'Informações' : t === 'score' ? 'Pontuação' : 'Histórico'}
+              </button>
+            ))}
         </div>
 
         {/* Body */}
@@ -377,36 +379,47 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
           {/* ── aba informações ── */}
           {tab === 'info' && (
             <>
-              {/* CNPJ lookup */}
-              <Field label="CNPJ (opcional)">
-                <div className="flex gap-2">
-                  <input
-                    className={cn(inputCls, 'flex-1')}
-                    value={cnpj}
-                    onChange={e => setCnpj(formatCNPJ(e.target.value))}
-                    placeholder="XX.XXX.XXX/XXXX-XX"
-                    onKeyDown={e => e.key === 'Enter' && handleCNPJLookup()}
-                  />
-                  <button
-                    type="button"
-                    onClick={handleCNPJLookup}
-                    disabled={cnpjLoading || cnpj.replace(/\D/g, '').length !== 14}
-                    className="flex items-center gap-1.5 px-3 h-8 rounded-md border border-border text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50 transition-colors"
-                  >
-                    {cnpjLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-                    Buscar
-                  </button>
-                </div>
-              </Field>
+              {/* CNPJ lookup — apenas no cadastro */}
+              {isNew && (
+                <Field label="CNPJ (opcional)">
+                  <div className="flex gap-2">
+                    <input
+                      className={cn(inputCls, 'flex-1')}
+                      value={cnpj}
+                      onChange={e => setCnpj(formatCNPJ(e.target.value))}
+                      placeholder="XX.XXX.XXX/XXXX-XX"
+                      onKeyDown={e => e.key === 'Enter' && handleCNPJLookup()}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleCNPJLookup}
+                      disabled={cnpjLoading || cnpj.replace(/\D/g, '').length !== 14}
+                      className="flex items-center gap-1.5 px-3 h-8 rounded-md border border-border text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50 transition-colors"
+                    >
+                      {cnpjLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+                      Buscar
+                    </button>
+                  </div>
+                </Field>
+              )}
 
               {/* Cliente */}
               <Field label="Cliente *">
-                <ClientCombobox
-                  value={form.clientId}
-                  clientName={form.clientName}
-                  onChange={(id, name) => setForm(prev => ({ ...prev, clientId: id, clientName: name }))}
-                  onNameChange={name => setForm(prev => ({ ...prev, clientName: name, clientId: null }))}
-                />
+                {isNew ? (
+                  <ClientCombobox
+                    value={form.clientId}
+                    clientName={form.clientName}
+                    onChange={(id, name) => setForm(prev => ({ ...prev, clientId: id, clientName: name }))}
+                    onNameChange={name => setForm(prev => ({ ...prev, clientName: name, clientId: null }))}
+                  />
+                ) : (
+                  <input
+                    className={cn(inputCls, 'bg-muted/50 text-muted-foreground cursor-not-allowed')}
+                    value={form.clientName}
+                    readOnly
+                    tabIndex={-1}
+                  />
+                )}
               </Field>
 
               {/* Responsável */}
