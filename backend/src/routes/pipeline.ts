@@ -3,6 +3,18 @@ import crypto from 'crypto';
 import { pool } from '../db';
 import { authenticate, requireApproved, AuthRequest } from '../middleware/auth';
 
+// Salva contatos na tabela client_contacts (substitui todos os contatos do cliente)
+async function saveContacts(clientId: number, contacts: any[]): Promise<void> {
+  await pool.query('DELETE FROM client_contacts WHERE client_id = $1', [clientId]);
+  for (const c of contacts) {
+    if (!c?.nome?.trim()) continue;
+    await pool.query(
+      'INSERT INTO client_contacts (client_id, nome, email, area) VALUES ($1, $2, $3, $4)',
+      [clientId, c.nome.trim(), c.email?.trim() ?? '', c.area?.trim() ?? '']
+    );
+  }
+}
+
 // Busca ou cria cliente na tabela clients, retorna client_id (bigint)
 async function resolveClientId(
   clientName: string,
@@ -11,19 +23,18 @@ async function resolveClientId(
   contacts?: any[] | null,
 ): Promise<number | null> {
   const cleanCnpj = cnpj?.replace(/\D/g, '') || null;
-  const contactsJson = contacts && contacts.length > 0 ? JSON.stringify(contacts) : null;
 
   // Se veio um ID numérico válido, apenas atualiza campos extras e retorna
   if (clientId) {
     const num = Number(clientId);
     if (!isNaN(num)) {
-      await pool.query(
-        `UPDATE clients SET
-           cnpj    = CASE WHEN $1::varchar IS NOT NULL AND (cnpj IS NULL OR cnpj = '') THEN $1 ELSE cnpj END,
-           contacts = CASE WHEN $2::jsonb IS NOT NULL THEN $2::jsonb ELSE contacts END
-         WHERE client_id = $3`,
-        [cleanCnpj, contactsJson, num]
-      );
+      if (cleanCnpj) {
+        await pool.query(
+          `UPDATE clients SET cnpj = $1 WHERE client_id = $2 AND (cnpj IS NULL OR cnpj = '')`,
+          [cleanCnpj, num]
+        );
+      }
+      if (contacts && contacts.length > 0) await saveContacts(num, contacts);
       return num;
     }
   }
@@ -38,25 +49,25 @@ async function resolveClientId(
   );
   if (existing.rows.length > 0) {
     const id = Number(existing.rows[0].client_id);
-    await pool.query(
-      `UPDATE clients SET
-         cnpj    = CASE WHEN $1::varchar IS NOT NULL AND (cnpj IS NULL OR cnpj = '') THEN $1 ELSE cnpj END,
-         contacts = CASE WHEN $2::jsonb IS NOT NULL THEN $2::jsonb ELSE contacts END
-       WHERE client_id = $3`,
-      [cleanCnpj, contactsJson, id]
-    );
+    if (cleanCnpj) {
+      await pool.query(
+        `UPDATE clients SET cnpj = $1 WHERE client_id = $2 AND (cnpj IS NULL OR cnpj = '')`,
+        [cleanCnpj, id]
+      );
+    }
+    if (contacts && contacts.length > 0) await saveContacts(id, contacts);
     return id;
   }
 
   // Cria novo cliente com código gerado
   const code = 'CLI' + crypto.randomBytes(4).toString('hex').toUpperCase();
   const created = await pool.query(
-    `INSERT INTO clients (client_name, client_code, cnpj, contacts)
-     VALUES ($1, $2, $3, COALESCE($4::jsonb, '[]'::jsonb))
-     RETURNING client_id`,
-    [name, code, cleanCnpj, contactsJson]
+    `INSERT INTO clients (client_name, client_code, cnpj) VALUES ($1, $2, $3) RETURNING client_id`,
+    [name, code, cleanCnpj]
   );
-  return Number(created.rows[0].client_id);
+  const newId = Number(created.rows[0].client_id);
+  if (contacts && contacts.length > 0) await saveContacts(newId, contacts);
+  return newId;
 }
 
 const router = Router();
