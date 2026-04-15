@@ -297,6 +297,14 @@ export async function apiGetPipelineHistory(cardId: string): Promise<any[]> {
   return res.json();
 }
 
+export async function apiDeletePipelineHistory(historyId: string): Promise<void> {
+  const res = await fetch(apiUrl(`/api/pipeline/history/${historyId}`), {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao excluir histórico');
+}
+
 export async function apiAddPipelineHistory(cardId: string, data: { action?: string; detail: string }): Promise<void> {
   const res = await fetch(apiUrl(`/api/pipeline/cards/${cardId}/history`), {
     method: 'POST',

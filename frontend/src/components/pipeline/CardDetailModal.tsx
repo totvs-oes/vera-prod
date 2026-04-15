@@ -11,7 +11,7 @@ import {
   ACTION_LABELS, emptyCard, calcScore,
 } from '@/types/pipeline';
 import {
-  apiGetPipelineHistory, apiAddPipelineHistory,
+  apiGetPipelineHistory, apiAddPipelineHistory, apiDeletePipelineHistory,
   apiSearchClients, apiLookupCNPJ,
 } from '@/lib/api';
 import { usePipeline } from '@/context/PipelineContext';
@@ -240,7 +240,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
   const [history, setHistory] = useState<PipelineHistoryEntry[]>([]);
   const [histLoading, setHistLoading] = useState(false);
   const [contactNote, setContactNote] = useState('');
-  const [addingContact, setAddingContact] = useState(false);
+  const [pendingHistory, setPendingHistory] = useState<string[]>([]);
 
   // CNPJ lookup
   const [cnpj, setCnpj] = useState('');
@@ -251,6 +251,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
     setForm({ ...base, responsible: base.responsible || defaultResponsible });
     setTab('info');
     setHistory([]);
+    setPendingHistory([]);
     setCnpj('');
   }, [card, defaultColumnId]);
 
@@ -311,7 +312,14 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
         if (created) { toast.success('Cliente adicionado ao pipeline'); onClose(); }
       } else {
         const updated = await updateCard(card.id, payload);
-        if (updated) { toast.success('Card atualizado'); onClose(); }
+        if (updated) {
+          // salva histórico pendente
+          for (const note of pendingHistory) {
+            await apiAddPipelineHistory(card.id, { action: 'contact', detail: note });
+          }
+          toast.success('Card atualizado');
+          onClose();
+        }
       }
     } finally {
       setSaving(false);
@@ -324,19 +332,18 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
     onClose();
   };
 
-  const handleAddContact = async () => {
-    if (!card || !contactNote.trim()) return;
-    setAddingContact(true);
+  const handleAddContact = () => {
+    if (!contactNote.trim()) return;
+    setPendingHistory(prev => [...prev, contactNote.trim()]);
+    setContactNote('');
+  };
+
+  const handleDeleteHistory = async (id: string) => {
     try {
-      await apiAddPipelineHistory(card.id, { action: 'contact', detail: contactNote.trim() });
-      toast.success('Contato registrado');
-      setContactNote('');
-      const updated = await apiGetPipelineHistory(card.id);
-      setHistory(updated);
-    } catch (err: any) {
-      toast.error(err?.message ?? 'Erro ao registrar contato');
-    } finally {
-      setAddingContact(false);
+      await apiDeletePipelineHistory(id);
+      setHistory(prev => prev.filter(h => h.id !== id));
+    } catch {
+      toast.error('Erro ao excluir histórico');
     }
   };
 
@@ -635,40 +642,52 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
           {/* ── aba histórico ── */}
           {tab === 'history' && (
             <>
-              {/* Registrar contato */}
-              {card && (
-                <div className="flex gap-2">
-                  <input
-                    className={cn(inputCls, 'flex-1')}
-                    value={contactNote}
-                    onChange={e => setContactNote(e.target.value)}
-                    placeholder="Registrar contato ou comentário..."
-                    onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleAddContact(); } }}
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddContact}
-                    disabled={!contactNote.trim() || addingContact}
-                    className="flex items-center gap-1.5 px-3 h-8 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors shrink-0"
-                  >
-                    {addingContact ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-                    Registrar
-                  </button>
+              {/* Input para novo registro */}
+              <div className="flex gap-2">
+                <input
+                  className={cn(inputCls, 'flex-1')}
+                  value={contactNote}
+                  onChange={e => setContactNote(e.target.value)}
+                  placeholder="Adicionar registro..."
+                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleAddContact(); } }}
+                />
+                <button
+                  type="button"
+                  onClick={handleAddContact}
+                  disabled={!contactNote.trim()}
+                  className="flex items-center gap-1.5 px-3 h-8 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Adicionar
+                </button>
+              </div>
+
+              {/* Pendentes (ainda não salvos) */}
+              {pendingHistory.length > 0 && (
+                <div className="space-y-1">
+                  {pendingHistory.map((note, i) => (
+                    <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-md bg-amber-50 border border-amber-200">
+                      <div className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+                      <p className="flex-1 text-xs text-amber-800">{note}</p>
+                      <span className="text-[10px] text-amber-500 italic shrink-0">pendente</span>
+                      <button
+                        type="button"
+                        onClick={() => setPendingHistory(prev => prev.filter((_, j) => j !== i))}
+                        className="text-amber-400 hover:text-amber-600 transition-colors shrink-0"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
 
-              {!card && (
-                <p className="text-xs text-muted-foreground bg-muted/50 rounded-lg p-3">
-                  Salve o card primeiro para poder registrar histórico.
-                </p>
-              )}
-
-              {/* Lista de histórico */}
+              {/* Lista de histórico salvo */}
               {histLoading ? (
                 <div className="flex justify-center py-8">
                   <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
                 </div>
-              ) : history.length === 0 ? (
+              ) : history.length === 0 && pendingHistory.length === 0 ? (
                 <div className="text-center py-8 text-sm text-muted-foreground">
                   <History className="w-8 h-8 mx-auto mb-2 opacity-30" />
                   Nenhuma atividade registrada
@@ -676,21 +695,26 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
               ) : (
                 <div className="space-y-0 divide-y divide-border">
                   {history.map(h => (
-                    <div key={h.id} className="flex gap-3 py-3">
-                      <div className="w-1.5 h-1.5 rounded-full bg-primary mt-2 shrink-0" />
+                    <div key={h.id} className="flex gap-3 py-3 group">
+                      <div className="w-1.5 h-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2">
-                          <span className="text-xs font-medium text-foreground">
-                            {ACTION_LABELS[h.action] ?? h.action}
-                            {h.oldValue && h.newValue && (
-                              <span className="text-muted-foreground font-normal"> · {h.oldValue} → {h.newValue}</span>
-                            )}
-                          </span>
-                          <span className="text-[10px] text-muted-foreground shrink-0">
-                            {new Date(h.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                          </span>
+                          <p className="text-xs text-foreground leading-snug">
+                            {h.detail || (h.oldValue && h.newValue ? `${h.oldValue} → ${h.newValue}` : '')}
+                          </p>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[10px] text-muted-foreground">
+                              {new Date(h.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteHistory(h.id)}
+                              className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-rose-500 transition-all"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
                         </div>
-                        {h.detail && <p className="text-xs text-muted-foreground mt-0.5">{h.detail}</p>}
                         {h.authorName && <p className="text-[10px] text-muted-foreground/60 mt-0.5">{h.authorName}</p>}
                       </div>
                     </div>

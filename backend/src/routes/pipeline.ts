@@ -269,4 +269,9 @@ router.post('/cards/:id/history', async (req: AuthRequest, res: Response): Promi
   }
 });
 
+router.delete('/history/:id', async (req: AuthRequest, res: Response): Promise<void> => {
+  await pool.query('DELETE FROM pipeline_history WHERE id = $1', [req.params.id]);
+  res.json({ ok: true });
+});
+
 export default router;
