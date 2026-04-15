@@ -21,7 +21,6 @@ const PRIORITY_LABEL: Record<Priority, string> = { alta: 'Alta', media: 'Média'
 const TECH_BADGE: Record<Technology, string> = {
   RPA: 'text-blue-700 bg-blue-100',
   IA: 'text-purple-700 bg-purple-100',
-  'RPA+IA': 'text-teal-700 bg-teal-100',
 };
 
 interface Props {
@@ -88,16 +87,6 @@ export function KanbanCard({ card, onClick, overlay = false }: Props) {
         <p className="text-[11px] text-muted-foreground mb-2 truncate">{card.responsible}</p>
       )}
 
-      {/* Value */}
-      {card.estimatedValue > 0 && (
-        <div className="text-[11px] font-semibold text-foreground mb-2.5">
-          {card.estimatedValue >= 1_000_000
-            ? `R$ ${(card.estimatedValue / 1_000_000).toFixed(1)}M`
-            : card.estimatedValue >= 1_000
-            ? `R$ ${(card.estimatedValue / 1_000).toFixed(0)}k`
-            : card.estimatedValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}
-        </div>
-      )}
 
       {/* Score bar */}
       <div className="flex items-center gap-1.5">

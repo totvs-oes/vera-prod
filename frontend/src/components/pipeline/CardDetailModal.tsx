@@ -42,7 +42,6 @@ const PRIORITY_OPTIONS: { value: Priority; label: string; active: string }[] = [
 const TECH_OPTIONS: { value: Technology; label: string; active: string }[] = [
   { value: 'RPA', label: 'RPA', active: 'bg-blue-100 text-blue-700 border-blue-200' },
   { value: 'IA', label: 'IA', active: 'bg-purple-100 text-purple-700 border-purple-200' },
-  { value: 'RPA+IA', label: 'RPA+IA', active: 'bg-teal-100 text-teal-700 border-teal-200' },
 ];
 
 const SCORE_DIMS: { key: keyof PipelineCard; label: string }[] = [
@@ -488,11 +487,6 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
                   </div>
                 </Field>
               </div>
-
-              {/* Valor potencial */}
-              <Field label="Valor potencial">
-                <CurrencyInput value={form.estimatedValue} onChange={v => set('estimatedValue', v)} />
-              </Field>
 
               {/* Último contato */}
               <Field label="Último contato">

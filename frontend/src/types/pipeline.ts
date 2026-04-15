@@ -1,6 +1,6 @@
 export type Temperature = 'quente' | 'morno' | 'frio';
 export type Priority = 'alta' | 'media' | 'baixa';
-export type Technology = 'RPA' | 'IA' | 'RPA+IA';
+export type Technology = 'RPA' | 'IA';
 
 export interface PipelineColumn {
   id: string;
