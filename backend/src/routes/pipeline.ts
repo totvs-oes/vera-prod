@@ -12,6 +12,7 @@ function rowToCard(r: any) {
     id: r.id,
     columnId: r.column_id,
     position: r.position,
+    clientId: r.client_id != null ? String(r.client_id) : null,
     clientName: r.client_name,
     responsible: r.responsible,
     temperature: r.temperature,
@@ -20,7 +21,6 @@ function rowToCard(r: any) {
     currentStatus: r.current_status,
     blocked: r.blocked,
     blockedReason: r.blocked_reason,
-    opportunitiesCount: Number(r.opportunities_count),
     estimatedValue: Number(r.estimated_value),
     scoreFinancial: r.score_financial,
     scoreOpportunities: r.score_opportunities,
@@ -63,10 +63,10 @@ router.get('/cards', async (_req: AuthRequest, res: Response): Promise<void> => 
 
 router.post('/cards', async (req: AuthRequest, res: Response): Promise<void> => {
   const {
-    columnId, clientName, responsible = '', temperature = 'morno',
+    columnId, clientId = null, clientName, responsible = '', temperature = 'morno',
     priority = 'media', technology = 'RPA', currentStatus = '',
-    blocked = false, blockedReason = '', opportunitiesCount = 0,
-    estimatedValue = 0, scoreFinancial = 3, scoreOpportunities = 3,
+    blocked = false, blockedReason = '', estimatedValue = 0,
+    scoreFinancial = 3, scoreOpportunities = 3,
     scoreConversion = 3, scoreUrgency = 3, scoreData = 3, scoreComplexity = 3,
     nextStep = '', notes = '', lastContactAt = null,
   } = req.body;
@@ -85,15 +85,15 @@ router.post('/cards', async (req: AuthRequest, res: Response): Promise<void> => 
 
   const result = await pool.query(
     `INSERT INTO pipeline_cards
-      (column_id, position, client_name, responsible, temperature, priority, technology,
-       current_status, blocked, blocked_reason, opportunities_count, estimated_value,
+      (column_id, position, client_id, client_name, responsible, temperature, priority, technology,
+       current_status, blocked, blocked_reason, estimated_value,
        score_financial, score_opportunities, score_conversion, score_urgency, score_data,
        score_complexity, next_step, notes, last_contact_at, created_by)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
      RETURNING *`,
     [
-      columnId, position, clientName.trim(), responsible, temperature, priority, technology,
-      currentStatus, blocked, blockedReason, opportunitiesCount, estimatedValue,
+      columnId, position, clientId || null, clientName.trim(), responsible, temperature, priority, technology,
+      currentStatus, blocked, blockedReason, estimatedValue,
       scoreFinancial, scoreOpportunities, scoreConversion, scoreUrgency, scoreData,
       scoreComplexity, nextStep, notes, lastContactAt || null, req.user?.id,
     ]
@@ -105,8 +105,8 @@ router.post('/cards', async (req: AuthRequest, res: Response): Promise<void> => 
 router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> => {
   const { id } = req.params;
   const {
-    columnId, position, clientName, responsible, temperature, priority, technology,
-    currentStatus, blocked, blockedReason, opportunitiesCount, estimatedValue,
+    columnId, position, clientId, clientName, responsible, temperature, priority, technology,
+    currentStatus, blocked, blockedReason, estimatedValue,
     scoreFinancial, scoreOpportunities, scoreConversion, scoreUrgency, scoreData,
     scoreComplexity, nextStep, notes, lastContactAt,
   } = req.body;
@@ -121,9 +121,9 @@ router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> 
 
   const result = await pool.query(
     `UPDATE pipeline_cards SET
-      column_id = $1, position = $2, client_name = $3, responsible = $4,
-      temperature = $5, priority = $6, technology = $7, current_status = $8,
-      blocked = $9, blocked_reason = $10, opportunities_count = $11, estimated_value = $12,
+      column_id = $1, position = $2, client_id = $3, client_name = $4, responsible = $5,
+      temperature = $6, priority = $7, technology = $8, current_status = $9,
+      blocked = $10, blocked_reason = $11, estimated_value = $12,
       score_financial = $13, score_opportunities = $14, score_conversion = $15,
       score_urgency = $16, score_data = $17, score_complexity = $18,
       next_step = $19, notes = $20, last_contact_at = $21, updated_at = NOW()
@@ -131,6 +131,7 @@ router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> 
     [
       columnId ?? r.column_id,
       position ?? r.position,
+      clientId !== undefined ? (clientId || null) : r.client_id,
       (clientName ?? r.client_name).trim(),
       responsible ?? r.responsible,
       temperature ?? r.temperature,
@@ -139,7 +140,6 @@ router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> 
       currentStatus ?? r.current_status,
       blocked ?? r.blocked,
       blockedReason ?? r.blocked_reason,
-      opportunitiesCount ?? r.opportunities_count,
       estimatedValue ?? r.estimated_value,
       scoreFinancial ?? r.score_financial,
       scoreOpportunities ?? r.score_opportunities,
@@ -206,14 +206,31 @@ router.get('/cards/:id/history', async (req: AuthRequest, res: Response): Promis
 
 router.post('/cards/:id/history', async (req: AuthRequest, res: Response): Promise<void> => {
   const { action = 'contact', detail = '', oldValue = '', newValue = '' } = req.body;
-  const result = await pool.query(
-    `INSERT INTO pipeline_history (card_id, action, detail, old_value, new_value, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-    [req.params.id, action, detail, oldValue, newValue, req.user?.id]
-  );
-  // update updated_at on card
-  await pool.query('UPDATE pipeline_cards SET updated_at = NOW() WHERE id = $1', [req.params.id]);
-  res.status(201).json({ id: result.rows[0].id });
+
+  if (!detail?.trim() && action === 'contact') {
+    res.status(400).json({ error: 'O campo de contato não pode estar vazio.' });
+    return;
+  }
+
+  // Verifica se o card existe
+  const cardCheck = await pool.query('SELECT id FROM pipeline_cards WHERE id = $1', [req.params.id]);
+  if (cardCheck.rows.length === 0) {
+    res.status(404).json({ error: 'Card não encontrado.' });
+    return;
+  }
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO pipeline_history (card_id, action, detail, old_value, new_value, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [req.params.id, action, detail.trim(), oldValue, newValue, req.user?.id ?? null]
+    );
+    await pool.query('UPDATE pipeline_cards SET updated_at = NOW() WHERE id = $1', [req.params.id]);
+    res.status(201).json({ id: result.rows[0].id });
+  } catch (err) {
+    console.error('[pipeline] history insert error', err);
+    res.status(500).json({ error: 'Erro ao registrar histórico.' });
+  }
 });
 
 export default router;

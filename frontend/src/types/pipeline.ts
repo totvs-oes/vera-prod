@@ -11,10 +11,17 @@ export interface PipelineColumn {
   isDefault: boolean;
 }
 
+export interface PipelineClient {
+  id: string;
+  cnpj: string | null;
+  name: string;
+}
+
 export interface PipelineCard {
   id: string;
   columnId: string;
   position: number;
+  clientId: string | null;
   clientName: string;
   responsible: string;
   temperature: Temperature;
@@ -23,7 +30,6 @@ export interface PipelineCard {
   currentStatus: string;
   blocked: boolean;
   blockedReason: string;
-  opportunitiesCount: number;
   estimatedValue: number;
   scoreFinancial: number;
   scoreOpportunities: number;
@@ -89,6 +95,7 @@ export const ACTION_LABELS: Record<string, string> = {
 export const emptyCard = (columnId: string): Omit<PipelineCard, 'id' | 'createdAt' | 'updatedAt'> => ({
   columnId,
   position: 0,
+  clientId: null,
   clientName: '',
   responsible: '',
   temperature: 'morno',
@@ -97,7 +104,6 @@ export const emptyCard = (columnId: string): Omit<PipelineCard, 'id' | 'createdA
   currentStatus: '',
   blocked: false,
   blockedReason: '',
-  opportunitiesCount: 0,
   estimatedValue: 0,
   scoreFinancial: 3,
   scoreOpportunities: 3,

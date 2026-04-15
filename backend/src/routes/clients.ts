@@ -1,0 +1,94 @@
+import { Router, Response } from 'express';
+import https from 'https';
+import http from 'http';
+import { pool } from '../db';
+import { authenticate, requireApproved, AuthRequest } from '../middleware/auth';
+
+const router = Router();
+router.use(authenticate, requireApproved);
+
+function httpGet(url: string): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(url);
+    const lib = parsed.protocol === 'https:' ? https : http;
+    lib.get(
+      {
+        hostname: parsed.hostname,
+        port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
+        path: parsed.pathname + parsed.search,
+        headers: { 'User-Agent': 'calculadora-viabilidade/1.0' },
+      },
+      (res) => {
+        let data = '';
+        res.on('data', (chunk) => { data += chunk; });
+        res.on('end', () => resolve({ status: res.statusCode ?? 0, body: data }));
+      }
+    ).on('error', reject);
+  });
+}
+
+// GET /api/clients?q=termo — busca por nome ou CNPJ
+router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
+  const q = String(req.query.q ?? '').trim();
+  const digits = q.replace(/\D/g, '');
+  const result = await pool.query(
+    `SELECT client_id AS id, client_name AS name, cnpj
+     FROM clients
+     WHERE is_active = true
+       AND ($1 = '' OR client_name ILIKE $2 OR ($3 != '' AND cnpj LIKE $4))
+     ORDER BY client_name ASC LIMIT 30`,
+    [q, `%${q}%`, digits, `${digits}%`]
+  );
+  res.json(result.rows.map(r => ({
+    id: String(r.id),
+    name: r.name,
+    cnpj: r.cnpj ? r.cnpj.trim() : null,
+  })));
+});
+
+// GET /api/clients/cnpj/:cnpj — consulta CNPJ (banco local primeiro, depois API pública)
+router.get('/cnpj/:cnpj', async (req: AuthRequest, res: Response): Promise<void> => {
+  const digits = req.params.cnpj.replace(/\D/g, '');
+  if (digits.length !== 14) {
+    res.status(400).json({ error: 'CNPJ inválido. Informe 14 dígitos.' });
+    return;
+  }
+
+  // Verifica se já existe na tabela local
+  const existing = await pool.query(
+    'SELECT client_id AS id, client_name AS name, cnpj FROM clients WHERE cnpj = $1 AND is_active = true',
+    [digits]
+  );
+  if (existing.rows.length > 0) {
+    const r = existing.rows[0];
+    res.json({ id: String(r.id), name: r.name, cnpj: r.cnpj?.trim() ?? digits, cached: true });
+    return;
+  }
+
+  // Consulta API pública
+  try {
+    const response = await httpGet(`https://brasilapi.com.br/api/cnpj/v1/${digits}`);
+    if (response.status !== 200) {
+      res.status(404).json({ error: 'CNPJ não encontrado na base pública.' });
+      return;
+    }
+    const data = JSON.parse(response.body);
+    const name: string = (data.nome_fantasia?.trim() || data.razao_social?.trim()) ?? '';
+    if (!name) {
+      res.status(404).json({ error: 'Razão social não encontrada.' });
+      return;
+    }
+
+    res.json({
+      cnpj: digits,
+      name,
+      razaoSocial: data.razao_social ?? '',
+      nomeFantasia: data.nome_fantasia ?? '',
+    });
+  } catch (err) {
+    console.error('[clients] cnpj lookup error', err);
+    res.status(502).json({ error: 'Erro ao consultar CNPJ. Tente novamente.' });
+  }
+});
+
+export default router;

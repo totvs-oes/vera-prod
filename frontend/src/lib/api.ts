@@ -202,6 +202,41 @@ export async function apiAIChat(options: AIChatOptions): Promise<AIChatResponse>
   return res.json();
 }
 
+// ── Clients ───────────────────────────────────────────────────────────────────
+
+export async function apiSearchClients(q: string): Promise<any[]> {
+  const res = await fetch(apiUrl(`/api/clients?q=${encodeURIComponent(q)}`), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao buscar clientes');
+  return res.json();
+}
+
+export async function apiLookupCNPJ(cnpj: string): Promise<any> {
+  const digits = cnpj.replace(/\D/g, '');
+  const res = await fetch(apiUrl(`/api/clients/cnpj/${digits}`), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'CNPJ não encontrado');
+  }
+  return res.json();
+}
+
+export async function apiCreateClient(data: { cnpj?: string; name: string }): Promise<any> {
+  const res = await fetch(apiUrl('/api/clients'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao salvar cliente');
+  }
+  return res.json();
+}
+
 // ── Pipeline ──────────────────────────────────────────────────────────────────
 
 export async function apiGetPipelineColumns(): Promise<any[]> {
@@ -268,7 +303,10 @@ export async function apiAddPipelineHistory(cardId: string, data: { action?: str
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error('Erro ao registrar histórico');
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao registrar histórico');
+  }
 }
 
 export async function apiDeleteBusinessCase(id: string): Promise<void> {

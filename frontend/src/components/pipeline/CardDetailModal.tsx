@@ -1,15 +1,19 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import {
-  PipelineCard, PipelineColumn, PipelineHistoryEntry,
+  PipelineCard, PipelineColumn, PipelineHistoryEntry, PipelineClient,
   Temperature, Priority, Technology,
   ACTION_LABELS, emptyCard, calcScore,
 } from '@/types/pipeline';
-import { apiGetPipelineHistory, apiAddPipelineHistory } from '@/lib/api';
+import {
+  apiGetPipelineHistory, apiAddPipelineHistory,
+  apiSearchClients, apiLookupCNPJ,
+} from '@/lib/api';
 import { usePipeline } from '@/context/PipelineContext';
+import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
-import { Loader2, Trash2, Save, History, Plus, Lock, Clock } from 'lucide-react';
+import { Loader2, Trash2, Save, History, Plus, Lock, Search, ChevronDown, Check } from 'lucide-react';
 
 interface Props {
   card: PipelineCard | null;
@@ -17,46 +21,36 @@ interface Props {
   onClose: () => void;
 }
 
+// ── sub-components ────────────────────────────────────────────────────────────
+
 const TEMP_OPTIONS: { value: Temperature; label: string; dot: string }[] = [
   { value: 'quente', label: 'Quente', dot: 'bg-red-500' },
   { value: 'morno', label: 'Morno', dot: 'bg-amber-400' },
   { value: 'frio', label: 'Frio', dot: 'bg-blue-400' },
 ];
 
-const PRIORITY_OPTIONS: { value: Priority; label: string; cls: string }[] = [
-  { value: 'alta', label: 'Alta', cls: 'text-red-700 bg-red-100 border-red-200' },
-  { value: 'media', label: 'Média', cls: 'text-amber-700 bg-amber-100 border-amber-200' },
-  { value: 'baixa', label: 'Baixa', cls: 'text-slate-600 bg-slate-100 border-slate-200' },
+const PRIORITY_OPTIONS: { value: Priority; label: string; active: string }[] = [
+  { value: 'alta', label: 'Alta', active: 'bg-red-100 text-red-700 border-red-200' },
+  { value: 'media', label: 'Média', active: 'bg-amber-100 text-amber-700 border-amber-200' },
+  { value: 'baixa', label: 'Baixa', active: 'bg-slate-100 text-slate-600 border-slate-200' },
 ];
 
-const TECH_OPTIONS: { value: Technology; label: string; cls: string }[] = [
-  { value: 'RPA', label: 'RPA', cls: 'text-blue-700 bg-blue-100 border-blue-200' },
-  { value: 'IA', label: 'IA', cls: 'text-purple-700 bg-purple-100 border-purple-200' },
-  { value: 'RPA+IA', label: 'RPA+IA', cls: 'text-teal-700 bg-teal-100 border-teal-200' },
+const TECH_OPTIONS: { value: Technology; label: string; active: string }[] = [
+  { value: 'RPA', label: 'RPA', active: 'bg-blue-100 text-blue-700 border-blue-200' },
+  { value: 'IA', label: 'IA', active: 'bg-purple-100 text-purple-700 border-purple-200' },
+  { value: 'RPA+IA', label: 'RPA+IA', active: 'bg-teal-100 text-teal-700 border-teal-200' },
 ];
 
-const STATUS_OPTIONS = [
-  'Aguardando retorno',
-  'Workshop agendado',
-  'Proposta enviada',
-  'Reunião agendada',
-  'Em análise',
-  'Aguardando documentação',
-  'Negociação em andamento',
+const SCORE_DIMS: { key: keyof PipelineCard; label: string }[] = [
+  { key: 'scoreFinancial', label: 'Potencial financeiro' },
+  { key: 'scoreOpportunities', label: 'Qtd. oportunidades' },
+  { key: 'scoreConversion', label: 'Prob. conversão' },
+  { key: 'scoreUrgency', label: 'Urgência' },
+  { key: 'scoreData', label: 'Disponibilidade de dados' },
+  { key: 'scoreComplexity', label: 'Complexidade' },
 ];
 
-const SCORE_DIMS = [
-  { key: 'scoreFinancial' as keyof PipelineCard, label: 'Potencial financeiro' },
-  { key: 'scoreOpportunities' as keyof PipelineCard, label: 'Qtd. oportunidades' },
-  { key: 'scoreConversion' as keyof PipelineCard, label: 'Prob. conversão' },
-  { key: 'scoreUrgency' as keyof PipelineCard, label: 'Urgência' },
-  { key: 'scoreData' as keyof PipelineCard, label: 'Disponibilidade de dados' },
-  { key: 'scoreComplexity' as keyof PipelineCard, label: 'Complexidade' },
-];
-
-function ScorePip({ active }: { active: boolean }) {
-  return <div className={cn('w-5 h-5 rounded-full border-2 transition-colors', active ? 'bg-primary border-primary' : 'bg-muted border-border')} />;
-}
+const inputCls = 'w-full h-8 rounded-md border border-border bg-background px-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring';
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -67,15 +61,180 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-const inputCls = 'w-full h-8 rounded-md border border-border bg-background px-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring';
+// Combobox para status (colunas do kanban)
+function StatusCombobox({ value, onChange, columns }: {
+  value: string; onChange: (v: string) => void; columns: PipelineColumn[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const ref = useRef<HTMLDivElement>(null);
+
+  const filtered = columns.filter(c =>
+    !query || c.name.toLowerCase().includes(query.toLowerCase())
+  );
+
+  useEffect(() => {
+    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+
+  return (
+    <div ref={ref} className="relative">
+      <div className="relative">
+        <input
+          className={cn(inputCls, 'pr-8')}
+          value={open ? query : value}
+          placeholder="Selecionar ou digitar..."
+          onFocus={() => { setOpen(true); setQuery(''); }}
+          onChange={e => setQuery(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && query.trim()) {
+              onChange(query.trim());
+              setOpen(false);
+            }
+            if (e.key === 'Escape') setOpen(false);
+          }}
+        />
+        <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+      </div>
+      {open && (
+        <div className="absolute z-50 w-full mt-1 bg-popover border border-border rounded-md shadow-lg max-h-48 overflow-y-auto">
+          {filtered.map(c => (
+            <button
+              key={c.id}
+              type="button"
+              onMouseDown={() => { onChange(c.name); setOpen(false); }}
+              className={cn(
+                'w-full flex items-center gap-2 px-3 py-2 text-sm text-left hover:bg-muted transition-colors',
+                value === c.name && 'font-medium text-primary'
+              )}
+            >
+              <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
+              {c.name}
+              {value === c.name && <Check className="w-3.5 h-3.5 ml-auto text-primary" />}
+            </button>
+          ))}
+          {filtered.length === 0 && (
+            <p className="px-3 py-2 text-xs text-muted-foreground">Nenhuma opção encontrada</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Combobox para cliente
+function ClientCombobox({ value, clientName, onChange, onNameChange }: {
+  value: string | null;
+  clientName: string;
+  onChange: (id: string | null, name: string) => void;
+  onNameChange: (name: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [clients, setClients] = useState<PipelineClient[]>([]);
+  const [searching, setSearching] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const t = setTimeout(async () => {
+      setSearching(true);
+      try { setClients(await apiSearchClients(query)); } catch { } finally { setSearching(false); }
+    }, 200);
+    return () => clearTimeout(t);
+  }, [query, open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <div className="relative">
+        <input
+          className={cn(inputCls, 'pr-8')}
+          value={open ? query : clientName}
+          placeholder="Buscar cliente pelo nome..."
+          onFocus={() => { setOpen(true); setQuery(''); }}
+          onChange={e => { setQuery(e.target.value); onNameChange(e.target.value); }}
+          onKeyDown={e => e.key === 'Escape' && setOpen(false)}
+        />
+        {searching
+          ? <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground animate-spin" />
+          : <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+        }
+      </div>
+      {open && (
+        <div className="absolute z-50 w-full mt-1 bg-popover border border-border rounded-md shadow-lg max-h-48 overflow-y-auto">
+          {clients.map(c => (
+            <button
+              key={c.id}
+              type="button"
+              onMouseDown={() => { onChange(c.id, c.name); setOpen(false); }}
+              className={cn(
+                'w-full flex items-center gap-2 px-3 py-2 text-sm text-left hover:bg-muted transition-colors',
+                value === c.id && 'font-medium text-primary'
+              )}
+            >
+              <span className="flex-1 truncate">{c.name}</span>
+              {c.cnpj && <span className="text-[10px] text-muted-foreground shrink-0">{c.cnpj}</span>}
+              {value === c.id && <Check className="w-3.5 h-3.5 ml-1 text-primary shrink-0" />}
+            </button>
+          ))}
+          {!searching && clients.length === 0 && (
+            <p className="px-3 py-2 text-xs text-muted-foreground">
+              {query ? 'Nenhum cliente encontrado' : 'Digite para buscar'}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Formata valor BRL enquanto digita
+function CurrencyInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const [display, setDisplay] = useState(value > 0 ? value.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '');
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value.replace(/\D/g, '');
+    const num = raw ? Number(raw) / 100 : 0;
+    onChange(num);
+    setDisplay(raw ? num.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '');
+  };
+
+  return (
+    <div className="relative">
+      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none">R$</span>
+      <input
+        className={cn(inputCls, 'pl-8')}
+        value={display}
+        onChange={handleChange}
+        placeholder="0,00"
+        inputMode="numeric"
+      />
+    </div>
+  );
+}
+
+// ── main component ────────────────────────────────────────────────────────────
 
 export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
   const { columns, createCard, updateCard, deleteCard } = usePipeline();
+  const { user } = useAuth();
   const isNew = !card;
 
-  const [form, setForm] = useState<Omit<PipelineCard, 'id' | 'createdAt' | 'updatedAt'>>(
-    card ?? emptyCard(defaultColumnId ?? columns[0]?.id ?? '')
-  );
+  const defaultResponsible = user?.email?.toLowerCase() ?? '';
+
+  const [form, setForm] = useState<Omit<PipelineCard, 'id' | 'createdAt' | 'updatedAt'>>(() => {
+    const base = card ?? emptyCard(defaultColumnId ?? columns[0]?.id ?? '');
+    return { ...base, responsible: base.responsible || defaultResponsible };
+  });
+
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<'info' | 'score' | 'history'>('info');
   const [history, setHistory] = useState<PipelineHistoryEntry[]>([]);
@@ -83,16 +242,25 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
   const [contactNote, setContactNote] = useState('');
   const [addingContact, setAddingContact] = useState(false);
 
+  // CNPJ lookup
+  const [cnpj, setCnpj] = useState('');
+  const [cnpjLoading, setCnpjLoading] = useState(false);
+
   useEffect(() => {
-    setForm(card ?? emptyCard(defaultColumnId ?? columns[0]?.id ?? ''));
+    const base = card ?? emptyCard(defaultColumnId ?? columns[0]?.id ?? '');
+    setForm({ ...base, responsible: base.responsible || defaultResponsible });
     setTab('info');
     setHistory([]);
-  }, [card, defaultColumnId, columns]);
+    setCnpj('');
+  }, [card, defaultColumnId]);
 
   useEffect(() => {
     if (tab === 'history' && card) {
       setHistLoading(true);
-      apiGetPipelineHistory(card.id).then(setHistory).finally(() => setHistLoading(false));
+      apiGetPipelineHistory(card.id)
+        .then(setHistory)
+        .catch(() => toast.error('Erro ao carregar histórico'))
+        .finally(() => setHistLoading(false));
     }
   }, [tab, card]);
 
@@ -101,18 +269,48 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
 
   const score = calcScore({ ...form, id: '', createdAt: '', updatedAt: '' } as PipelineCard);
 
-  const handleSave = async () => {
-    if (!form.clientName.trim()) {
-      toast.error('Nome do cliente é obrigatório');
-      return;
+  // Format CNPJ mask
+  const formatCNPJ = (v: string) => {
+    const d = v.replace(/\D/g, '').slice(0, 14);
+    return d
+      .replace(/^(\d{2})(\d)/, '$1.$2')
+      .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
+      .replace(/\.(\d{3})(\d)/, '.$1/$2')
+      .replace(/(\d{4})(\d)/, '$1-$2');
+  };
+
+  const handleCNPJLookup = async () => {
+    const digits = cnpj.replace(/\D/g, '');
+    if (digits.length !== 14) { toast.error('CNPJ deve ter 14 dígitos'); return; }
+    setCnpjLoading(true);
+    try {
+      const data = await apiLookupCNPJ(digits);
+      // se encontrou no banco (cached: true), usa o id; senão só preenche o nome
+      const clientId = data.id ?? null;
+      const clientName = data.name ?? data.razaoSocial ?? data.nomeFantasia ?? '';
+      setForm(prev => ({ ...prev, clientId, clientName }));
+      if (clientId) {
+        toast.success(`Cliente encontrado: ${clientName}`);
+      } else {
+        toast.success(`Razão social: ${clientName} — selecione o cliente na lista ou salve assim`);
+      }
+    } catch (err: any) {
+      toast.error(err?.message ?? 'CNPJ não encontrado');
+    } finally {
+      setCnpjLoading(false);
     }
+  };
+
+  const handleSave = async () => {
+    if (!form.clientName.trim()) { toast.error('Nome do cliente é obrigatório'); return; }
     setSaving(true);
     try {
+      const payload = { ...form };
       if (isNew) {
-        const created = await createCard(form);
+        const created = await createCard(payload);
         if (created) { toast.success('Cliente adicionado ao pipeline'); onClose(); }
       } else {
-        const updated = await updateCard(card.id, form);
+        const updated = await updateCard(card.id, payload);
         if (updated) { toast.success('Card atualizado'); onClose(); }
       }
     } finally {
@@ -135,8 +333,8 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
       setContactNote('');
       const updated = await apiGetPipelineHistory(card.id);
       setHistory(updated);
-    } catch {
-      toast.error('Erro ao registrar contato');
+    } catch (err: any) {
+      toast.error(err?.message ?? 'Erro ao registrar contato');
     } finally {
       setAddingContact(false);
     }
@@ -151,9 +349,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
           <DialogTitle className="text-base">
             {isNew ? 'Novo cliente no pipeline' : form.clientName || 'Editar card'}
           </DialogTitle>
-          {!isNew && colLabel && (
-            <p className="text-xs text-muted-foreground">{colLabel}</p>
-          )}
+          {!isNew && colLabel && <p className="text-xs text-muted-foreground">{colLabel}</p>}
         </DialogHeader>
 
         {/* Tabs */}
@@ -175,28 +371,50 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
 
+          {/* ── aba informações ── */}
           {tab === 'info' && (
             <>
-              {/* Row 1 */}
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Cliente *">
+              {/* CNPJ lookup */}
+              <Field label="CNPJ (opcional)">
+                <div className="flex gap-2">
                   <input
-                    className={inputCls}
-                    value={form.clientName}
-                    onChange={e => set('clientName', e.target.value)}
-                    placeholder="Nome do cliente"
-                    autoFocus
+                    className={cn(inputCls, 'flex-1')}
+                    value={cnpj}
+                    onChange={e => setCnpj(formatCNPJ(e.target.value))}
+                    placeholder="XX.XXX.XXX/XXXX-XX"
+                    onKeyDown={e => e.key === 'Enter' && handleCNPJLookup()}
                   />
-                </Field>
-                <Field label="Responsável">
-                  <input
-                    className={inputCls}
-                    value={form.responsible}
-                    onChange={e => set('responsible', e.target.value)}
-                    placeholder="Nome do consultor"
-                  />
-                </Field>
-              </div>
+                  <button
+                    type="button"
+                    onClick={handleCNPJLookup}
+                    disabled={cnpjLoading || cnpj.replace(/\D/g, '').length !== 14}
+                    className="flex items-center gap-1.5 px-3 h-8 rounded-md border border-border text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50 transition-colors"
+                  >
+                    {cnpjLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+                    Buscar
+                  </button>
+                </div>
+              </Field>
+
+              {/* Cliente */}
+              <Field label="Cliente *">
+                <ClientCombobox
+                  value={form.clientId}
+                  clientName={form.clientName}
+                  onChange={(id, name) => setForm(prev => ({ ...prev, clientId: id, clientName: name }))}
+                  onNameChange={name => setForm(prev => ({ ...prev, clientName: name, clientId: null }))}
+                />
+              </Field>
+
+              {/* Responsável */}
+              <Field label="Responsável">
+                <input
+                  className={cn(inputCls, 'bg-muted/50 text-muted-foreground cursor-not-allowed')}
+                  value={form.responsible}
+                  readOnly
+                  tabIndex={-1}
+                />
+              </Field>
 
               {/* Etapa */}
               <Field label="Etapa">
@@ -211,12 +429,13 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
                 </select>
               </Field>
 
-              {/* Temperature */}
+              {/* Temperatura */}
               <Field label="Temperatura">
                 <div className="flex gap-2">
                   {TEMP_OPTIONS.map(opt => (
                     <button
                       key={opt.value}
+                      type="button"
                       onClick={() => set('temperature', opt.value)}
                       className={cn(
                         'flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium transition-colors',
@@ -232,17 +451,18 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
                 </div>
               </Field>
 
-              {/* Priority + Technology */}
+              {/* Prioridade + Tecnologia */}
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Prioridade">
                   <div className="flex gap-1.5">
                     {PRIORITY_OPTIONS.map(opt => (
                       <button
                         key={opt.value}
+                        type="button"
                         onClick={() => set('priority', opt.value)}
                         className={cn(
                           'flex-1 py-1.5 rounded-md border text-xs font-medium transition-all',
-                          form.priority === opt.value ? opt.cls : 'border-border text-muted-foreground hover:border-muted-foreground'
+                          form.priority === opt.value ? opt.active : 'border-border text-muted-foreground hover:border-muted-foreground'
                         )}
                       >
                         {opt.label}
@@ -255,10 +475,11 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
                     {TECH_OPTIONS.map(opt => (
                       <button
                         key={opt.value}
+                        type="button"
                         onClick={() => set('technology', opt.value)}
                         className={cn(
                           'flex-1 py-1.5 rounded-md border text-xs font-medium transition-all',
-                          form.technology === opt.value ? opt.cls : 'border-border text-muted-foreground hover:border-muted-foreground'
+                          form.technology === opt.value ? opt.active : 'border-border text-muted-foreground hover:border-muted-foreground'
                         )}
                       >
                         {opt.label}
@@ -270,44 +491,19 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
 
               {/* Status */}
               <Field label="Status atual">
-                <div className="flex gap-2">
-                  <input
-                    className={cn(inputCls, 'flex-1')}
-                    list="status-options"
-                    value={form.currentStatus}
-                    onChange={e => set('currentStatus', e.target.value)}
-                    placeholder="Ex: Aguardando retorno..."
-                  />
-                  <datalist id="status-options">
-                    {STATUS_OPTIONS.map(s => <option key={s} value={s} />)}
-                  </datalist>
-                </div>
+                <StatusCombobox
+                  value={form.currentStatus}
+                  onChange={v => set('currentStatus', v)}
+                  columns={columns}
+                />
               </Field>
 
-              {/* Metrics */}
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Qtd. oportunidades">
-                  <input
-                    type="number"
-                    min={0}
-                    className={inputCls}
-                    value={form.opportunitiesCount}
-                    onChange={e => set('opportunitiesCount', Number(e.target.value))}
-                  />
-                </Field>
-                <Field label="Valor potencial (R$)">
-                  <input
-                    type="number"
-                    min={0}
-                    className={inputCls}
-                    value={form.estimatedValue}
-                    onChange={e => set('estimatedValue', Number(e.target.value))}
-                    placeholder="0"
-                  />
-                </Field>
-              </div>
+              {/* Valor potencial */}
+              <Field label="Valor potencial">
+                <CurrencyInput value={form.estimatedValue} onChange={v => set('estimatedValue', v)} />
+              </Field>
 
-              {/* Last contact */}
+              {/* Último contato */}
               <Field label="Último contato">
                 <input
                   type="date"
@@ -317,7 +513,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
                 />
               </Field>
 
-              {/* Next step */}
+              {/* Próximo passo */}
               <Field label="Próximo passo">
                 <textarea
                   rows={2}
@@ -328,7 +524,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
                 />
               </Field>
 
-              {/* Notes */}
+              {/* Notas */}
               <Field label="Notas internas">
                 <textarea
                   rows={3}
@@ -339,7 +535,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
                 />
               </Field>
 
-              {/* Blocked */}
+              {/* Bloqueio */}
               <div className="flex items-start gap-3 p-3 rounded-lg border border-border bg-muted/30">
                 <input
                   type="checkbox"
@@ -367,9 +563,9 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
             </>
           )}
 
+          {/* ── aba pontuação ── */}
           {tab === 'score' && (
             <>
-              {/* Score total */}
               <div className="flex items-center gap-4 p-4 rounded-xl border border-border bg-muted/30">
                 <div className="text-center">
                   <p className="text-3xl font-bold text-foreground">{score}</p>
@@ -378,10 +574,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
                 <div className="flex-1">
                   <div className="h-2.5 bg-muted rounded-full overflow-hidden">
                     <div
-                      className={cn(
-                        'h-full rounded-full transition-all',
-                        score >= 70 ? 'bg-emerald-500' : score >= 40 ? 'bg-amber-400' : 'bg-rose-400'
-                      )}
+                      className={cn('h-full rounded-full transition-all', score >= 70 ? 'bg-emerald-500' : score >= 40 ? 'bg-amber-400' : 'bg-rose-400')}
                       style={{ width: `${score}%` }}
                     />
                   </div>
@@ -391,15 +584,13 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
                 </div>
               </div>
 
-              <p className="text-xs text-muted-foreground">
-                Avalie cada dimensão de 1 (baixo) a 5 (alto). O score é a média ponderada × 20.
-              </p>
+              <p className="text-xs text-muted-foreground">Avalie cada dimensão de 1 (baixo) a 5 (alto). O score total é a média × 20.</p>
 
               <div className="space-y-4">
                 {SCORE_DIMS.map(dim => {
                   const val = form[dim.key] as number;
                   return (
-                    <div key={dim.key}>
+                    <div key={dim.key as string}>
                       <div className="flex items-center justify-between mb-1.5">
                         <span className="text-xs font-medium text-foreground">{dim.label}</span>
                         <span className="text-xs text-muted-foreground">{val}/5</span>
@@ -408,12 +599,11 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
                         {[1, 2, 3, 4, 5].map(n => (
                           <button
                             key={n}
+                            type="button"
                             onClick={() => set(dim.key as keyof typeof form, n as any)}
                             className={cn(
                               'flex-1 h-8 rounded-md border text-xs font-bold transition-colors',
-                              val >= n
-                                ? 'bg-primary text-primary-foreground border-primary'
-                                : 'bg-muted text-muted-foreground border-border hover:border-primary/50'
+                              val >= n ? 'bg-primary text-primary-foreground border-primary' : 'bg-muted text-muted-foreground border-border hover:border-primary/50'
                             )}
                           >
                             {n}
@@ -427,28 +617,38 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
             </>
           )}
 
+          {/* ── aba histórico ── */}
           {tab === 'history' && (
             <>
-              {/* Register contact */}
-              <div className="flex gap-2">
-                <input
-                  className={cn(inputCls, 'flex-1')}
-                  value={contactNote}
-                  onChange={e => setContactNote(e.target.value)}
-                  placeholder="Registrar contato ou comentário..."
-                  onKeyDown={e => e.key === 'Enter' && handleAddContact()}
-                />
-                <button
-                  onClick={handleAddContact}
-                  disabled={!contactNote.trim() || addingContact}
-                  className="flex items-center gap-1.5 px-3 h-8 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors"
-                >
-                  {addingContact ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-                  Registrar
-                </button>
-              </div>
+              {/* Registrar contato */}
+              {card && (
+                <div className="flex gap-2">
+                  <input
+                    className={cn(inputCls, 'flex-1')}
+                    value={contactNote}
+                    onChange={e => setContactNote(e.target.value)}
+                    placeholder="Registrar contato ou comentário..."
+                    onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleAddContact(); } }}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddContact}
+                    disabled={!contactNote.trim() || addingContact}
+                    className="flex items-center gap-1.5 px-3 h-8 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors shrink-0"
+                  >
+                    {addingContact ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                    Registrar
+                  </button>
+                </div>
+              )}
 
-              {/* History list */}
+              {!card && (
+                <p className="text-xs text-muted-foreground bg-muted/50 rounded-lg p-3">
+                  Salve o card primeiro para poder registrar histórico.
+                </p>
+              )}
+
+              {/* Lista de histórico */}
               {histLoading ? (
                 <div className="flex justify-center py-8">
                   <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
@@ -459,12 +659,12 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
                   Nenhuma atividade registrada
                 </div>
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-0 divide-y divide-border">
                   {history.map(h => (
-                    <div key={h.id} className="flex gap-3 py-2.5 border-b border-border last:border-0">
-                      <div className="w-1.5 h-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between gap-2">
+                    <div key={h.id} className="flex gap-3 py-3">
+                      <div className="w-1.5 h-1.5 rounded-full bg-primary mt-2 shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-2">
                           <span className="text-xs font-medium text-foreground">
                             {ACTION_LABELS[h.action] ?? h.action}
                             {h.oldValue && h.newValue && (
@@ -472,7 +672,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
                             )}
                           </span>
                           <span className="text-[10px] text-muted-foreground shrink-0">
-                            {new Date(h.createdAt).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                            {new Date(h.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
                         {h.detail && <p className="text-xs text-muted-foreground mt-0.5">{h.detail}</p>}
@@ -490,24 +690,25 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
         <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-border shrink-0">
           {!isNew ? (
             <button
+              type="button"
               onClick={handleDelete}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700 transition-colors border border-transparent hover:border-rose-200"
             >
               <Trash2 className="w-3.5 h-3.5" />
               Excluir
             </button>
-          ) : (
-            <div />
-          )}
+          ) : <div />}
 
           <div className="flex gap-2">
             <button
+              type="button"
               onClick={onClose}
               className="px-3 py-1.5 rounded-md border border-border text-xs text-muted-foreground hover:bg-muted transition-colors"
             >
               Cancelar
             </button>
             <button
+              type="button"
               onClick={handleSave}
               disabled={saving}
               className="flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors"
