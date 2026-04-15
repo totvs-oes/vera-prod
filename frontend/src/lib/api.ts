@@ -238,7 +238,7 @@ export async function apiLookupCNPJ(cnpj: string): Promise<any> {
   return res.json();
 }
 
-export async function apiCreateClient(data: { cnpj?: string; name: string }): Promise<any> {
+export async function apiCreateClient(data: { name: string; cnpj?: string }): Promise<{ id: string; name: string; cnpj: string | null }> {
   const res = await fetch(apiUrl('/api/clients'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },

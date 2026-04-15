@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Save, Pencil, Trash2, Calendar, Building2, Bot, Filter, User, FolderOpen, BrainCircuit, ChevronsUpDown, Check } from "lucide-react";
+import { Save, Pencil, Trash2, Calendar, Building2, Bot, Filter, User, FolderOpen, BrainCircuit, ChevronsUpDown, Check, ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -139,6 +139,95 @@ function ComboboxFilter({ icon: Icon, placeholder, value, onChange, options, all
   );
 }
 
+// ── Client group ─────────────────────────────────────────────────────────────
+
+function ClientGroup({ clienteName, rows, user, onEdit, onDelete }: {
+  clienteName: string;
+  rows: any[];
+  user: any;
+  onEdit: (est: any) => void;
+  onDelete: (id: string) => void;
+}) {
+  const [expanded, setExpanded] = useState(true);
+
+  return (
+    <div className="glass-card overflow-hidden">
+      {/* Client header */}
+      <button
+        type="button"
+        onClick={() => setExpanded(v => !v)}
+        className="w-full flex items-center gap-2 px-4 py-3 border-b border-border bg-muted/30 hover:bg-muted/50 transition-colors text-left"
+      >
+        <Building2 className="w-4 h-4 text-muted-foreground shrink-0" />
+        <span className="font-display font-semibold text-sm text-foreground flex-1">{clienteName}</span>
+        <Badge variant="secondary" className="text-xs font-display">
+          {rows.length} {rows.length === 1 ? "estimativa" : "estimativas"}
+        </Badge>
+        {expanded
+          ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+          : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+        }
+      </button>
+
+      {/* Estimates */}
+      {expanded && (
+        <AnimatePresence>
+          {rows.map((est) => {
+            const isAI = est.type === "ai";
+            const inputs = dbRowToInputs(est);
+            const res = isAI ? calculateAI(inputs as AIInputs) : calculateRPA(inputs as RPAInputs);
+            const isOwner = est.created_by === user?.id;
+
+            return (
+              <motion.div
+                key={est.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, x: -16 }}
+                className="px-4 py-3 border-b border-border last:border-0"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1 flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {isAI ? <BrainCircuit className="w-4 h-4 text-accent shrink-0" /> : <Bot className="w-4 h-4 text-primary shrink-0" />}
+                      <h3 className="font-display font-semibold text-sm text-foreground truncate">{est.nome}</h3>
+                      <Badge variant="secondary" className="text-xs font-display">{isAI ? "LYNN - IA" : "RPA"}</Badge>
+                      <Badge variant={res.viabilidade === "Viável" ? "default" : "destructive"} className="text-xs font-display">{res.viabilidade || "—"}</Badge>
+                    </div>
+                    <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
+                      <span className="flex items-center gap-1"><FolderOpen className="w-3 h-3" />{est.area || "—"}</span>
+                      <span className="flex items-center gap-1"><User className="w-3 h-3" />{est.responsavel || "—"}</span>
+                      <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />{new Date(est.saved_at).toLocaleDateString("pt-BR")}</span>
+                    </div>
+                    <div className="flex gap-4 text-xs text-muted-foreground flex-wrap">
+                      <span>Horas: <span className="text-foreground font-semibold">{typeof res.propostaHoras === "number" ? `${res.propostaHoras.toFixed(0)}h` : res.propostaHoras}</span></span>
+                      <span>Payback: <span className="text-foreground font-semibold">{res.paybackEstimado.toFixed(1)} meses</span></span>
+                      <span>ROI Anual: <span className="text-foreground font-semibold">R$ {res.beneficiosAnuais.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span></span>
+                      {est.created_by_name && <span className="text-muted-foreground/60">por {est.created_by_name}</span>}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {isOwner && (
+                      <>
+                        <Button variant="outline" size="sm" onClick={() => onEdit(est)} className="font-display text-xs">
+                          <Pencil className="w-3.5 h-3.5 mr-1" />Editar
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => onDelete(est.id)} className="text-destructive hover:text-destructive">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
+      )}
+    </div>
+  );
+}
+
 // ── Main component ───────────────────────────────────────────────────────────
 
 interface Props {
@@ -187,6 +276,16 @@ const SavedEstimatesTab = ({ onEdit }: Props) => {
       return matchCliente && matchArea && matchResp && matchTecnologia;
     });
   }, [estimates, filterCliente, filterArea, filterResponsavel, filterTecnologia]);
+
+  const grouped = useMemo(() => {
+    const map = new Map<string, any[]>();
+    for (const est of filtered) {
+      const key = est.cliente || "(Sem cliente)";
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(est);
+    }
+    return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b, "pt-BR"));
+  }, [filtered]);
 
   const clienteOptions = useMemo(() =>
     [...new Set(estimates.map(e => e.cliente).filter(Boolean))].sort().map(c => ({ value: c, label: c })),
@@ -276,56 +375,17 @@ const SavedEstimatesTab = ({ onEdit }: Props) => {
           <p className="text-muted-foreground font-display text-sm">Nenhuma estimativa encontrada com os filtros aplicados.</p>
         </div>
       ) : (
-        <div className="space-y-3">
-          <AnimatePresence>
-            {filtered.map((est) => {
-              const isAI = est.type === "ai";
-              const inputs = dbRowToInputs(est);
-              const res = isAI ? calculateAI(inputs as AIInputs) : calculateRPA(inputs as RPAInputs);
-              const isOwner = est.created_by === user?.id;
-
-              return (
-                <motion.div key={est.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -20 }} className="glass-card p-5">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="space-y-1 flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {isAI ? <BrainCircuit className="w-4 h-4 text-accent shrink-0" /> : <Bot className="w-4 h-4 text-primary shrink-0" />}
-                        <h3 className="font-display font-semibold text-sm text-foreground truncate">{est.nome}</h3>
-                        <Badge variant="secondary" className="text-xs font-display">{isAI ? "LYNN - IA" : "RPA"}</Badge>
-                        <Badge variant={res.viabilidade === "Viável" ? "default" : "destructive"} className="text-xs font-display">{res.viabilidade || "—"}</Badge>
-                      </div>
-                      <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
-                        <span className="flex items-center gap-1"><Building2 className="w-3 h-3" />{est.cliente || "—"}</span>
-                        <span className="flex items-center gap-1"><FolderOpen className="w-3 h-3" />{est.area || "—"}</span>
-                        <span className="flex items-center gap-1"><User className="w-3 h-3" />{est.responsavel || "—"}</span>
-                        <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />{new Date(est.saved_at).toLocaleDateString("pt-BR")}</span>
-                      </div>
-                      <div className="flex gap-4 text-xs text-muted-foreground mt-1 flex-wrap">
-                        <span>Horas: <span className="text-foreground font-semibold">{typeof res.propostaHoras === "number" ? `${res.propostaHoras.toFixed(0)}h` : res.propostaHoras}</span></span>
-                        <span>Payback: <span className="text-foreground font-semibold">{res.paybackEstimado.toFixed(1)} meses</span></span>
-                        <span>ROI Anual: <span className="text-foreground font-semibold">R$ {res.beneficiosAnuais.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span></span>
-                        {est.created_by_name && (
-                          <span className="text-muted-foreground/60">por {est.created_by_name}</span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {isOwner && (
-                        <>
-                          <Button variant="outline" size="sm" onClick={() => handleEdit(est)} className="font-display text-xs">
-                            <Pencil className="w-3.5 h-3.5 mr-1" />Editar
-                          </Button>
-                          <Button variant="ghost" size="sm" onClick={() => setDeleteId(est.id)} className="text-destructive hover:text-destructive">
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
+        <div className="space-y-4">
+          {grouped.map(([clienteName, rows]) => (
+            <ClientGroup
+              key={clienteName}
+              clienteName={clienteName}
+              rows={rows}
+              user={user}
+              onEdit={handleEdit}
+              onDelete={(id) => setDeleteId(id)}
+            />
+          ))}
         </div>
       )}
       <AlertDialog open={!!deleteId} onOpenChange={(open) => { if (!open) setDeleteId(null); }}>

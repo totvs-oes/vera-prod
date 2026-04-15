@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Building2, FolderOpen, Bot, ListChecks, Monitor, User, Settings, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { ClientComboboxField } from "@/components/ClientComboboxField";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
@@ -64,12 +65,9 @@ const AIBasicInfoSection = ({ inputs, update }: Props) => {
   return (
     <div className="grid sm:grid-cols-2 gap-4">
       <ParameterCard icon={<Building2 className="w-4 h-4" />} title="Cliente">
-        <Input
+        <ClientComboboxField
           value={inputs.cliente}
-          onChange={(e) => update("cliente", e.target.value)}
-          onBlur={(e) => update("cliente", toTitleCase(e.target.value.trim()))}
-          placeholder="Nome do cliente"
-          className="bg-muted border-border"
+          onChange={(name) => update("cliente", name)}
         />
       </ParameterCard>
 

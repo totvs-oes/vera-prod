@@ -46,6 +46,35 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
   })));
 });
 
+// POST /api/clients — cria novo cliente
+router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
+  const { name, cnpj } = req.body;
+  const cleanName = name?.trim();
+  if (!cleanName) { res.status(400).json({ error: 'Nome é obrigatório.' }); return; }
+
+  const cleanCnpj = cnpj?.replace(/\D/g, '') || null;
+
+  // Verifica se já existe
+  const existing = await pool.query(
+    'SELECT client_id AS id, client_name AS name, cnpj FROM clients WHERE LOWER(client_name) = LOWER($1) AND is_active = true LIMIT 1',
+    [cleanName]
+  );
+  if (existing.rows.length > 0) {
+    const r = existing.rows[0];
+    res.json({ id: String(r.id), name: r.name, cnpj: r.cnpj?.trim() ?? null });
+    return;
+  }
+
+  const crypto = await import('crypto');
+  const code = 'CLI' + crypto.randomBytes(4).toString('hex').toUpperCase();
+  const result = await pool.query(
+    'INSERT INTO clients (client_name, client_code, cnpj) VALUES ($1, $2, $3) RETURNING client_id AS id, client_name AS name, cnpj',
+    [cleanName, code, cleanCnpj]
+  );
+  const r = result.rows[0];
+  res.status(201).json({ id: String(r.id), name: r.name, cnpj: r.cnpj?.trim() ?? null });
+});
+
 // GET /api/clients/:id — busca cliente por ID (retorna contatos)
 router.get('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
   const id = Number(req.params.id);
