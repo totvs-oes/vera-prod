@@ -212,6 +212,20 @@ export async function apiSearchClients(q: string): Promise<any[]> {
   return res.json();
 }
 
+export async function apiGetClient(id: string): Promise<{ id: string; name: string; cnpj: string | null; contacts: ClientContact[] }> {
+  const res = await fetch(apiUrl(`/api/clients/${encodeURIComponent(id)}`), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao buscar cliente');
+  return res.json();
+}
+
+export interface ClientContact {
+  nome: string;
+  email: string;
+  area: string;
+}
+
 export async function apiLookupCNPJ(cnpj: string): Promise<any> {
   const digits = cnpj.replace(/\D/g, '');
   const res = await fetch(apiUrl(`/api/clients/cnpj/${digits}`), {

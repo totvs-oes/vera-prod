@@ -4,10 +4,28 @@ import { pool } from '../db';
 import { authenticate, requireApproved, AuthRequest } from '../middleware/auth';
 
 // Busca ou cria cliente na tabela clients, retorna client_id (bigint)
-async function resolveClientId(clientName: string, clientId?: string | null): Promise<number | null> {
+async function resolveClientId(
+  clientName: string,
+  clientId?: string | null,
+  cnpj?: string | null,
+  contacts?: any[] | null,
+): Promise<number | null> {
+  const cleanCnpj = cnpj?.replace(/\D/g, '') || null;
+  const contactsJson = contacts && contacts.length > 0 ? JSON.stringify(contacts) : null;
+
+  // Se veio um ID numérico válido, apenas atualiza campos extras e retorna
   if (clientId) {
     const num = Number(clientId);
-    if (!isNaN(num)) return num;
+    if (!isNaN(num)) {
+      await pool.query(
+        `UPDATE clients SET
+           cnpj    = CASE WHEN $1::varchar IS NOT NULL AND (cnpj IS NULL OR cnpj = '') THEN $1 ELSE cnpj END,
+           contacts = CASE WHEN $2::jsonb IS NOT NULL THEN $2::jsonb ELSE contacts END
+         WHERE client_id = $3`,
+        [cleanCnpj, contactsJson, num]
+      );
+      return num;
+    }
   }
 
   const name = clientName?.trim();
@@ -18,13 +36,25 @@ async function resolveClientId(clientName: string, clientId?: string | null): Pr
     'SELECT client_id FROM clients WHERE LOWER(client_name) = LOWER($1) AND is_active = true LIMIT 1',
     [name]
   );
-  if (existing.rows.length > 0) return Number(existing.rows[0].client_id);
+  if (existing.rows.length > 0) {
+    const id = Number(existing.rows[0].client_id);
+    await pool.query(
+      `UPDATE clients SET
+         cnpj    = CASE WHEN $1::varchar IS NOT NULL AND (cnpj IS NULL OR cnpj = '') THEN $1 ELSE cnpj END,
+         contacts = CASE WHEN $2::jsonb IS NOT NULL THEN $2::jsonb ELSE contacts END
+       WHERE client_id = $3`,
+      [cleanCnpj, contactsJson, id]
+    );
+    return id;
+  }
 
   // Cria novo cliente com código gerado
   const code = 'CLI' + crypto.randomBytes(4).toString('hex').toUpperCase();
   const created = await pool.query(
-    'INSERT INTO clients (client_name, client_code) VALUES ($1, $2) RETURNING client_id',
-    [name, code]
+    `INSERT INTO clients (client_name, client_code, cnpj, contacts)
+     VALUES ($1, $2, $3, COALESCE($4::jsonb, '[]'::jsonb))
+     RETURNING client_id`,
+    [name, code, cleanCnpj, contactsJson]
   );
   return Number(created.rows[0].client_id);
 }
@@ -96,6 +126,7 @@ router.post('/cards', async (req: AuthRequest, res: Response): Promise<void> => 
     scoreFinancial = 3, scoreOpportunities = 3,
     scoreConversion = 3, scoreUrgency = 3, scoreData = 3, scoreComplexity = 3,
     nextStep = '', notes = '', lastContactAt = null,
+    cnpj = null, contacts = null,
   } = req.body;
 
   if (!columnId || !clientName?.trim()) {
@@ -104,7 +135,7 @@ router.post('/cards', async (req: AuthRequest, res: Response): Promise<void> => 
   }
 
   // Resolve (ou cria) o cliente na tabela clients
-  const resolvedClientId = await resolveClientId(clientName, clientId);
+  const resolvedClientId = await resolveClientId(clientName, clientId, cnpj, contacts);
 
   // position = max + 1 na coluna
   const posResult = await pool.query(
@@ -139,6 +170,7 @@ router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> 
     currentStatus, blocked, blockedReason, estimatedValue,
     scoreFinancial, scoreOpportunities, scoreConversion, scoreUrgency, scoreData,
     scoreComplexity, nextStep, notes, lastContactAt,
+    cnpj = null, contacts = null,
   } = req.body;
 
   const existing = await pool.query('SELECT * FROM pipeline_cards WHERE id = $1', [id]);
@@ -152,7 +184,7 @@ router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> 
   // Resolve (ou cria) cliente se o nome mudou ou clientId não veio
   const nameToResolve = (clientName ?? r.client_name)?.trim();
   const resolvedClientId = nameToResolve
-    ? await resolveClientId(nameToResolve, clientId !== undefined ? clientId : String(r.client_id))
+    ? await resolveClientId(nameToResolve, clientId !== undefined ? clientId : String(r.client_id), cnpj, contacts)
     : r.client_id;
 
   const result = await pool.query(

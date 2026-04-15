@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
@@ -12,12 +13,12 @@ import {
 } from '@/types/pipeline';
 import {
   apiGetPipelineHistory, apiAddPipelineHistory, apiDeletePipelineHistory,
-  apiSearchClients, apiLookupCNPJ,
+  apiSearchClients, apiLookupCNPJ, apiGetClient, ClientContact,
 } from '@/lib/api';
 import { usePipeline } from '@/context/PipelineContext';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
-import { Loader2, Trash2, Save, History, Plus, Lock, Search, ChevronDown, Check, CalendarIcon } from 'lucide-react';
+import { Loader2, Trash2, Save, History, Plus, Lock, Search, ChevronDown, Check, CalendarIcon, X, Users } from 'lucide-react';
 
 interface Props {
   card: PipelineCard | null;
@@ -226,6 +227,7 @@ function CurrencyInput({ value, onChange }: { value: number; onChange: (v: numbe
 export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
   const { columns, createCard, updateCard, deleteCard } = usePipeline();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const isNew = !card;
 
   const defaultResponsible = user?.email?.toLowerCase() ?? '';
@@ -236,7 +238,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
   });
 
   const [saving, setSaving] = useState(false);
-  const [tab, setTab] = useState<'info' | 'score' | 'history'>('info');
+  const [tab, setTab] = useState<'info' | 'score' | 'contatos' | 'history'>('info');
   const [history, setHistory] = useState<PipelineHistoryEntry[]>([]);
   const [histLoading, setHistLoading] = useState(false);
   const [contactNote, setContactNote] = useState('');
@@ -246,6 +248,14 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
   const [cnpj, setCnpj] = useState('');
   const [cnpjLoading, setCnpjLoading] = useState(false);
 
+  // Contacts
+  const [contacts, setContacts] = useState<ClientContact[]>([]);
+  const [contactForm, setContactForm] = useState<ClientContact>({ nome: '', email: '', area: '' });
+
+  // Viability dialog
+  const [viabilityDialog, setViabilityDialog] = useState(false);
+  const [savedInfo, setSavedInfo] = useState<{ name: string; technology: Technology } | null>(null);
+
   useEffect(() => {
     const base = card ?? emptyCard(defaultColumnId ?? columns[0]?.id ?? '');
     setForm({ ...base, responsible: base.responsible || defaultResponsible });
@@ -253,7 +263,18 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
     setHistory([]);
     setPendingHistory([]);
     setCnpj('');
+    setContacts([]);
+    setContactForm({ nome: '', email: '', area: '' });
   }, [card, defaultColumnId]);
+
+  // Load contacts when editing existing card
+  useEffect(() => {
+    if (!isNew && card?.clientId) {
+      apiGetClient(card.clientId)
+        .then(c => setContacts(c.contacts ?? []))
+        .catch(() => {});
+    }
+  }, [card]);
 
   useEffect(() => {
     if (tab === 'history' && card) {
@@ -286,11 +307,12 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
     setCnpjLoading(true);
     try {
       const data = await apiLookupCNPJ(digits);
-      // se encontrou no banco (cached: true), usa o id; senão só preenche o nome
       const clientId = data.id ?? null;
       const clientName = data.name ?? data.razaoSocial ?? data.nomeFantasia ?? '';
       setForm(prev => ({ ...prev, clientId, clientName }));
+      // If client found in DB, load its contacts
       if (clientId) {
+        apiGetClient(clientId).then(c => setContacts(c.contacts ?? [])).catch(() => {});
         toast.success(`Cliente encontrado: ${clientName}`);
       } else {
         toast.success(`Razão social: ${clientName} — selecione o cliente na lista ou salve assim`);
@@ -302,14 +324,35 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
     }
   };
 
+  // Contacts handlers
+  const handleAddContact = () => {
+    if (!contactForm.nome.trim()) { toast.error('Nome do contato é obrigatório'); return; }
+    setContacts(prev => [...prev, { ...contactForm }]);
+    setContactForm({ nome: '', email: '', area: '' });
+  };
+
+  const handleRemoveContact = (i: number) => {
+    setContacts(prev => prev.filter((_, j) => j !== i));
+  };
+
   const handleSave = async () => {
     if (!form.clientName.trim()) { toast.error('Nome do cliente é obrigatório'); return; }
     setSaving(true);
     try {
-      const payload = { ...form };
+      const cnpjDigits = cnpj.replace(/\D/g, '') || undefined;
+      const payload = {
+        ...form,
+        cnpj: cnpjDigits,
+        contacts: contacts.length > 0 ? contacts : undefined,
+      };
       if (isNew) {
         const created = await createCard(payload);
-        if (created) { toast.success('Cliente adicionado ao pipeline'); onClose(); }
+        if (created) {
+          toast.success('Cliente adicionado ao pipeline');
+          setSavedInfo({ name: form.clientName, technology: form.technology });
+          setViabilityDialog(true);
+          // Don't call onClose yet — wait for viability dialog
+        }
       } else {
         const updated = await updateCard(card.id, payload);
         if (updated) {
@@ -332,7 +375,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
     onClose();
   };
 
-  const handleAddContact = () => {
+  const handleAddHistoryNote = () => {
     if (!contactNote.trim()) return;
     setPendingHistory(prev => [...prev, contactNote.trim()]);
     setContactNote('');
@@ -347,23 +390,51 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
     }
   };
 
+  const handleViabilityYes = () => {
+    if (!savedInfo) return;
+    setViabilityDialog(false);
+    onClose();
+    navigate('/', {
+      state: {
+        prefillClient: {
+          name: savedInfo.name,
+          technology: savedInfo.technology,
+        },
+      },
+    });
+  };
+
+  const handleViabilityNo = () => {
+    setViabilityDialog(false);
+    onClose();
+  };
+
   const colLabel = columns.find(c => c.id === form.columnId)?.name ?? '';
 
-  return (
-    <Dialog open onOpenChange={v => !v && onClose()}>
-      <DialogContent className="max-w-2xl flex flex-col p-0 gap-0" style={{ maxHeight: '90vh' }}>
-        <DialogHeader className="px-5 pt-5 pb-3 border-b border-border shrink-0">
-          <DialogTitle className="text-base">
-            {isNew ? 'Novo cliente no pipeline' : form.clientName || 'Editar card'}
-          </DialogTitle>
-          {!isNew && colLabel && <p className="text-xs text-muted-foreground">{colLabel}</p>}
-        </DialogHeader>
+  const tabs = (['info', 'score', 'contatos', 'history'] as const)
+    .filter(t => !(isNew && t === 'history'));
 
-        {/* Tabs */}
-        <div className="flex border-b border-border px-5 shrink-0">
-          {(['info', 'score', 'history'] as const)
-            .filter(t => !(isNew && t === 'history'))
-            .map(t => (
+  const TAB_LABEL: Record<string, string> = {
+    info: 'Informações',
+    score: 'Pontuação',
+    contatos: 'Contatos',
+    history: 'Histórico',
+  };
+
+  return (
+    <>
+      <Dialog open onOpenChange={v => !v && onClose()}>
+        <DialogContent className="max-w-2xl flex flex-col p-0 gap-0" style={{ maxHeight: '90vh' }}>
+          <DialogHeader className="px-5 pt-5 pb-3 border-b border-border shrink-0">
+            <DialogTitle className="text-base">
+              {isNew ? 'Novo cliente no pipeline' : form.clientName || 'Editar card'}
+            </DialogTitle>
+            {!isNew && colLabel && <p className="text-xs text-muted-foreground">{colLabel}</p>}
+          </DialogHeader>
+
+          {/* Tabs */}
+          <div className="flex border-b border-border px-5 shrink-0">
+            {tabs.map(t => (
               <button
                 key={t}
                 onClick={() => setTab(t)}
@@ -372,392 +443,509 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
                   tab === t ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
                 )}
               >
-                {t === 'info' ? 'Informações' : t === 'score' ? 'Pontuação' : 'Histórico'}
+                {TAB_LABEL[t]}
+                {t === 'contatos' && contacts.length > 0 && (
+                  <span className="ml-1.5 text-[10px] bg-primary/10 text-primary px-1 rounded-full">{contacts.length}</span>
+                )}
               </button>
             ))}
-        </div>
+          </div>
 
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          {/* Body */}
+          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
 
-          {/* ── aba informações ── */}
-          {tab === 'info' && (
-            <>
-              {/* CNPJ lookup — apenas no cadastro */}
-              {isNew && (
-                <Field label="CNPJ (opcional)">
-                  <div className="flex gap-2">
-                    <input
-                      className={cn(inputCls, 'flex-1')}
-                      value={cnpj}
-                      onChange={e => setCnpj(formatCNPJ(e.target.value))}
-                      placeholder="XX.XXX.XXX/XXXX-XX"
-                      onKeyDown={e => e.key === 'Enter' && handleCNPJLookup()}
+            {/* ── aba informações ── */}
+            {tab === 'info' && (
+              <>
+                {/* CNPJ lookup — apenas no cadastro */}
+                {isNew && (
+                  <Field label="CNPJ (opcional)">
+                    <div className="flex gap-2">
+                      <input
+                        className={cn(inputCls, 'flex-1')}
+                        value={cnpj}
+                        onChange={e => setCnpj(formatCNPJ(e.target.value))}
+                        placeholder="XX.XXX.XXX/XXXX-XX"
+                        onKeyDown={e => e.key === 'Enter' && handleCNPJLookup()}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleCNPJLookup}
+                        disabled={cnpjLoading || cnpj.replace(/\D/g, '').length !== 14}
+                        className="flex items-center gap-1.5 px-3 h-8 rounded-md border border-border text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50 transition-colors"
+                      >
+                        {cnpjLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+                        Buscar
+                      </button>
+                    </div>
+                  </Field>
+                )}
+
+                {/* Cliente */}
+                <Field label="Cliente *">
+                  {isNew ? (
+                    <ClientCombobox
+                      value={form.clientId}
+                      clientName={form.clientName}
+                      onChange={(id, name) => setForm(prev => ({ ...prev, clientId: id, clientName: name }))}
+                      onNameChange={name => setForm(prev => ({ ...prev, clientName: name, clientId: null }))}
                     />
-                    <button
-                      type="button"
-                      onClick={handleCNPJLookup}
-                      disabled={cnpjLoading || cnpj.replace(/\D/g, '').length !== 14}
-                      className="flex items-center gap-1.5 px-3 h-8 rounded-md border border-border text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50 transition-colors"
-                    >
-                      {cnpjLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-                      Buscar
-                    </button>
-                  </div>
+                  ) : (
+                    <input
+                      className={cn(inputCls, 'bg-muted/50 text-muted-foreground cursor-not-allowed')}
+                      value={form.clientName}
+                      readOnly
+                      tabIndex={-1}
+                    />
+                  )}
                 </Field>
-              )}
 
-              {/* Cliente */}
-              <Field label="Cliente *">
-                {isNew ? (
-                  <ClientCombobox
-                    value={form.clientId}
-                    clientName={form.clientName}
-                    onChange={(id, name) => setForm(prev => ({ ...prev, clientId: id, clientName: name }))}
-                    onNameChange={name => setForm(prev => ({ ...prev, clientName: name, clientId: null }))}
-                  />
-                ) : (
+                {/* Responsável */}
+                <Field label="Responsável">
                   <input
                     className={cn(inputCls, 'bg-muted/50 text-muted-foreground cursor-not-allowed')}
-                    value={form.clientName}
+                    value={form.responsible}
                     readOnly
                     tabIndex={-1}
                   />
-                )}
-              </Field>
+                </Field>
 
-              {/* Responsável */}
-              <Field label="Responsável">
-                <input
-                  className={cn(inputCls, 'bg-muted/50 text-muted-foreground cursor-not-allowed')}
-                  value={form.responsible}
-                  readOnly
-                  tabIndex={-1}
-                />
-              </Field>
+                {/* Status */}
+                <Field label="Status atual">
+                  <StatusCombobox
+                    value={form.currentStatus}
+                    onChange={v => set('currentStatus', v)}
+                    columns={columns}
+                  />
+                </Field>
 
-              {/* Status */}
-              <Field label="Status atual">
-                <StatusCombobox
-                  value={form.currentStatus}
-                  onChange={v => set('currentStatus', v)}
-                  columns={columns}
-                />
-              </Field>
-
-              {/* Temperatura */}
-              <Field label="Temperatura">
-                <div className="flex gap-2">
-                  {TEMP_OPTIONS.map(opt => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => set('temperature', opt.value)}
-                      className={cn(
-                        'flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium transition-colors',
-                        form.temperature === opt.value
-                          ? 'border-primary bg-primary/10 text-primary'
-                          : 'border-border text-muted-foreground hover:border-muted-foreground'
-                      )}
-                    >
-                      <div className={cn('w-2 h-2 rounded-full', opt.dot)} />
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </Field>
-
-              {/* Prioridade + Tecnologia */}
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Prioridade">
-                  <div className="flex gap-1.5">
-                    {PRIORITY_OPTIONS.map(opt => (
+                {/* Temperatura */}
+                <Field label="Temperatura">
+                  <div className="flex gap-2">
+                    {TEMP_OPTIONS.map(opt => (
                       <button
                         key={opt.value}
                         type="button"
-                        onClick={() => set('priority', opt.value)}
+                        onClick={() => set('temperature', opt.value)}
                         className={cn(
-                          'flex-1 py-1.5 rounded-md border text-xs font-medium transition-all',
-                          form.priority === opt.value ? opt.active : 'border-border text-muted-foreground hover:border-muted-foreground'
+                          'flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium transition-colors',
+                          form.temperature === opt.value
+                            ? 'border-primary bg-primary/10 text-primary'
+                            : 'border-border text-muted-foreground hover:border-muted-foreground'
                         )}
                       >
+                        <div className={cn('w-2 h-2 rounded-full', opt.dot)} />
                         {opt.label}
                       </button>
                     ))}
                   </div>
                 </Field>
-                <Field label="Tecnologia">
-                  <div className="flex gap-1.5">
-                    {TECH_OPTIONS.map(opt => (
+
+                {/* Prioridade + Tecnologia */}
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Prioridade">
+                    <div className="flex gap-1.5">
+                      {PRIORITY_OPTIONS.map(opt => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => set('priority', opt.value)}
+                          className={cn(
+                            'flex-1 py-1.5 rounded-md border text-xs font-medium transition-all',
+                            form.priority === opt.value ? opt.active : 'border-border text-muted-foreground hover:border-muted-foreground'
+                          )}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </Field>
+                  <Field label="Tecnologia">
+                    <div className="flex gap-1.5">
+                      {TECH_OPTIONS.map(opt => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => set('technology', opt.value)}
+                          className={cn(
+                            'flex-1 py-1.5 rounded-md border text-xs font-medium transition-all',
+                            form.technology === opt.value ? opt.active : 'border-border text-muted-foreground hover:border-muted-foreground'
+                          )}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </Field>
+                </div>
+
+                {/* Último contato */}
+                <Field label="Último contato">
+                  <Popover>
+                    <PopoverTrigger asChild>
                       <button
-                        key={opt.value}
                         type="button"
-                        onClick={() => set('technology', opt.value)}
                         className={cn(
-                          'flex-1 py-1.5 rounded-md border text-xs font-medium transition-all',
-                          form.technology === opt.value ? opt.active : 'border-border text-muted-foreground hover:border-muted-foreground'
+                          inputCls,
+                          'flex items-center gap-2 text-left',
+                          !form.lastContactAt && 'text-muted-foreground'
                         )}
                       >
-                        {opt.label}
+                        <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
+                        {form.lastContactAt
+                          ? format(parseISO(form.lastContactAt.slice(0, 10)), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })
+                          : 'Selecionar data'}
                       </button>
-                    ))}
-                  </div>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        locale={ptBR}
+                        selected={form.lastContactAt ? parseISO(form.lastContactAt.slice(0, 10)) : undefined}
+                        onSelect={date => set('lastContactAt', date ? format(date, 'yyyy-MM-dd') : null)}
+                        initialFocus
+                      />
+                    </PopoverContent>
+                  </Popover>
                 </Field>
-              </div>
 
-              {/* Último contato */}
-              <Field label="Último contato">
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button
-                      type="button"
-                      className={cn(
-                        inputCls,
-                        'flex items-center gap-2 text-left',
-                        !form.lastContactAt && 'text-muted-foreground'
-                      )}
-                    >
-                      <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
-                      {form.lastContactAt
-                        ? format(parseISO(form.lastContactAt.slice(0, 10)), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })
-                        : 'Selecionar data'}
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="single"
-                      locale={ptBR}
-                      selected={form.lastContactAt ? parseISO(form.lastContactAt.slice(0, 10)) : undefined}
-                      onSelect={date => set('lastContactAt', date ? format(date, 'yyyy-MM-dd') : null)}
-                      initialFocus
-                    />
-                  </PopoverContent>
-                </Popover>
-              </Field>
+                {/* Próximo passo */}
+                <Field label="Próximo passo">
+                  <textarea
+                    rows={2}
+                    className="w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none"
+                    value={form.nextStep}
+                    onChange={e => set('nextStep', e.target.value)}
+                    placeholder="O que precisa acontecer a seguir..."
+                  />
+                </Field>
 
-              {/* Próximo passo */}
-              <Field label="Próximo passo">
-                <textarea
-                  rows={2}
-                  className="w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none"
-                  value={form.nextStep}
-                  onChange={e => set('nextStep', e.target.value)}
-                  placeholder="O que precisa acontecer a seguir..."
-                />
-              </Field>
+                {/* Notas */}
+                <Field label="Notas internas">
+                  <textarea
+                    rows={3}
+                    className="w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none"
+                    value={form.notes}
+                    onChange={e => set('notes', e.target.value)}
+                    placeholder="Informações internas, contexto, observações..."
+                  />
+                </Field>
 
-              {/* Notas */}
-              <Field label="Notas internas">
-                <textarea
-                  rows={3}
-                  className="w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none"
-                  value={form.notes}
-                  onChange={e => set('notes', e.target.value)}
-                  placeholder="Informações internas, contexto, observações..."
-                />
-              </Field>
-
-              {/* Bloqueio */}
-              <div className="flex items-start gap-3 p-3 rounded-lg border border-border bg-muted/30">
-                <input
-                  type="checkbox"
-                  id="blocked"
-                  checked={form.blocked}
-                  onChange={e => set('blocked', e.target.checked)}
-                  className="mt-0.5 w-4 h-4 accent-rose-500"
-                />
-                <div className="flex-1">
-                  <label htmlFor="blocked" className="flex items-center gap-1.5 text-sm font-medium text-foreground cursor-pointer">
-                    <Lock className="w-3.5 h-3.5 text-rose-500" />
-                    Travado / bloqueio identificado
-                  </label>
-                  {form.blocked && (
-                    <textarea
-                      rows={2}
-                      className="mt-2 w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none"
-                      value={form.blockedReason}
-                      onChange={e => set('blockedReason', e.target.value)}
-                      placeholder="Descreva o bloqueio..."
-                    />
-                  )}
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* ── aba pontuação ── */}
-          {tab === 'score' && (
-            <>
-              <div className="flex items-center gap-4 p-4 rounded-xl border border-border bg-muted/30">
-                <div className="text-center">
-                  <p className="text-3xl font-bold text-foreground">{score}</p>
-                  <p className="text-[11px] text-muted-foreground">/ 100</p>
-                </div>
-                <div className="flex-1">
-                  <div className="h-2.5 bg-muted rounded-full overflow-hidden">
-                    <div
-                      className={cn('h-full rounded-full transition-all', score >= 70 ? 'bg-emerald-500' : score >= 40 ? 'bg-amber-400' : 'bg-rose-400')}
-                      style={{ width: `${score}%` }}
-                    />
+                {/* Bloqueio */}
+                <div className="flex items-start gap-3 p-3 rounded-lg border border-border bg-muted/30">
+                  <input
+                    type="checkbox"
+                    id="blocked"
+                    checked={form.blocked}
+                    onChange={e => set('blocked', e.target.checked)}
+                    className="mt-0.5 w-4 h-4 accent-rose-500"
+                  />
+                  <div className="flex-1">
+                    <label htmlFor="blocked" className="flex items-center gap-1.5 text-sm font-medium text-foreground cursor-pointer">
+                      <Lock className="w-3.5 h-3.5 text-rose-500" />
+                      Travado / bloqueio identificado
+                    </label>
+                    {form.blocked && (
+                      <textarea
+                        rows={2}
+                        className="mt-2 w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none"
+                        value={form.blockedReason}
+                        onChange={e => set('blockedReason', e.target.value)}
+                        placeholder="Descreva o bloqueio..."
+                      />
+                    )}
                   </div>
-                  <p className="text-xs text-muted-foreground mt-1.5">
-                    {score >= 70 ? 'Alta prioridade — cliente quente' : score >= 40 ? 'Prioridade média — manter engajamento' : 'Baixa prioridade — atenção necessária'}
-                  </p>
                 </div>
-              </div>
+              </>
+            )}
 
-              <p className="text-xs text-muted-foreground">Avalie cada dimensão de 1 (baixo) a 5 (alto). O score total é a média × 20.</p>
-
-              <div className="space-y-4">
-                {SCORE_DIMS.map(dim => {
-                  const val = form[dim.key] as number;
-                  return (
-                    <div key={dim.key as string}>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <span className="text-xs font-medium text-foreground">{dim.label}</span>
-                        <span className="text-xs text-muted-foreground">{val}/5</span>
-                      </div>
-                      <div className="flex gap-2">
-                        {[1, 2, 3, 4, 5].map(n => (
-                          <button
-                            key={n}
-                            type="button"
-                            onClick={() => set(dim.key as keyof typeof form, n as any)}
-                            className={cn(
-                              'flex-1 h-8 rounded-md border text-xs font-bold transition-colors',
-                              val >= n ? 'bg-primary text-primary-foreground border-primary' : 'bg-muted text-muted-foreground border-border hover:border-primary/50'
-                            )}
-                          >
-                            {n}
-                          </button>
-                        ))}
-                      </div>
+            {/* ── aba pontuação ── */}
+            {tab === 'score' && (
+              <>
+                <div className="flex items-center gap-4 p-4 rounded-xl border border-border bg-muted/30">
+                  <div className="text-center">
+                    <p className="text-3xl font-bold text-foreground">{score}</p>
+                    <p className="text-[11px] text-muted-foreground">/ 100</p>
+                  </div>
+                  <div className="flex-1">
+                    <div className="h-2.5 bg-muted rounded-full overflow-hidden">
+                      <div
+                        className={cn('h-full rounded-full transition-all', score >= 70 ? 'bg-emerald-500' : score >= 40 ? 'bg-amber-400' : 'bg-rose-400')}
+                        style={{ width: `${score}%` }}
+                      />
                     </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
-
-          {/* ── aba histórico ── */}
-          {tab === 'history' && (
-            <>
-              {/* Input para novo registro */}
-              <div className="flex gap-2">
-                <input
-                  className={cn(inputCls, 'flex-1')}
-                  value={contactNote}
-                  onChange={e => setContactNote(e.target.value)}
-                  placeholder="Adicionar registro..."
-                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleAddContact(); } }}
-                />
-                <button
-                  type="button"
-                  onClick={handleAddContact}
-                  disabled={!contactNote.trim()}
-                  className="flex items-center gap-1.5 px-3 h-8 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Adicionar
-                </button>
-              </div>
-
-              {/* Pendentes (ainda não salvos) */}
-              {pendingHistory.length > 0 && (
-                <div className="space-y-1">
-                  {pendingHistory.map((note, i) => (
-                    <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-md bg-amber-50 border border-amber-200">
-                      <div className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-                      <p className="flex-1 text-xs text-amber-800">{note}</p>
-                      <span className="text-[10px] text-amber-500 italic shrink-0">pendente</span>
-                      <button
-                        type="button"
-                        onClick={() => setPendingHistory(prev => prev.filter((_, j) => j !== i))}
-                        className="text-amber-400 hover:text-amber-600 transition-colors shrink-0"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    </div>
-                  ))}
+                    <p className="text-xs text-muted-foreground mt-1.5">
+                      {score >= 70 ? 'Alta prioridade — cliente quente' : score >= 40 ? 'Prioridade média — manter engajamento' : 'Baixa prioridade — atenção necessária'}
+                    </p>
+                  </div>
                 </div>
-              )}
 
-              {/* Lista de histórico salvo */}
-              {histLoading ? (
-                <div className="flex justify-center py-8">
-                  <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
-                </div>
-              ) : history.length === 0 && pendingHistory.length === 0 ? (
-                <div className="text-center py-8 text-sm text-muted-foreground">
-                  <History className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                  Nenhuma atividade registrada
-                </div>
-              ) : (
-                <div className="space-y-0 divide-y divide-border">
-                  {history.map(h => (
-                    <div key={h.id} className="flex gap-3 py-3 group">
-                      <div className="w-1.5 h-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="text-xs text-foreground leading-snug">
-                            {h.detail || (h.oldValue && h.newValue ? `${h.oldValue} → ${h.newValue}` : '')}
-                          </p>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <span className="text-[10px] text-muted-foreground">
-                              {new Date(h.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteHistory(h.id)}
-                              className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-rose-500 transition-all"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
-                          </div>
+                <p className="text-xs text-muted-foreground">Avalie cada dimensão de 1 (baixo) a 5 (alto). O score total é a média × 20.</p>
+
+                <div className="space-y-4">
+                  {SCORE_DIMS.map(dim => {
+                    const val = form[dim.key] as number;
+                    return (
+                      <div key={dim.key as string}>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="text-xs font-medium text-foreground">{dim.label}</span>
+                          <span className="text-xs text-muted-foreground">{val}/5</span>
                         </div>
-                        {h.authorName && <p className="text-[10px] text-muted-foreground/60 mt-0.5">{h.authorName}</p>}
+                        <div className="flex gap-2">
+                          {[1, 2, 3, 4, 5].map(n => (
+                            <button
+                              key={n}
+                              type="button"
+                              onClick={() => set(dim.key as keyof typeof form, n as any)}
+                              className={cn(
+                                'flex-1 h-8 rounded-md border text-xs font-bold transition-colors',
+                                val >= n ? 'bg-primary text-primary-foreground border-primary' : 'bg-muted text-muted-foreground border-border hover:border-primary/50'
+                              )}
+                            >
+                              {n}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
-              )}
-            </>
-          )}
-        </div>
+              </>
+            )}
 
-        {/* Footer */}
-        <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-border shrink-0">
-          {!isNew ? (
-            <button
-              type="button"
-              onClick={handleDelete}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700 transition-colors border border-transparent hover:border-rose-200"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              Excluir
-            </button>
-          ) : <div />}
+            {/* ── aba contatos ── */}
+            {tab === 'contatos' && (
+              <>
+                {/* Form para adicionar contato */}
+                <div className="space-y-3 p-4 rounded-lg border border-border bg-muted/20">
+                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Adicionar contato</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block text-[10px] text-muted-foreground mb-1">Nome *</label>
+                      <input
+                        className={inputCls}
+                        value={contactForm.nome}
+                        onChange={e => setContactForm(p => ({ ...p, nome: e.target.value }))}
+                        placeholder="Nome completo"
+                        onKeyDown={e => e.key === 'Enter' && handleAddContact()}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-muted-foreground mb-1">E-mail</label>
+                      <input
+                        className={inputCls}
+                        value={contactForm.email}
+                        onChange={e => setContactForm(p => ({ ...p, email: e.target.value }))}
+                        placeholder="email@empresa.com"
+                        type="email"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-muted-foreground mb-1">Área</label>
+                      <input
+                        className={inputCls}
+                        value={contactForm.area}
+                        onChange={e => setContactForm(p => ({ ...p, area: e.target.value }))}
+                        placeholder="TI, Operações..."
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddContact}
+                    className="flex items-center gap-1.5 px-3 h-8 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Adicionar contato
+                  </button>
+                </div>
 
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3 py-1.5 rounded-md border border-border text-xs text-muted-foreground hover:bg-muted transition-colors"
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={saving}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors"
-            >
-              {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-              {isNew ? 'Adicionar' : 'Salvar'}
-            </button>
+                {/* Lista de contatos */}
+                {contacts.length === 0 ? (
+                  <div className="text-center py-8 text-sm text-muted-foreground">
+                    <Users className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                    Nenhum contato cadastrado
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {contacts.map((c, i) => (
+                      <div key={i} className="flex items-center gap-3 px-3 py-2.5 rounded-md border border-border bg-background group">
+                        <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                          <span className="text-[11px] font-semibold text-primary">
+                            {c.nome.charAt(0).toUpperCase()}
+                          </span>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-foreground truncate">{c.nome}</p>
+                          <p className="text-[11px] text-muted-foreground truncate">
+                            {[c.email, c.area].filter(Boolean).join(' · ')}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveContact(i)}
+                          className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-rose-500 transition-all"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* ── aba histórico ── */}
+            {tab === 'history' && (
+              <>
+                {/* Input para novo registro */}
+                <div className="flex gap-2">
+                  <input
+                    className={cn(inputCls, 'flex-1')}
+                    value={contactNote}
+                    onChange={e => setContactNote(e.target.value)}
+                    placeholder="Adicionar registro..."
+                    onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleAddHistoryNote(); } }}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddHistoryNote}
+                    disabled={!contactNote.trim()}
+                    className="flex items-center gap-1.5 px-3 h-8 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Adicionar
+                  </button>
+                </div>
+
+                {/* Pendentes */}
+                {pendingHistory.length > 0 && (
+                  <div className="space-y-1">
+                    {pendingHistory.map((note, i) => (
+                      <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-md bg-amber-50 border border-amber-200">
+                        <div className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+                        <p className="flex-1 text-xs text-amber-800">{note}</p>
+                        <span className="text-[10px] text-amber-500 italic shrink-0">pendente</span>
+                        <button
+                          type="button"
+                          onClick={() => setPendingHistory(prev => prev.filter((_, j) => j !== i))}
+                          className="text-amber-400 hover:text-amber-600 transition-colors shrink-0"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Histórico salvo */}
+                {histLoading ? (
+                  <div className="flex justify-center py-8">
+                    <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+                  </div>
+                ) : history.length === 0 && pendingHistory.length === 0 ? (
+                  <div className="text-center py-8 text-sm text-muted-foreground">
+                    <History className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                    Nenhuma atividade registrada
+                  </div>
+                ) : (
+                  <div className="space-y-0 divide-y divide-border">
+                    {history.map(h => (
+                      <div key={h.id} className="flex gap-3 py-3 group">
+                        <div className="w-1.5 h-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-xs text-foreground leading-snug">
+                              {h.detail || (h.oldValue && h.newValue ? `${h.oldValue} → ${h.newValue}` : '')}
+                            </p>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="text-[10px] text-muted-foreground">
+                                {new Date(h.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteHistory(h.id)}
+                                className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-rose-500 transition-all"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                          {h.authorName && <p className="text-[10px] text-muted-foreground/60 mt-0.5">{h.authorName}</p>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
           </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+
+          {/* Footer */}
+          <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-border shrink-0">
+            {!isNew ? (
+              <button
+                type="button"
+                onClick={handleDelete}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700 transition-colors border border-transparent hover:border-rose-200"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Excluir
+              </button>
+            ) : <div />}
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-3 py-1.5 rounded-md border border-border text-xs text-muted-foreground hover:bg-muted transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors"
+              >
+                {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                {isNew ? 'Adicionar' : 'Salvar'}
+              </button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Viability dialog — shown after creating new card */}
+      {viabilityDialog && savedInfo && (
+        <Dialog open onOpenChange={() => handleViabilityNo()}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader>
+              <DialogTitle className="font-display text-base">Calcular viabilidade?</DialogTitle>
+            </DialogHeader>
+            <p className="text-sm text-muted-foreground">
+              Deseja calcular a viabilidade de projetos de automação para{' '}
+              <span className="font-semibold text-foreground">{savedInfo.name}</span>?
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={handleViabilityNo}
+                className="px-4 py-1.5 rounded-md border border-border text-xs text-muted-foreground hover:bg-muted transition-colors"
+              >
+                Não
+              </button>
+              <button
+                type="button"
+                onClick={handleViabilityYes}
+                className="px-4 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors"
+              >
+                Sim, calcular
+              </button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
   );
 }

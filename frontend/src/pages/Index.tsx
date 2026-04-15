@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { Bot, BrainCircuit, Code2, BookOpen } from "lucide-react";
 import {
   Select,
@@ -12,14 +13,43 @@ import RPACalculatorForm from "@/components/RPACalculatorForm";
 import AICalculatorForm from "@/components/AICalculatorForm";
 import SavedEstimatesTab from "@/components/rpa/SavedEstimatesTab";
 import AppLayout from "@/components/AppLayout";
+import { DEFAULT_RPA_INPUTS } from "@/lib/rpa-calculator";
+import { DEFAULT_AI_INPUTS } from "@/lib/ai-calculator";
+import { useAuth } from "@/context/AuthContext";
 
 type PendingEdit = { inputs: any; id: string } | null;
 
 const Index = () => {
+  const { user } = useAuth();
+  const location = useLocation();
   const [mainTab, setMainTab] = useState<string>("calc");
   const [automationType, setAutomationType] = useState<string>("");
   const [pendingRPAEdit, setPendingRPAEdit] = useState<PendingEdit>(null);
   const [pendingAIEdit, setPendingAIEdit] = useState<PendingEdit>(null);
+
+  // Handle pre-fill from pipeline navigation
+  useEffect(() => {
+    const prefill = (location.state as any)?.prefillClient;
+    if (!prefill) return;
+    const { name, technology } = prefill;
+    const responsavel = (user?.email ?? "").toLowerCase();
+    if (technology === "IA") {
+      setAutomationType("ai");
+      setPendingAIEdit({
+        inputs: { ...DEFAULT_AI_INPUTS, cliente: name, responsavel },
+        id: "",
+      });
+    } else {
+      setAutomationType("rpa");
+      setPendingRPAEdit({
+        inputs: { ...DEFAULT_RPA_INPUTS, cliente: name, responsavel },
+        id: "",
+      });
+    }
+    setMainTab("calc");
+    // Clear the state so re-renders don't re-apply
+    window.history.replaceState({}, "");
+  }, [location.state]);
 
   const handleEditFromSaved = (inputs: any, id: string) => {
     if (inputs._type === "ai") {

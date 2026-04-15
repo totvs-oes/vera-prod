@@ -46,6 +46,24 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
   })));
 });
 
+// GET /api/clients/:id — busca cliente por ID (retorna contatos)
+router.get('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
+  const id = Number(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: 'ID inválido.' }); return; }
+  const result = await pool.query(
+    'SELECT client_id AS id, client_name AS name, cnpj, contacts FROM clients WHERE client_id = $1',
+    [id]
+  );
+  if (result.rows.length === 0) { res.status(404).json({ error: 'Cliente não encontrado.' }); return; }
+  const r = result.rows[0];
+  res.json({
+    id: String(r.id),
+    name: r.name,
+    cnpj: r.cnpj ? r.cnpj.trim() : null,
+    contacts: r.contacts ?? [],
+  });
+});
+
 // GET /api/clients/cnpj/:cnpj — consulta CNPJ (banco local primeiro, depois API pública)
 router.get('/cnpj/:cnpj', async (req: AuthRequest, res: Response): Promise<void> => {
   const digits = req.params.cnpj.replace(/\D/g, '');
