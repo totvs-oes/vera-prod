@@ -56,14 +56,8 @@ export interface PipelineHistoryEntry {
 }
 
 export function calcScore(card: PipelineCard): number {
-  const sum =
-    card.scoreFinancial +
-    card.scoreOpportunities +
-    card.scoreConversion +
-    card.scoreUrgency +
-    card.scoreData +
-    card.scoreComplexity;
-  return Math.round((sum / 30) * 100);
+  const sum = card.scoreFinancial + card.scoreConversion + card.scoreUrgency;
+  return Math.round((sum / 15) * 100);
 }
 
 export function isStale(card: PipelineCard, days = 7): boolean {

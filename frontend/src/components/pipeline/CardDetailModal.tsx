@@ -46,11 +46,8 @@ const TECH_OPTIONS: { value: Technology; label: string; active: string }[] = [
 
 const SCORE_DIMS: { key: keyof PipelineCard; label: string }[] = [
   { key: 'scoreFinancial', label: 'Potencial financeiro' },
-  { key: 'scoreOpportunities', label: 'Qtd. oportunidades' },
   { key: 'scoreConversion', label: 'Prob. conversão' },
   { key: 'scoreUrgency', label: 'Urgência' },
-  { key: 'scoreData', label: 'Disponibilidade de dados' },
-  { key: 'scoreComplexity', label: 'Complexidade' },
 ];
 
 const inputCls = 'w-full h-8 rounded-md border border-border bg-background px-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring';
