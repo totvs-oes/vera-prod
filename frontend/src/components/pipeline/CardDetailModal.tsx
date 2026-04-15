@@ -1,5 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
+import { format, parseISO } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import {
   PipelineCard, PipelineColumn, PipelineHistoryEntry, PipelineClient,
@@ -13,7 +17,7 @@ import {
 import { usePipeline } from '@/context/PipelineContext';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
-import { Loader2, Trash2, Save, History, Plus, Lock, Search, ChevronDown, Check } from 'lucide-react';
+import { Loader2, Trash2, Save, History, Plus, Lock, Search, ChevronDown, Check, CalendarIcon } from 'lucide-react';
 
 interface Props {
   card: PipelineCard | null;
@@ -492,12 +496,32 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
 
               {/* Último contato */}
               <Field label="Último contato">
-                <input
-                  type="date"
-                  className={inputCls}
-                  value={form.lastContactAt ? form.lastContactAt.slice(0, 10) : ''}
-                  onChange={e => set('lastContactAt', e.target.value || null)}
-                />
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className={cn(
+                        inputCls,
+                        'flex items-center gap-2 text-left',
+                        !form.lastContactAt && 'text-muted-foreground'
+                      )}
+                    >
+                      <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
+                      {form.lastContactAt
+                        ? format(parseISO(form.lastContactAt.slice(0, 10)), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })
+                        : 'Selecionar data'}
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      locale={ptBR}
+                      selected={form.lastContactAt ? parseISO(form.lastContactAt.slice(0, 10)) : undefined}
+                      onSelect={date => set('lastContactAt', date ? format(date, 'yyyy-MM-dd') : null)}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
               </Field>
 
               {/* Próximo passo */}
