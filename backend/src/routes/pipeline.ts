@@ -1,6 +1,33 @@
 import { Router, Response } from 'express';
+import crypto from 'crypto';
 import { pool } from '../db';
 import { authenticate, requireApproved, AuthRequest } from '../middleware/auth';
+
+// Busca ou cria cliente na tabela clients, retorna client_id (bigint)
+async function resolveClientId(clientName: string, clientId?: string | null): Promise<number | null> {
+  if (clientId) {
+    const num = Number(clientId);
+    if (!isNaN(num)) return num;
+  }
+
+  const name = clientName?.trim();
+  if (!name) return null;
+
+  // Busca por nome exato (case-insensitive)
+  const existing = await pool.query(
+    'SELECT client_id FROM clients WHERE LOWER(client_name) = LOWER($1) AND is_active = true LIMIT 1',
+    [name]
+  );
+  if (existing.rows.length > 0) return Number(existing.rows[0].client_id);
+
+  // Cria novo cliente com código gerado
+  const code = 'CLI' + crypto.randomBytes(4).toString('hex').toUpperCase();
+  const created = await pool.query(
+    'INSERT INTO clients (client_name, client_code) VALUES ($1, $2) RETURNING client_id',
+    [name, code]
+  );
+  return Number(created.rows[0].client_id);
+}
 
 const router = Router();
 router.use(authenticate, requireApproved);
@@ -76,6 +103,9 @@ router.post('/cards', async (req: AuthRequest, res: Response): Promise<void> => 
     return;
   }
 
+  // Resolve (ou cria) o cliente na tabela clients
+  const resolvedClientId = await resolveClientId(clientName, clientId);
+
   // position = max + 1 na coluna
   const posResult = await pool.query(
     'SELECT COALESCE(MAX(position), -1) + 1 AS pos FROM pipeline_cards WHERE column_id = $1',
@@ -92,7 +122,7 @@ router.post('/cards', async (req: AuthRequest, res: Response): Promise<void> => 
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
      RETURNING *`,
     [
-      columnId, position, clientId || null, clientName.trim(), responsible, temperature, priority, technology,
+      columnId, position, resolvedClientId, clientName.trim(), responsible, temperature, priority, technology,
       currentStatus, blocked, blockedReason, estimatedValue,
       scoreFinancial, scoreOpportunities, scoreConversion, scoreUrgency, scoreData,
       scoreComplexity, nextStep, notes, lastContactAt || null, req.user?.id,
@@ -119,6 +149,12 @@ router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> 
 
   const r = existing.rows[0];
 
+  // Resolve (ou cria) cliente se o nome mudou ou clientId não veio
+  const nameToResolve = (clientName ?? r.client_name)?.trim();
+  const resolvedClientId = nameToResolve
+    ? await resolveClientId(nameToResolve, clientId !== undefined ? clientId : String(r.client_id))
+    : r.client_id;
+
   const result = await pool.query(
     `UPDATE pipeline_cards SET
       column_id = $1, position = $2, client_id = $3, client_name = $4, responsible = $5,
@@ -131,8 +167,8 @@ router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> 
     [
       columnId ?? r.column_id,
       position ?? r.position,
-      clientId !== undefined ? (clientId || null) : r.client_id,
-      (clientName ?? r.client_name).trim(),
+      resolvedClientId,
+      nameToResolve,
       responsible ?? r.responsible,
       temperature ?? r.temperature,
       priority ?? r.priority,
