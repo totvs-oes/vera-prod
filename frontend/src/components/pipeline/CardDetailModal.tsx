@@ -416,17 +416,13 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
                 />
               </Field>
 
-              {/* Etapa */}
-              <Field label="Etapa">
-                <select
-                  className={inputCls}
-                  value={form.columnId}
-                  onChange={e => set('columnId', e.target.value)}
-                >
-                  {columns.map(c => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
+              {/* Status */}
+              <Field label="Status atual">
+                <StatusCombobox
+                  value={form.currentStatus}
+                  onChange={v => set('currentStatus', v)}
+                  columns={columns}
+                />
               </Field>
 
               {/* Temperatura */}
@@ -488,15 +484,6 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
                   </div>
                 </Field>
               </div>
-
-              {/* Status */}
-              <Field label="Status atual">
-                <StatusCombobox
-                  value={form.currentStatus}
-                  onChange={v => set('currentStatus', v)}
-                  columns={columns}
-                />
-              </Field>
 
               {/* Valor potencial */}
               <Field label="Valor potencial">
