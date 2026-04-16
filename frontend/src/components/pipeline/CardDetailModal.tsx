@@ -228,7 +228,7 @@ function CurrencyInput({ value, onChange }: { value: number; onChange: (v: numbe
 // ── main component ────────────────────────────────────────────────────────────
 
 export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: Props) {
-  const { columns, createCard, updateCard, deleteCard } = usePipeline();
+  const { columns, cards, createCard, updateCard, deleteCard } = usePipeline();
   const { user } = useAuth();
   const navigate = useNavigate();
   const isNew = !card;
@@ -248,6 +248,9 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
   const [estimatesLoading, setEstimatesLoading] = useState(false);
   const [contactNote, setContactNote] = useState('');
   const [pendingHistory, setPendingHistory] = useState<string[]>([]);
+
+  // When isNew and user picks a client that already has a card
+  const [existingCardId, setExistingCardId] = useState<string | null>(null);
 
   // CNPJ lookup
   const [cnpj, setCnpj] = useState('');
@@ -272,6 +275,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
     setNomeFantasia(card?.nomeFantasia ?? '');
     setContacts([]);
     setContactForm({ nome: '', email: '', area: '' });
+    setExistingCardId(null);
   }, [card, defaultColumnId]);
 
   // Load contacts when editing existing card
@@ -371,7 +375,14 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
         nomeFantasia: nomeFantasia.trim() || undefined,
         contacts: contacts.length > 0 ? contacts : undefined,
       };
-      if (isNew) {
+      if (isNew && existingCardId) {
+        // Client already has a card — update it instead of creating a duplicate
+        const updated = await updateCard(existingCardId, payload);
+        if (updated) {
+          toast.success('Card atualizado');
+          onClose();
+        }
+      } else if (isNew) {
         const created = await createCard(payload);
         if (created) {
           toast.success('Cliente adicionado ao pipeline');
@@ -460,7 +471,10 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
         <DialogContent className="max-w-2xl flex flex-col p-0 gap-0" style={{ maxHeight: '90vh' }}>
           <DialogHeader className="px-5 pt-5 pb-3 border-b border-border shrink-0">
             <DialogTitle className="text-base">
-              {isNew ? (form.clientId ? 'Novo card' : 'Novo cliente') : form.clientName || 'Editar card'}
+              {isNew
+                ? (existingCardId ? `Editar Card — ${form.clientName}` : (form.clientId ? 'Novo card' : 'Novo cliente'))
+                : form.clientName || 'Editar card'
+              }
             </DialogTitle>
             {!isNew && colLabel && <p className="text-xs text-muted-foreground">{colLabel}</p>}
           </DialogHeader>
@@ -528,9 +542,24 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                           setForm(prev => ({ ...prev, clientId: id, clientName: name }));
                           if (clientCnpj) setCnpj(formatCNPJ(clientCnpj));
                           if (id) {
+                            // Check if this client already has a pipeline card
+                            const existingCard = cards.find(c => c.clientId === id);
+                            if (existingCard) {
+                              setExistingCardId(existingCard.id);
+                              setForm(prev => ({
+                                ...existingCard,
+                                responsible: existingCard.responsible || defaultResponsible,
+                              }));
+                              setNomeFantasia(existingCard.nomeFantasia ?? '');
+                            } else {
+                              setExistingCardId(null);
+                            }
                             apiGetClient(id).then(c => {
                               if (c.nomeFantasia) setNomeFantasia(c.nomeFantasia);
+                              setContacts(c.contacts ?? []);
                             }).catch(() => {});
+                          } else {
+                            setExistingCardId(null);
                           }
                         }}
                         onNameChange={name => setForm(prev => ({ ...prev, clientName: name, clientId: null }))}
