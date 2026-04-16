@@ -56,9 +56,16 @@ export function KanbanCard({ card, onClick, overlay = false }: Props) {
     >
       {/* Header */}
       <div className="flex items-start gap-2 mb-2">
-        <span className="flex-1 text-[13px] font-semibold text-foreground leading-tight line-clamp-2">
-          {card.clientName}
-        </span>
+        <div className="flex-1 min-w-0">
+          <p className="text-[13px] font-semibold text-foreground leading-tight line-clamp-2">
+            {card.clientName}
+          </p>
+          {card.nomeFantasia && (
+            <p className="text-[11px] text-muted-foreground leading-tight truncate mt-0.5">
+              {card.nomeFantasia}
+            </p>
+          )}
+        </div>
         <div className={cn('w-2.5 h-2.5 rounded-full shrink-0 mt-0.5', TEMP_DOT[card.temperature])} />
       </div>
 

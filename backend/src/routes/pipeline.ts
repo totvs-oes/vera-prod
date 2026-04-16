@@ -15,13 +15,12 @@ async function saveContacts(clientId: number, contacts: any[]): Promise<void> {
   }
 }
 
-// Salva nome_fantasia na tabela client_extra
+// Salva nome_fantasia direto na tabela clients
 async function saveNomeFantasia(clientId: number, nomeFantasia: string): Promise<void> {
   if (!nomeFantasia?.trim()) return;
   await pool.query(
-    `INSERT INTO client_extra (client_id, nome_fantasia) VALUES ($1, $2)
-     ON CONFLICT (client_id) DO UPDATE SET nome_fantasia = $2, updated_at = NOW()`,
-    [clientId, nomeFantasia.trim()]
+    `UPDATE clients SET nome_fantasia = $1 WHERE client_id = $2`,
+    [nomeFantasia.trim(), clientId]
   );
 }
 
@@ -114,6 +113,7 @@ function rowToCard(r: any) {
     notes: r.notes,
     lastContactAt: r.last_contact_at,
     fastAssessmentResponsible: r.fast_assessment_responsible ?? '',
+    nomeFantasia: r.nome_fantasia ?? '',
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -188,7 +188,10 @@ router.delete('/columns/:id', async (req: AuthRequest, res: Response): Promise<v
 
 router.get('/cards', async (_req: AuthRequest, res: Response): Promise<void> => {
   const result = await pool.query(
-    'SELECT * FROM pipeline_cards ORDER BY column_id, position ASC'
+    `SELECT pc.*, COALESCE(cl.nome_fantasia, '') AS nome_fantasia
+     FROM pipeline_cards pc
+     LEFT JOIN clients cl ON cl.client_id = pc.client_id
+     ORDER BY pc.column_id, pc.position ASC`
   );
   res.json(result.rows.map(rowToCard));
 });

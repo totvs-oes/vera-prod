@@ -35,7 +35,12 @@ function PipelineContent() {
 
   const filteredCards = useMemo(() => {
     return cards.filter(card => {
-      if (filters.search && !card.clientName.toLowerCase().includes(filters.search.toLowerCase())) return false;
+      if (filters.search) {
+        const q = filters.search.toLowerCase();
+        const matchName = card.clientName.toLowerCase().includes(q);
+        const matchFantasia = card.nomeFantasia?.toLowerCase().includes(q) ?? false;
+        if (!matchName && !matchFantasia) return false;
+      }
       if (filters.columnId && card.columnId !== filters.columnId) return false;
       if (filters.temperature && card.temperature !== filters.temperature) return false;
       if (filters.priority && card.priority !== filters.priority) return false;
