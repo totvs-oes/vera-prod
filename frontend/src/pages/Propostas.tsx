@@ -274,7 +274,7 @@ function PropostasContent() {
             <button
               type="button"
               onClick={() => handleGenerate('pdf')}
-              disabled={!!generating}
+              disabled={!!generating || selected.size === 0}
               className="flex items-center gap-2 px-4 py-2.5 rounded-md bg-rose-600 text-white text-sm font-medium hover:bg-rose-700 disabled:opacity-50 transition-colors"
             >
               {generating === 'pdf' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
@@ -284,7 +284,7 @@ function PropostasContent() {
             <button
               type="button"
               onClick={() => handleGenerate('word')}
-              disabled={!!generating}
+              disabled={!!generating || selected.size === 0}
               className="flex items-center gap-2 px-4 py-2.5 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-colors"
             >
               {generating === 'word' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileType className="w-4 h-4" />}
@@ -294,7 +294,7 @@ function PropostasContent() {
             <button
               type="button"
               onClick={() => handleGenerate('ppt')}
-              disabled={!!generating}
+              disabled={!!generating || selected.size === 0}
               className="flex items-center gap-2 px-4 py-2.5 rounded-md bg-orange-500 text-white text-sm font-medium hover:bg-orange-600 disabled:opacity-50 transition-colors"
             >
               {generating === 'ppt' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Presentation className="w-4 h-4" />}
