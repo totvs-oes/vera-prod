@@ -6,8 +6,9 @@ import { IndicatorsBar } from '@/components/pipeline/IndicatorsBar';
 import { PipelineFilters, FilterState } from '@/components/pipeline/PipelineFilters';
 import { CardDetailModal } from '@/components/pipeline/CardDetailModal';
 import { ColumnManagerModal } from '@/components/pipeline/ColumnManagerModal';
-import { PipelineCard } from '@/types/pipeline';
-import { Loader2, Plus, Columns } from 'lucide-react';
+import { PipelineCard, PipelineColumn, TEMP_LABELS, PRIORITY_LABELS, calcScore } from '@/types/pipeline';
+import { Loader2, Plus, Columns, Download } from 'lucide-react';
+import * as XLSX from 'xlsx';
 
 function PipelineContent() {
   const { columns, cards, loading, moveCard, setCards } = usePipeline();
@@ -54,6 +55,54 @@ function PipelineContent() {
 
   const hiddenCount = columns.filter(c => c.hidden).length;
 
+  const handleExport = () => {
+    const colMap = new Map<string, PipelineColumn>(columns.map(c => [c.id, c]));
+
+    const rows = filteredCards
+      .slice()
+      .sort((a, b) => {
+        const colA = colMap.get(a.columnId)?.position ?? 999;
+        const colB = colMap.get(b.columnId)?.position ?? 999;
+        return colA !== colB ? colA - colB : a.position - b.position;
+      })
+      .map(card => ({
+        'Coluna':               colMap.get(card.columnId)?.name ?? '',
+        'Cliente':              card.clientName,
+        'Responsável':          card.responsible,
+        'Tecnologia':           card.technology,
+        'Temperatura':          TEMP_LABELS[card.temperature] ?? card.temperature,
+        'Prioridade':           PRIORITY_LABELS[card.priority] ?? card.priority,
+        'Score (%)':            calcScore(card),
+        'Valor Estimado (R$)':  card.estimatedValue,
+        'Status Atual':         card.currentStatus,
+        'Próximo Passo':        card.nextStep,
+        'Bloqueado':            card.blocked ? 'Sim' : 'Não',
+        'Motivo Bloqueio':      card.blockedReason,
+        'Último Contato':       card.lastContactAt
+          ? new Date(card.lastContactAt).toLocaleDateString('pt-BR')
+          : '',
+        'Criado em':            new Date(card.createdAt).toLocaleDateString('pt-BR'),
+        'Atualizado em':        new Date(card.updatedAt).toLocaleDateString('pt-BR'),
+        'Notas':                card.notes,
+      }));
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+
+    // Column widths
+    ws['!cols'] = [
+      { wch: 20 }, { wch: 30 }, { wch: 20 }, { wch: 10 }, { wch: 12 },
+      { wch: 12 }, { wch: 10 }, { wch: 18 }, { wch: 30 }, { wch: 30 },
+      { wch: 10 }, { wch: 30 }, { wch: 15 }, { wch: 14 }, { wch: 14 },
+      { wch: 40 },
+    ];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Pipeline');
+
+    const date = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(wb, `pipeline_${date}.xlsx`);
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -71,6 +120,14 @@ function PipelineContent() {
           <p className="text-xs text-muted-foreground mt-0.5">Gestão visual de clientes por etapa</p>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            onClick={handleExport}
+            title={`Exportar ${filteredCards.length} card(s) para Excel`}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Exportar
+          </button>
           <button
             onClick={() => setColumnManager(true)}
             className="relative flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"

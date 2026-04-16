@@ -19,7 +19,7 @@ import {
 import AppLayout from "@/components/AppLayout";
 import { apiGetEstimates, apiUpdateEstimate } from "@/lib/api";
 import { exportAIBatchToCSV } from "@/lib/export-utils";
-import { calculateRPA } from "@/lib/rpa-calculator";
+import { calculateRPA, FREQUENCIA_OPTIONS } from "@/lib/rpa-calculator";
 import { calculateAI } from "@/lib/ai-calculator";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/hooks/use-toast";
@@ -113,6 +113,7 @@ const CustomTooltip = ({ active, payload }: any) => {
       <p className="font-display font-semibold text-foreground">{d.label}</p>
       <p className="text-muted-foreground">{d.type === "ai" ? "LYNN - IA" : "RPA"}</p>
       <p>Esforço: <span className="text-foreground font-semibold">{d.x}h</span></p>
+      <p>Sustentação: <span className="text-foreground font-semibold">{typeof d.horasSustentacao === "number" ? `${d.horasSustentacao}h` : "—"}</span></p>
       <p>Retorno Anual: <span className="text-foreground font-semibold">{fmtR(d.y)}</span></p>
       <p>Payback: <span className="font-semibold" style={{ color: d.color }}>{d.payback.toFixed(1)} meses</span></p>
     </div>
@@ -216,7 +217,9 @@ const ClientAnalysis = () => {
     const totalRetrabalho = items.reduce((s, e) => s + e.results.custoRetrabalho, 0);
     const roiTotal = totalInvestment > 0 ? ((totalAnual - totalInvestment) / totalInvestment) * 100 : 0;
     const avgPayback = items.length > 0 ? items.reduce((s, e) => s + e.results.paybackEstimado, 0) / items.length : 0;
-    return { totalHoras, totalInvestment, totalAnual, totalMensal, totalFteAsIs, totalFteToBe, totalRetrabalho, roiTotal, avgPayback, count: items.length };
+    const totalSustentacao = items.reduce((s, e) => s + (typeof e.results.horasSustentacao === "number" ? e.results.horasSustentacao : 0), 0);
+    const avgPctSustentacao = items.length > 0 ? items.reduce((s, e) => s + e.inputs.percentualSustentacao, 0) / items.length : 0;
+    return { totalHoras, totalInvestment, totalAnual, totalMensal, totalFteAsIs, totalFteToBe, totalRetrabalho, roiTotal, avgPayback, totalSustentacao, avgPctSustentacao, count: items.length };
   }, [enriched, selected]);
 
   // scatter chart data
@@ -234,6 +237,7 @@ const ClientAnalysis = () => {
           color: paybackColor(e.results.paybackEstimado),
           payback: e.results.paybackEstimado,
           horas: e.results.propostaHoras,
+          horasSustentacao: e.results.horasSustentacao,
           r,
         };
       });
@@ -253,9 +257,12 @@ const ClientAnalysis = () => {
         case "retorno":     av = a.results.beneficiosAnuais; bv = b.results.beneficiosAnuais; break;
         case "roi":         av = a.roi; bv = b.roi; break;
         case "payback":     av = a.results.paybackEstimado; bv = b.results.paybackEstimado; break;
-        case "fteasis":     av = a.results.fteInvestido; bv = b.results.fteInvestido; break;
-        case "ftetobe":     av = a.fteToBe; bv = b.fteToBe; break;
-        case "retrabalho":  av = a.results.custoRetrabalho; bv = b.results.custoRetrabalho; break;
+        case "fteasis":       av = a.results.fteInvestido; bv = b.results.fteInvestido; break;
+        case "ftetobe":       av = a.fteToBe; bv = b.fteToBe; break;
+        case "retrabalho":    av = a.results.custoRetrabalho; bv = b.results.custoRetrabalho; break;
+        case "sustentacao":   av = typeof a.results.horasSustentacao === "number" ? a.results.horasSustentacao : -1; bv = typeof b.results.horasSustentacao === "number" ? b.results.horasSustentacao : -1; break;
+        case "pctsustentacao":av = a.inputs.percentualSustentacao; bv = b.inputs.percentualSustentacao; break;
+        case "frequencia":    av = a.inputs.frequencia ?? ""; bv = b.inputs.frequencia ?? ""; break;
       }
       if (typeof av === "string") return sortDir === "asc" ? av.localeCompare(bv as string) : (bv as string).localeCompare(av);
       return sortDir === "asc" ? (av as number) - (bv as number) : (bv as number) - (av as number);
@@ -482,21 +489,24 @@ const ClientAnalysis = () => {
                     </Button>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
+                    <table className="min-w-max w-full text-xs">
                       <thead>
                         <tr className="border-b border-border text-muted-foreground font-display uppercase tracking-wider">
                           {([
-                            { key: "nome",      label: "Nome",               align: "left"  },
-                            { key: "tipo",      label: "Tipo",               align: "left"  },
-                            { key: "horas",     label: "Horas",              align: "right" },
-                            { key: "recorrente",label: "Val. Recorrente/Mês",align: "right" },
-                            { key: "anual",     label: "Recorrência Anual",  align: "right" },
-                            { key: "retorno",   label: "Retorno Anual",      align: "right" },
-                            { key: "roi",       label: "ROI %",              align: "right" },
-                            { key: "payback",   label: "Payback",            align: "right" },
-                            { key: "fteasis",   label: "FTE As Is",          align: "right" },
-                            { key: "ftetobe",   label: "FTE To Be",          align: "right" },
-                            { key: "retrabalho",label: "Retrabalho",         align: "right" },
+                            { key: "nome",          label: "Nome",               align: "left"  },
+                            { key: "tipo",          label: "Tipo",               align: "left"  },
+                            { key: "frequencia",    label: "Frequência",         align: "left"  },
+                            { key: "horas",         label: "Horas",              align: "right" },
+                            { key: "sustentacao",   label: "Hrs Sustentação",    align: "right" },
+                            { key: "pctsustentacao",label: "% Sustentação",      align: "right" },
+                            { key: "recorrente",    label: "Val. Recorrente/Mês",align: "right" },
+                            { key: "anual",         label: "Recorrência Anual",  align: "right" },
+                            { key: "retorno",       label: "Retorno Anual",      align: "right" },
+                            { key: "roi",           label: "ROI %",              align: "right" },
+                            { key: "payback",       label: "Payback",            align: "right" },
+                            { key: "fteasis",       label: "FTE As Is",          align: "right" },
+                            { key: "ftetobe",       label: "FTE To Be",          align: "right" },
+                            { key: "retrabalho",    label: "Retrabalho",         align: "right" },
                           ] as { key: string; label: string; align: "left" | "right" }[]).map(({ key, label, align }) => {
                             const Icon = sortCol === key ? (sortDir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
                             return (
@@ -532,7 +542,14 @@ const ClientAnalysis = () => {
                                   {row.type === "ai" ? "IA" : "RPA"}
                                 </Badge>
                               </td>
+                              <td className="py-2 pr-4 whitespace-nowrap">
+                                {FREQUENCIA_OPTIONS.find(f => f.value === inputs.frequencia)?.label || inputs.frequencia || "—"}
+                              </td>
                               <td className="py-2 pr-4 text-right">{fmt(horas)}h</td>
+                              <td className="py-2 pr-4 text-right">
+                                {typeof results.horasSustentacao === "number" ? `${results.horasSustentacao}h` : "—"}
+                              </td>
+                              <td className="py-2 pr-4 text-right">{inputs.percentualSustentacao}%</td>
                               <td className="py-2 pr-4 text-right">
                                 <div className="flex items-center justify-end gap-1">
                                   {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
@@ -570,7 +587,10 @@ const ClientAnalysis = () => {
                       <tfoot>
                         <tr className="border-t-2 border-border font-bold text-foreground">
                           <td className="py-2 pr-4" colSpan={2}>Total selecionados</td>
+                          <td className="py-2 pr-4 text-muted-foreground">—</td>
                           <td className="py-2 pr-4 text-right">{fmt(agg.totalHoras)}h</td>
+                          <td className="py-2 pr-4 text-right">{fmt(agg.totalSustentacao)}h</td>
+                          <td className="py-2 pr-4 text-right text-muted-foreground">{agg.avgPctSustentacao.toFixed(1)}% <span className="text-[10px] font-normal">(média)</span></td>
                           <td className="py-2 pr-4 text-right text-muted-foreground">—</td>
                           <td className="py-2 pr-4 text-right">{fmtR(agg.totalInvestment)}</td>
                           <td className="py-2 pr-4 text-right text-green-400">{fmtR(agg.totalAnual)}</td>
