@@ -120,18 +120,67 @@ function rowToCard(r: any) {
 
 // ── columns ──────────────────────────────────────────────────────────────────
 
-router.get('/columns', async (_req: AuthRequest, res: Response): Promise<void> => {
-  const result = await pool.query(
-    'SELECT * FROM pipeline_columns ORDER BY position ASC'
-  );
-  res.json(result.rows.map(r => ({
+function rowToColumn(r: any) {
+  return {
     id: r.id,
     name: r.name,
     description: r.description,
     position: r.position,
     color: r.color,
     isDefault: r.is_default,
-  })));
+    hidden: r.hidden ?? false,
+  };
+}
+
+router.get('/columns', async (_req: AuthRequest, res: Response): Promise<void> => {
+  const result = await pool.query('SELECT * FROM pipeline_columns ORDER BY position ASC');
+  res.json(result.rows.map(rowToColumn));
+});
+
+router.post('/columns', async (req: AuthRequest, res: Response): Promise<void> => {
+  const { name, color = '#6366f1', description = '' } = req.body;
+  if (!name?.trim()) { res.status(400).json({ error: 'Nome é obrigatório.' }); return; }
+  const posRes = await pool.query('SELECT COALESCE(MAX(position), -1) + 1 AS pos FROM pipeline_columns');
+  const position = posRes.rows[0].pos;
+  const result = await pool.query(
+    `INSERT INTO pipeline_columns (name, description, position, color)
+     VALUES ($1, $2, $3, $4) RETURNING *`,
+    [name.trim(), description, position, color]
+  );
+  res.status(201).json(rowToColumn(result.rows[0]));
+});
+
+router.put('/columns/:id', async (req: AuthRequest, res: Response): Promise<void> => {
+  const { id } = req.params;
+  const { name, color, description, hidden, position } = req.body;
+  const existing = await pool.query('SELECT * FROM pipeline_columns WHERE id = $1', [id]);
+  if (existing.rows.length === 0) { res.status(404).json({ error: 'Coluna não encontrada.' }); return; }
+  const r = existing.rows[0];
+  const result = await pool.query(
+    `UPDATE pipeline_columns SET
+       name = $1, color = $2, description = $3, hidden = $4, position = $5
+     WHERE id = $6 RETURNING *`,
+    [
+      name ?? r.name,
+      color ?? r.color,
+      description ?? r.description,
+      hidden !== undefined ? hidden : r.hidden,
+      position ?? r.position,
+      id,
+    ]
+  );
+  res.json(rowToColumn(result.rows[0]));
+});
+
+router.delete('/columns/:id', async (req: AuthRequest, res: Response): Promise<void> => {
+  const { id } = req.params;
+  const cardCount = await pool.query('SELECT COUNT(*) FROM pipeline_cards WHERE column_id = $1', [id]);
+  if (Number(cardCount.rows[0].count) > 0) {
+    res.status(400).json({ error: 'Não é possível excluir uma coluna com cards. Mova os cards primeiro.' });
+    return;
+  }
+  await pool.query('DELETE FROM pipeline_columns WHERE id = $1', [id]);
+  res.json({ ok: true });
 });
 
 // ── cards ────────────────────────────────────────────────────────────────────

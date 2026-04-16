@@ -5,8 +5,9 @@ import { KanbanBoard } from '@/components/pipeline/KanbanBoard';
 import { IndicatorsBar } from '@/components/pipeline/IndicatorsBar';
 import { PipelineFilters, FilterState } from '@/components/pipeline/PipelineFilters';
 import { CardDetailModal } from '@/components/pipeline/CardDetailModal';
+import { ColumnManagerModal } from '@/components/pipeline/ColumnManagerModal';
 import { PipelineCard } from '@/types/pipeline';
-import { Loader2, Plus } from 'lucide-react';
+import { Loader2, Plus, Columns } from 'lucide-react';
 
 function PipelineContent() {
   const { columns, cards, loading, moveCard, setCards } = usePipeline();
@@ -20,8 +21,11 @@ function PipelineContent() {
     responsible: '',
   });
 
-  const [selectedCard, setSelectedCard] = useState<PipelineCard | null | undefined>(undefined); // undefined = closed, null = new
+  const [selectedCard, setSelectedCard] = useState<PipelineCard | null | undefined>(undefined);
   const [newCardColumnId, setNewCardColumnId] = useState<string>('');
+  const [columnManager, setColumnManager] = useState(false);
+
+  const visibleColumns = useMemo(() => columns.filter(c => !c.hidden), [columns]);
 
   const responsibles = useMemo(
     () => [...new Set(cards.map(c => c.responsible).filter(Boolean))].sort(),
@@ -45,14 +49,10 @@ function PipelineContent() {
     setSelectedCard(null);
   };
 
-  const handleCardClick = (card: PipelineCard) => {
-    setSelectedCard(card);
-  };
+  const handleCardClick = (card: PipelineCard) => setSelectedCard(card);
+  const handleCloseModal = () => { setSelectedCard(undefined); setNewCardColumnId(''); };
 
-  const handleCloseModal = () => {
-    setSelectedCard(undefined);
-    setNewCardColumnId('');
-  };
+  const hiddenCount = columns.filter(c => c.hidden).length;
 
   if (loading) {
     return (
@@ -70,18 +70,32 @@ function PipelineContent() {
           <h1 className="text-xl font-bold text-foreground">Pipeline</h1>
           <p className="text-xs text-muted-foreground mt-0.5">Gestão visual de clientes por etapa</p>
         </div>
-        <button
-          onClick={() => handleAddCard(columns[0]?.id ?? '')}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          Novo cliente
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setColumnManager(true)}
+            className="relative flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          >
+            <Columns className="w-3.5 h-3.5" />
+            Colunas
+            {hiddenCount > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 flex items-center justify-center w-4 h-4 rounded-full bg-amber-400 text-[9px] font-bold text-white">
+                {hiddenCount}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={() => handleAddCard(visibleColumns[0]?.id ?? columns[0]?.id ?? '')}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Novo cliente
+          </button>
+        </div>
       </div>
 
       {/* Indicators */}
       <div className="shrink-0">
-        <IndicatorsBar columns={columns} cards={cards} />
+        <IndicatorsBar columns={visibleColumns} cards={cards} />
       </div>
 
       {/* Filters */}
@@ -89,15 +103,15 @@ function PipelineContent() {
         <PipelineFilters
           filters={filters}
           onChange={setFilters}
-          columns={columns}
+          columns={visibleColumns}
           responsibles={responsibles}
         />
       </div>
 
-      {/* Board */}
+      {/* Board — só colunas visíveis */}
       <div className="flex-1 min-h-0">
         <KanbanBoard
-          columns={columns}
+          columns={visibleColumns}
           cards={filteredCards}
           onMove={moveCard}
           onAddCard={handleAddCard}
@@ -106,14 +120,15 @@ function PipelineContent() {
         />
       </div>
 
-      {/* Modal */}
       {selectedCard !== undefined && (
         <CardDetailModal
           card={selectedCard}
-          defaultColumnId={newCardColumnId || columns[0]?.id}
+          defaultColumnId={newCardColumnId || visibleColumns[0]?.id || columns[0]?.id}
           onClose={handleCloseModal}
         />
       )}
+
+      <ColumnManagerModal open={columnManager} onOpenChange={setColumnManager} />
     </div>
   );
 }

@@ -295,6 +295,43 @@ export async function apiUpdatePipelineCard(id: string, data: Record<string, unk
   return res.json();
 }
 
+export async function apiCreatePipelineColumn(data: { name: string; color?: string; description?: string }): Promise<any> {
+  const res = await fetch(apiUrl('/api/pipeline/columns'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao criar coluna');
+  }
+  return res.json();
+}
+
+export async function apiUpdatePipelineColumn(id: string, data: Record<string, unknown>): Promise<any> {
+  const res = await fetch(apiUrl(`/api/pipeline/columns/${id}`), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao atualizar coluna');
+  }
+  return res.json();
+}
+
+export async function apiDeletePipelineColumn(id: string): Promise<void> {
+  const res = await fetch(apiUrl(`/api/pipeline/columns/${id}`), {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao excluir coluna');
+  }
+}
+
 export async function apiDeletePipelineCard(id: string): Promise<void> {
   const res = await fetch(apiUrl(`/api/pipeline/cards/${id}`), {
     method: 'DELETE',

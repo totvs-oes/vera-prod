@@ -6,6 +6,9 @@ import {
   apiCreatePipelineCard,
   apiUpdatePipelineCard,
   apiDeletePipelineCard,
+  apiCreatePipelineColumn,
+  apiUpdatePipelineColumn,
+  apiDeletePipelineColumn,
 } from '@/lib/api';
 import { toast } from 'sonner';
 
@@ -18,8 +21,11 @@ interface PipelineContextType {
   updateCard: (id: string, data: Partial<PipelineCard>) => Promise<PipelineCard | null>;
   moveCard: (cardId: string, newColumnId: string, newPosition: number) => Promise<void>;
   deleteCard: (id: string) => Promise<void>;
-  // optimistic
+  createColumn: (data: { name: string; color?: string }) => Promise<PipelineColumn | null>;
+  updateColumn: (id: string, data: Partial<PipelineColumn>) => Promise<void>;
+  deleteColumn: (id: string) => Promise<boolean>;
   setCards: React.Dispatch<React.SetStateAction<PipelineCard[]>>;
+  setColumns: React.Dispatch<React.SetStateAction<PipelineColumn[]>>;
 }
 
 const PipelineContext = createContext<PipelineContextType | null>(null);
@@ -66,7 +72,6 @@ export function PipelineProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const moveCard = useCallback(async (cardId: string, newColumnId: string, newPosition: number) => {
-    // Optimistic update
     setCards(prev => {
       const card = prev.find(c => c.id === cardId);
       if (!card) return prev;
@@ -93,8 +98,46 @@ export function PipelineProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const createColumn = useCallback(async (data: { name: string; color?: string }): Promise<PipelineColumn | null> => {
+    try {
+      const col = await apiCreatePipelineColumn(data);
+      setColumns(prev => [...prev, col]);
+      toast.success(`Coluna "${col.name}" criada`);
+      return col;
+    } catch (err: any) {
+      toast.error(err?.message ?? 'Erro ao criar coluna');
+      return null;
+    }
+  }, []);
+
+  const updateColumn = useCallback(async (id: string, data: Partial<PipelineColumn>) => {
+    try {
+      const updated = await apiUpdatePipelineColumn(id, data as Record<string, unknown>);
+      setColumns(prev => prev.map(c => (c.id === id ? updated : c)));
+    } catch (err: any) {
+      toast.error(err?.message ?? 'Erro ao atualizar coluna');
+    }
+  }, []);
+
+  const deleteColumn = useCallback(async (id: string): Promise<boolean> => {
+    try {
+      await apiDeletePipelineColumn(id);
+      setColumns(prev => prev.filter(c => c.id !== id));
+      toast.success('Coluna excluída');
+      return true;
+    } catch (err: any) {
+      toast.error(err?.message ?? 'Erro ao excluir coluna');
+      return false;
+    }
+  }, []);
+
   return (
-    <PipelineContext.Provider value={{ columns, cards, loading, refresh, createCard, updateCard, moveCard, deleteCard, setCards }}>
+    <PipelineContext.Provider value={{
+      columns, cards, loading, refresh,
+      createCard, updateCard, moveCard, deleteCard,
+      createColumn, updateColumn, deleteColumn,
+      setCards, setColumns,
+    }}>
       {children}
     </PipelineContext.Provider>
   );

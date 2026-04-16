@@ -473,7 +473,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
               <>
                 {/* CNPJ lookup — apenas no cadastro */}
                 {isNew && (
-                  <Field label="CNPJ (opcional) 1">
+                  <Field label="CNPJ (opcional)">
                     <div className="flex gap-2">
                       <input
                         className={cn(inputCls, 'flex-1')}

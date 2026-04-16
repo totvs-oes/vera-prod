@@ -9,6 +9,7 @@ export interface PipelineColumn {
   position: number;
   color: string;
   isDefault: boolean;
+  hidden: boolean;
 }
 
 export interface PipelineClient {
