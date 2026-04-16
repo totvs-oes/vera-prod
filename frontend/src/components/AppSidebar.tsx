@@ -96,7 +96,6 @@ const AppSidebar = () => {
       <nav className="flex-1 py-3 px-2 space-y-0.5 overflow-y-auto">
         <>
           <NavItem to="/pipeline" icon={Kanban} label="Pipeline" collapsed={collapsed} />
-          <NavItem to="/propostas" icon={FileOutput} label="Propostas" collapsed={collapsed} />
         </>
         {navItems.map((item) => (
           <NavItem key={item.to} {...item} collapsed={collapsed} />
@@ -111,6 +110,7 @@ const AppSidebar = () => {
               label="Business Case"
               collapsed={collapsed}
             />
+            <NavItem to="/propostas" icon={FileOutput} label="Propostas" collapsed={collapsed} />
             <NavItem
               to="/cadastros"
               icon={ClipboardList}
