@@ -1,31 +1,9 @@
 import { Router, Response } from 'express';
-import https from 'https';
-import http from 'http';
 import { pool } from '../db';
 import { authenticate, requireApproved, AuthRequest } from '../middleware/auth';
 
 const router = Router();
 router.use(authenticate, requireApproved);
-
-function httpGet(url: string): Promise<{ status: number; body: string }> {
-  return new Promise((resolve, reject) => {
-    const parsed = new URL(url);
-    const lib = parsed.protocol === 'https:' ? https : http;
-    lib.get(
-      {
-        hostname: parsed.hostname,
-        port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
-        path: parsed.pathname + parsed.search,
-        headers: { 'User-Agent': 'calculadora-viabilidade/1.0' },
-      },
-      (res) => {
-        let data = '';
-        res.on('data', (chunk) => { data += chunk; });
-        res.on('end', () => resolve({ status: res.statusCode ?? 0, body: data }));
-      }
-    ).on('error', reject);
-  });
-}
 
 // GET /api/clients?q=termo — busca por nome ou CNPJ
 router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
@@ -83,7 +61,6 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
   const r = result.rows[0];
   const newId = Number(r.id);
 
-  // Salva nome_fantasia
   if (cleanNomeFantasia) {
     await pool.query(
       'INSERT INTO client_extra (client_id, nome_fantasia) VALUES ($1, $2) ON CONFLICT (client_id) DO UPDATE SET nome_fantasia = $2, updated_at = NOW()',
@@ -91,7 +68,6 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
     );
   }
 
-  // Salva contatos
   if (Array.isArray(contacts) && contacts.length > 0) {
     for (const c of contacts) {
       if (!c?.nome?.trim()) continue;
@@ -103,6 +79,62 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
   }
 
   res.status(201).json({ id: String(newId), name: r.name, cnpj: r.cnpj?.trim() ?? null, nomeFantasia: cleanNomeFantasia || null });
+});
+
+// GET /api/clients/cnpj/:cnpj — consulta CNPJ (banco local primeiro, depois BrasilAPI)
+// IMPORTANTE: esta rota deve ficar ANTES de /:id para não ser interceptada pelo param genérico
+router.get('/cnpj/:cnpj', async (req: AuthRequest, res: Response): Promise<void> => {
+  const digits = req.params.cnpj.replace(/\D/g, '');
+  if (digits.length !== 14) {
+    res.status(400).json({ error: 'CNPJ inválido. Informe 14 dígitos.' });
+    return;
+  }
+
+  // Verifica se já existe na tabela local
+  const existing = await pool.query(
+    'SELECT client_id AS id, client_name AS name, cnpj FROM clients WHERE cnpj = $1 AND is_active = true',
+    [digits]
+  );
+  if (existing.rows.length > 0) {
+    const r = existing.rows[0];
+    res.json({ id: String(r.id), name: r.name, cnpj: r.cnpj?.trim() ?? digits, cached: true });
+    return;
+  }
+
+  // Consulta BrasilAPI
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+
+    const response = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${digits}`, {
+      headers: { 'User-Agent': 'calculadora-viabilidade/1.0' },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+
+    if (!response.ok) {
+      res.status(404).json({ error: 'CNPJ não encontrado na base pública.' });
+      return;
+    }
+
+    const data = await response.json() as any;
+    const razaoSocial: string = data.razao_social?.trim() ?? '';
+    const nomeFantasia: string = data.nome_fantasia?.trim() ?? '';
+    const name = razaoSocial || nomeFantasia;
+
+    if (!name) {
+      res.status(404).json({ error: 'Razão social não encontrada.' });
+      return;
+    }
+
+    res.json({ cnpj: digits, name, razaoSocial, nomeFantasia });
+  } catch (err: any) {
+    console.error('[clients] cnpj lookup error', err?.message);
+    const msg = err?.name === 'AbortError'
+      ? 'Tempo limite excedido ao consultar CNPJ.'
+      : 'Erro ao consultar CNPJ. Tente novamente.';
+    res.status(502).json({ error: msg });
+  }
 });
 
 // GET /api/clients/:id — busca cliente por ID (retorna contatos)
@@ -128,51 +160,6 @@ router.get('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
     nomeFantasia: r.nome_fantasia || null,
     contacts: contactsRes.rows,
   });
-});
-
-// GET /api/clients/cnpj/:cnpj — consulta CNPJ (banco local primeiro, depois API pública)
-router.get('/cnpj/:cnpj', async (req: AuthRequest, res: Response): Promise<void> => {
-  const digits = req.params.cnpj.replace(/\D/g, '');
-  if (digits.length !== 14) {
-    res.status(400).json({ error: 'CNPJ inválido. Informe 14 dígitos.' });
-    return;
-  }
-
-  // Verifica se já existe na tabela local
-  const existing = await pool.query(
-    'SELECT client_id AS id, client_name AS name, cnpj FROM clients WHERE cnpj = $1 AND is_active = true',
-    [digits]
-  );
-  if (existing.rows.length > 0) {
-    const r = existing.rows[0];
-    res.json({ id: String(r.id), name: r.name, cnpj: r.cnpj?.trim() ?? digits, cached: true });
-    return;
-  }
-
-  // Consulta API pública
-  try {
-    const response = await httpGet(`https://brasilapi.com.br/api/cnpj/v1/${digits}`);
-    if (response.status !== 200) {
-      res.status(404).json({ error: 'CNPJ não encontrado na base pública.' });
-      return;
-    }
-    const data = JSON.parse(response.body);
-    const name: string = (data.nome_fantasia?.trim() || data.razao_social?.trim()) ?? '';
-    if (!name) {
-      res.status(404).json({ error: 'Razão social não encontrada.' });
-      return;
-    }
-
-    res.json({
-      cnpj: digits,
-      name,
-      razaoSocial: data.razao_social ?? '',
-      nomeFantasia: data.nome_fantasia ?? '',
-    });
-  } catch (err) {
-    console.error('[clients] cnpj lookup error', err);
-    res.status(502).json({ error: 'Erro ao consultar CNPJ. Tente novamente.' });
-  }
 });
 
 export default router;
