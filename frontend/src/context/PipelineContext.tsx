@@ -80,12 +80,22 @@ export function PipelineProvider({ children }: { children: ReactNode }) {
       return [...rest, updated];
     });
     try {
-      await apiUpdatePipelineCard(cardId, { columnId: newColumnId, position: newPosition });
+      const colName = columns.find(c => c.id === newColumnId)?.name ?? '';
+      await apiUpdatePipelineCard(cardId, {
+        columnId: newColumnId,
+        position: newPosition,
+        ...(colName ? { currentStatus: colName } : {}),
+      });
+      if (colName) {
+        setCards(prev => prev.map(c =>
+          c.id === cardId ? { ...c, currentStatus: colName } : c
+        ));
+      }
     } catch {
       toast.error('Erro ao mover card');
       refresh();
     }
-  }, [refresh]);
+  }, [refresh, columns]);
 
   const deleteCard = useCallback(async (id: string) => {
     if (!confirm('Excluir este cliente do pipeline?')) return;
