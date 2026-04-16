@@ -144,6 +144,8 @@ const ClientAnalysis = () => {
   const [selectedCliente, setSelectedCliente] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [recorrenteDisplay, setRecorrenteDisplay] = useState<Record<string, string>>({});
+  const [sustentacaoDisplay, setSustentacaoDisplay] = useState<Record<string, string>>({});
+  const [margemDisplay, setMargemDisplay] = useState<Record<string, string>>({});
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
   const [sortCol, setSortCol] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -195,7 +197,11 @@ const ClientAnalysis = () => {
       const inputs = dbRowToInputs(row);
       const overrideStr = recorrenteDisplay[row.id];
       const custoRecorrente = overrideStr !== undefined ? (Number(overrideStr) || 0) : inputs.custoMedioRPA;
-      const modifiedInputs = { ...inputs, custoMedioRPA: custoRecorrente };
+      const sustentacaoStr = sustentacaoDisplay[row.id];
+      const percentualSustentacao = sustentacaoStr !== undefined ? (Number(sustentacaoStr) || 0) : inputs.percentualSustentacao;
+      const margemStr = margemDisplay[row.id];
+      const margemPercentual = margemStr !== undefined ? (Number(margemStr) || 0) : inputs.margemPercentual;
+      const modifiedInputs = { ...inputs, custoMedioRPA: custoRecorrente, percentualSustentacao, margemPercentual };
       const results = row.type === "ai" ? calculateAI(modifiedInputs) : calculateRPA(modifiedInputs);
       const horas = typeof results.propostaHoras === "number" ? results.propostaHoras : 0;
       const investimentoAnual = custoRecorrente * 12;
@@ -219,7 +225,8 @@ const ClientAnalysis = () => {
     const avgPayback = items.length > 0 ? items.reduce((s, e) => s + e.results.paybackEstimado, 0) / items.length : 0;
     const totalSustentacao = items.reduce((s, e) => s + (typeof e.results.horasSustentacao === "number" ? e.results.horasSustentacao : 0), 0);
     const avgPctSustentacao = items.length > 0 ? items.reduce((s, e) => s + e.inputs.percentualSustentacao, 0) / items.length : 0;
-    return { totalHoras, totalInvestment, totalAnual, totalMensal, totalFteAsIs, totalFteToBe, totalRetrabalho, roiTotal, avgPayback, totalSustentacao, avgPctSustentacao, count: items.length };
+    const avgMargem = items.length > 0 ? items.reduce((s, e) => s + e.inputs.margemPercentual, 0) / items.length : 0;
+    return { totalHoras, totalInvestment, totalAnual, totalMensal, totalFteAsIs, totalFteToBe, totalRetrabalho, roiTotal, avgPayback, totalSustentacao, avgPctSustentacao, avgMargem, count: items.length };
   }, [enriched, selected]);
 
   // scatter chart data
@@ -262,6 +269,7 @@ const ClientAnalysis = () => {
         case "retrabalho":    av = a.results.custoRetrabalho; bv = b.results.custoRetrabalho; break;
         case "sustentacao":   av = typeof a.results.horasSustentacao === "number" ? a.results.horasSustentacao : -1; bv = typeof b.results.horasSustentacao === "number" ? b.results.horasSustentacao : -1; break;
         case "pctsustentacao":av = a.inputs.percentualSustentacao; bv = b.inputs.percentualSustentacao; break;
+        case "margem":        av = a.inputs.margemPercentual; bv = b.inputs.margemPercentual; break;
         case "frequencia":    av = a.inputs.frequencia ?? ""; bv = b.inputs.frequencia ?? ""; break;
       }
       if (typeof av === "string") return sortDir === "asc" ? av.localeCompare(bv as string) : (bv as string).localeCompare(av);
@@ -274,6 +282,38 @@ const ClientAnalysis = () => {
       .filter((e) => selected.has(e.row.id))
       .map(({ inputs, results }) => ({ inputs, results }));
     exportAIBatchToCSV(items, `${selectedCliente || "Cliente"} - Dimensionamento Esforço LYNN.csv`);
+  };
+
+  const handleSustentacaoSave = async (row: any, inputs: any) => {
+    const id = row.id;
+    setSavingIds((prev) => new Set(prev).add(id));
+    try {
+      await apiUpdateEstimate(id, { ...inputs, type: row.type });
+      setAllEstimates((prev) =>
+        prev.map((e) => e.id === id ? { ...e, percentual_sustentacao: inputs.percentualSustentacao } : e)
+      );
+      toast({ title: "Salvo", description: "% Sustentação atualizado." });
+    } catch (err: any) {
+      toast({ title: "Erro ao salvar", description: err.message ?? "Não foi possível salvar.", variant: "destructive" });
+    } finally {
+      setSavingIds((prev) => { const s = new Set(prev); s.delete(id); return s; });
+    }
+  };
+
+  const handleMargemSave = async (row: any, inputs: any) => {
+    const id = row.id;
+    setSavingIds((prev) => new Set(prev).add(id));
+    try {
+      await apiUpdateEstimate(id, { ...inputs, type: row.type });
+      setAllEstimates((prev) =>
+        prev.map((e) => e.id === id ? { ...e, margem_percentual: inputs.margemPercentual } : e)
+      );
+      toast({ title: "Salvo", description: "Margem (%) atualizada." });
+    } catch (err: any) {
+      toast({ title: "Erro ao salvar", description: err.message ?? "Não foi possível salvar.", variant: "destructive" });
+    } finally {
+      setSavingIds((prev) => { const s = new Set(prev); s.delete(id); return s; });
+    }
   };
 
   const handleRecorrenteSave = async (row: any, inputs: any) => {
@@ -499,6 +539,7 @@ const ClientAnalysis = () => {
                             { key: "horas",         label: "Horas",              align: "right" },
                             { key: "sustentacao",   label: "Hrs Sustentação",    align: "right" },
                             { key: "pctsustentacao",label: "% Sustentação",      align: "right" },
+                            { key: "margem",        label: "Margem (%)",         align: "right" },
                             { key: "recorrente",    label: "Val. Recorrente/Mês",align: "right" },
                             { key: "anual",         label: "Recorrência Anual",  align: "right" },
                             { key: "retorno",       label: "Retorno Anual",      align: "right" },
@@ -549,7 +590,40 @@ const ClientAnalysis = () => {
                               <td className="py-2 pr-4 text-right">
                                 {typeof results.horasSustentacao === "number" ? `${results.horasSustentacao}h` : "—"}
                               </td>
-                              <td className="py-2 pr-4 text-right">{inputs.percentualSustentacao}%</td>
+                              <td className="py-2 pr-4 text-right">
+                                <div className="flex items-center justify-end gap-1">
+                                  {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    step={0.1}
+                                    disabled={!isOwner || isSaving}
+                                    value={sustentacaoDisplay[row.id] ?? String(inputs.percentualSustentacao)}
+                                    onChange={(e) => setSustentacaoDisplay((prev) => ({ ...prev, [row.id]: e.target.value }))}
+                                    onBlur={() => handleSustentacaoSave(row, inputs)}
+                                    title={isOwner ? "Editar % de sustentação" : "Apenas o criador pode editar"}
+                                    className={`w-16 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
+                                  />
+                                  <span className="text-muted-foreground text-[10px]">%</span>
+                                </div>
+                              </td>
+                              <td className="py-2 pr-4 text-right">
+                                <div className="flex items-center justify-end gap-1">
+                                  {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    step={0.1}
+                                    disabled={!isOwner || isSaving}
+                                    value={margemDisplay[row.id] ?? String(inputs.margemPercentual)}
+                                    onChange={(e) => setMargemDisplay((prev) => ({ ...prev, [row.id]: e.target.value }))}
+                                    onBlur={() => handleMargemSave(row, inputs)}
+                                    title={isOwner ? "Editar margem (%)" : "Apenas o criador pode editar"}
+                                    className={`w-16 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
+                                  />
+                                  <span className="text-muted-foreground text-[10px]">%</span>
+                                </div>
+                              </td>
                               <td className="py-2 pr-4 text-right">
                                 <div className="flex items-center justify-end gap-1">
                                   {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
@@ -591,6 +665,7 @@ const ClientAnalysis = () => {
                           <td className="py-2 pr-4 text-right">{fmt(agg.totalHoras)}h</td>
                           <td className="py-2 pr-4 text-right">{fmt(agg.totalSustentacao)}h</td>
                           <td className="py-2 pr-4 text-right text-muted-foreground">{agg.avgPctSustentacao.toFixed(1)}% <span className="text-[10px] font-normal">(média)</span></td>
+                          <td className="py-2 pr-4 text-right text-muted-foreground">{agg.avgMargem.toFixed(1)}% <span className="text-[10px] font-normal">(média)</span></td>
                           <td className="py-2 pr-4 text-right text-muted-foreground">—</td>
                           <td className="py-2 pr-4 text-right">{fmtR(agg.totalInvestment)}</td>
                           <td className="py-2 pr-4 text-right text-green-400">{fmtR(agg.totalAnual)}</td>
