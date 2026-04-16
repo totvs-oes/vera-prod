@@ -265,7 +265,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
     setHistory([]);
     setPendingHistory([]);
     setCnpj('');
-    setNomeFantasia('');
+    setNomeFantasia(card?.nomeFantasia ?? '');
     setContacts([]);
     setContactForm({ nome: '', email: '', area: '' });
   }, [card, defaultColumnId]);
@@ -274,7 +274,10 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
   useEffect(() => {
     if (!isNew && card?.clientId) {
       apiGetClient(card.clientId)
-        .then(c => setContacts(c.contacts ?? []))
+        .then(c => {
+          setContacts(c.contacts ?? []);
+          if (c.nomeFantasia) setNomeFantasia(c.nomeFantasia);
+        })
         .catch(() => {});
     }
   }, [card]);
