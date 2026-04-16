@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Save, Pencil, Trash2, Calendar, Building2, Bot, Filter, User, FolderOpen, BrainCircuit, ChevronsUpDown, Check, ChevronDown, ChevronRight } from "lucide-react";
+import { Save, Pencil, Trash2, Calendar, Building2, Bot, Filter, User, FolderOpen, BrainCircuit, ChevronsUpDown, Check, ChevronDown, ChevronRight, TableProperties } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -15,12 +15,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { RPAInputs, RPAResults, calculateRPA, AREA_OPTIONS } from "@/lib/rpa-calculator";
+import { RPAInputs, calculateRPA, AREA_OPTIONS } from "@/lib/rpa-calculator";
 import { AIInputs, calculateAI } from "@/lib/ai-calculator";
 import { apiGetEstimates, apiDeleteEstimate } from "@/lib/api";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/utils";
+import { EstimateBulkEditModal } from "@/components/rpa/EstimateBulkEditModal";
 
 function dbRowToInputs(row: any): any {
   const isAI = row.type === "ai";
@@ -141,33 +142,45 @@ function ComboboxFilter({ icon: Icon, placeholder, value, onChange, options, all
 
 // ── Client group ─────────────────────────────────────────────────────────────
 
-function ClientGroup({ clienteName, rows, user, onEdit, onDelete }: {
+function ClientGroup({ clienteName, rows, user, onEdit, onDelete, onBulkEdit }: {
   clienteName: string;
   rows: any[];
   user: any;
   onEdit: (est: any) => void;
   onDelete: (id: string) => void;
+  onBulkEdit: (rows: any[]) => void;
 }) {
   const [expanded, setExpanded] = useState(true);
 
   return (
     <div className="glass-card overflow-hidden">
       {/* Client header */}
-      <button
-        type="button"
-        onClick={() => setExpanded(v => !v)}
-        className="w-full flex items-center gap-2 px-4 py-3 border-b border-border bg-muted/30 hover:bg-muted/50 transition-colors text-left"
-      >
-        <Building2 className="w-4 h-4 text-muted-foreground shrink-0" />
-        <span className="font-display font-semibold text-sm text-foreground flex-1">{clienteName}</span>
-        <Badge variant="secondary" className="text-xs font-display">
-          {rows.length} {rows.length === 1 ? "estimativa" : "estimativas"}
-        </Badge>
-        {expanded
-          ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-          : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-        }
-      </button>
+      <div className="flex items-center gap-2 px-4 py-3 border-b border-border bg-muted/30">
+        <button
+          type="button"
+          onClick={() => setExpanded(v => !v)}
+          className="flex items-center gap-2 flex-1 text-left hover:opacity-80 transition-opacity"
+        >
+          <Building2 className="w-4 h-4 text-muted-foreground shrink-0" />
+          <span className="font-display font-semibold text-sm text-foreground flex-1">{clienteName}</span>
+          <Badge variant="secondary" className="text-xs font-display">
+            {rows.length} {rows.length === 1 ? "estimativa" : "estimativas"}
+          </Badge>
+          {expanded
+            ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+            : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+          }
+        </button>
+        <button
+          type="button"
+          onClick={() => onBulkEdit(rows)}
+          title="Editar estimativas em tabela"
+          className="flex items-center gap-1 px-2.5 py-1 rounded-md border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0"
+        >
+          <TableProperties className="w-3.5 h-3.5" />
+          Editar tudo
+        </button>
+      </div>
 
       {/* Estimates */}
       {expanded && (
@@ -243,13 +256,15 @@ const SavedEstimatesTab = ({ onEdit }: Props) => {
   const [filterArea, setFilterArea] = useState("");
   const [filterResponsavel, setFilterResponsavel] = useState("");
   const [filterTecnologia, setFilterTecnologia] = useState("");
+  const [bulkEdit, setBulkEdit] = useState<{ clienteName: string; rows: any[] } | null>(null);
 
-  useEffect(() => {
+  const loadEstimates = () =>
     apiGetEstimates()
       .then(setEstimates)
       .catch(() => toast({ title: "Erro", description: "Não foi possível carregar as estimativas.", variant: "destructive" }))
       .finally(() => setLoading(false));
-  }, []);
+
+  useEffect(() => { loadEstimates(); }, []);
 
   const handleDeleteConfirm = async () => {
     if (!deleteId) return;
@@ -384,6 +399,7 @@ const SavedEstimatesTab = ({ onEdit }: Props) => {
               user={user}
               onEdit={handleEdit}
               onDelete={(id) => setDeleteId(id)}
+              onBulkEdit={(r) => setBulkEdit({ clienteName, rows: r })}
             />
           ))}
         </div>
@@ -404,6 +420,16 @@ const SavedEstimatesTab = ({ onEdit }: Props) => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {bulkEdit && (
+        <EstimateBulkEditModal
+          clienteName={bulkEdit.clienteName}
+          rows={bulkEdit.rows}
+          open={!!bulkEdit}
+          onClose={() => setBulkEdit(null)}
+          onSaved={loadEstimates}
+        />
+      )}
     </div>
   );
 };
