@@ -545,6 +545,30 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                   />
                 </Field>
 
+                {/* T-Cloud */}
+                <div className="grid grid-cols-2 gap-3 items-end">
+                  <div className="flex items-center gap-3 h-8">
+                    <input
+                      type="checkbox"
+                      id="clienteTCloud"
+                      checked={form.clienteTCloud}
+                      onChange={e => set('clienteTCloud', e.target.checked)}
+                      className="w-4 h-4 accent-primary"
+                    />
+                    <label htmlFor="clienteTCloud" className="text-sm font-medium text-foreground cursor-pointer select-none">
+                      Cliente no T-Cloud
+                    </label>
+                  </div>
+                  <Field label="Código T">
+                    <input
+                      className={inputCls}
+                      value={form.codigoT}
+                      onChange={e => set('codigoT', e.target.value)}
+                      placeholder="Ex: T-1234"
+                    />
+                  </Field>
+                </div>
+
                 {/* Status */}
                 <Field label="Status atual">
                   <StatusCombobox

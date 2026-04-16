@@ -43,6 +43,8 @@ export interface PipelineCard {
   lastContactAt: string | null;
   fastAssessmentResponsible: string;
   nomeFantasia: string;
+  clienteTCloud: boolean;
+  codigoT: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -113,4 +115,6 @@ export const emptyCard = (columnId: string): Omit<PipelineCard, 'id' | 'createdA
   lastContactAt: null,
   fastAssessmentResponsible: '',
   nomeFantasia: '',
+  clienteTCloud: false,
+  codigoT: '',
 });
