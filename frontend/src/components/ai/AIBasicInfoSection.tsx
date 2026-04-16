@@ -67,7 +67,7 @@ const AIBasicInfoSection = ({ inputs, update }: Props) => {
       <ParameterCard icon={<Building2 className="w-4 h-4" />} title="Cliente">
         <ClientComboboxField
           value={inputs.cliente}
-          onChange={(name) => update("cliente", name)}
+          onChange={(id, name) => { update("clienteId", id); update("cliente", name); }}
         />
       </ParameterCard>
 

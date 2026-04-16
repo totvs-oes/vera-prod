@@ -2,6 +2,7 @@
 
 export interface RPAInputs {
   // Basic Info
+  clienteId: string | null;
   cliente: string;
   area: string;
   responsavel: string;
@@ -531,6 +532,7 @@ export const AREA_OPTIONS = [
 ];
 
 export const DEFAULT_RPA_INPUTS: RPAInputs = {
+  clienteId: null,
   cliente: "",
   area: "",
   responsavel: "",

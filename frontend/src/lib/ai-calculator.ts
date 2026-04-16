@@ -16,6 +16,7 @@ export { ENTRADA_DADOS_OPTIONS, ESTABILIDADE_OPTIONS, CAPTCHA_OPTIONS, FREQUENCI
 
 export interface AIInputs {
   // Basic Info
+  clienteId: string | null;
   cliente: string;
   area: string;
   responsavel: string;
@@ -403,6 +404,7 @@ export function calculateAI(inputs: AIInputs): AIResults {
 }
 
 export const DEFAULT_AI_INPUTS: AIInputs = {
+  clienteId: null,
   cliente: "",
   area: "",
   responsavel: "",

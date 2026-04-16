@@ -27,6 +27,7 @@ function dbRowToInputs(row: any): any {
   const isAI = row.type === "ai";
   const base = {
     _type: row.type,
+    clienteId: row.client_id != null ? String(row.client_id) : null,
     cliente: row.cliente ?? "",
     area: row.area ?? "",
     responsavel: row.responsavel ?? "",

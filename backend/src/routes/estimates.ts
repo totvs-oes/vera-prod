@@ -29,6 +29,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
     const isAI = d.type === 'ai';
     const nome = isAI ? (d.nomeAgente ?? '') : (d.nomeAutomacao ?? '');
     const cliente = d.cliente ?? '';
+    const clientId = d.clienteId ? Number(d.clienteId) : null;
 
     // Verificar duplicata: mesmo nome + cliente (case-insensitive)
     if (nome && cliente) {
@@ -44,7 +45,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
 
     const result = await pool.query(
       `INSERT INTO estimates (
-        type, nome, cliente, area, responsavel,
+        type, nome, cliente, client_id, area, responsavel,
         sistemas_utilizados, passo_a_passo, link_especificacao, entrada_dados,
         decisao_regras, mudanca_processo, mudanca_sistema, captcha,
         padrao_erp, nivel_raciocinio, estabilidade_processo, estabilidade_sistemas, autenticacao_avancada,
@@ -58,25 +59,26 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
         margem_percentual, percentual_sustentacao, custo_medio_rpa, comentarios,
         created_by
       ) VALUES (
-        $1, $2, $3, $4, $5,
-        $6, $7, $8, $9,
-        $10, $11, $12, $13,
-        $14, $15, $16, $17, $18,
-        $19, $20, $21, $22,
-        $23, $24, $25, $26,
-        $27, $28, $29, $30,
-        $31, $32,
-        $33, $34, $35, $36,
-        $37, $38, $39,
-        $40, $41, $42, $43,
-        $44, $45, $46, $47,
-        $48
+        $1, $2, $3, $4, $5, $6,
+        $7, $8, $9, $10,
+        $11, $12, $13, $14,
+        $15, $16, $17, $18, $19,
+        $20, $21, $22, $23,
+        $24, $25, $26, $27,
+        $28, $29, $30, $31,
+        $32, $33,
+        $34, $35, $36, $37,
+        $38, $39, $40,
+        $41, $42, $43, $44,
+        $45, $46, $47, $48,
+        $49
       )
       RETURNING *`,
       [
         d.type,
         isAI ? (d.nomeAgente ?? '') : (d.nomeAutomacao ?? ''),
         d.cliente ?? '',
+        clientId,
         d.area ?? '',
         (d.responsavel ?? '').toLowerCase(),
         d.sistemasUtilizados ?? '',
@@ -158,6 +160,7 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
     const isAI = d.type === 'ai';
     const nome = isAI ? (d.nomeAgente ?? '') : (d.nomeAutomacao ?? '');
     const cliente = d.cliente ?? '';
+    const clientId = d.clienteId ? Number(d.clienteId) : null;
 
     // Verificar duplicata excluindo a própria estimativa sendo editada
     if (nome && cliente) {
@@ -173,25 +176,26 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
 
     const result = await pool.query(
       `UPDATE estimates SET
-        type = $1, nome = $2, cliente = $3, area = $4, responsavel = $5,
-        sistemas_utilizados = $6, passo_a_passo = $7, link_especificacao = $8, entrada_dados = $9,
-        decisao_regras = $10, mudanca_processo = $11, mudanca_sistema = $12, captcha = $13,
-        padrao_erp = $14, nivel_raciocinio = $15, estabilidade_processo = $16, estabilidade_sistemas = $17, autenticacao_avancada = $18,
-        frequencia = $19, volume_transacoes = $20, tempo_medio_transacao = $21, qtd_colaboradores = $22,
-        custo_total_mensal = $23, carga_horaria_diaria = $24, media_dias_mes = $25, media_erros_humanos = $26,
-        qtd_etapas = $27, dificuldade_decisoes = $28, media_casos_incompletos = $29, qtd_aplicacoes = $30,
-        percentual_digital = $31, dados_escaneados = $32,
-        picos_processo = $33, citrix_vdi = $34, tipos_acoes = $35, percentual_estruturado = $36,
-        aprendizado_continuo = $37, apis_integrados = $38, percentual_nao_estruturado = $39,
-        documentacao = $40, homologacao = $41, operacao_assistida = $42, acrescimo_horas = $43,
-        margem_percentual = $44, percentual_sustentacao = $45, custo_medio_rpa = $46, comentarios = $47,
+        type = $1, nome = $2, cliente = $3, client_id = $4, area = $5, responsavel = $6,
+        sistemas_utilizados = $7, passo_a_passo = $8, link_especificacao = $9, entrada_dados = $10,
+        decisao_regras = $11, mudanca_processo = $12, mudanca_sistema = $13, captcha = $14,
+        padrao_erp = $15, nivel_raciocinio = $16, estabilidade_processo = $17, estabilidade_sistemas = $18, autenticacao_avancada = $19,
+        frequencia = $20, volume_transacoes = $21, tempo_medio_transacao = $22, qtd_colaboradores = $23,
+        custo_total_mensal = $24, carga_horaria_diaria = $25, media_dias_mes = $26, media_erros_humanos = $27,
+        qtd_etapas = $28, dificuldade_decisoes = $29, media_casos_incompletos = $30, qtd_aplicacoes = $31,
+        percentual_digital = $32, dados_escaneados = $33,
+        picos_processo = $34, citrix_vdi = $35, tipos_acoes = $36, percentual_estruturado = $37,
+        aprendizado_continuo = $38, apis_integrados = $39, percentual_nao_estruturado = $40,
+        documentacao = $41, homologacao = $42, operacao_assistida = $43, acrescimo_horas = $44,
+        margem_percentual = $45, percentual_sustentacao = $46, custo_medio_rpa = $47, comentarios = $48,
         updated_at = NOW()
-      WHERE id = $48
+      WHERE id = $49
       RETURNING *`,
       [
         d.type,
         isAI ? (d.nomeAgente ?? '') : (d.nomeAutomacao ?? ''),
         d.cliente ?? '',
+        clientId,
         d.area ?? '',
         (d.responsavel ?? '').toLowerCase(),
         d.sistemasUtilizados ?? '',

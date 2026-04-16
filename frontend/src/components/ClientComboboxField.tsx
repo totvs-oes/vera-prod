@@ -6,7 +6,7 @@ import { CardDetailModal } from "@/components/pipeline/CardDetailModal";
 
 interface Props {
   value: string;
-  onChange: (name: string) => void;
+  onChange: (id: string | null, name: string) => void;
 }
 
 const inputCls =
@@ -15,7 +15,7 @@ const inputCls =
 export function ClientComboboxField({ value, onChange }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [clients, setClients] = useState<{ id: string; name: string; cnpj: string | null }[]>([]);
+  const [clients, setClients] = useState<{ id: string; name: string; cnpj: string | null; nomeFantasia?: string | null }[]>([]);
   const [searching, setSearching] = useState(false);
   const [newClientModal, setNewClientModal] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -37,8 +37,8 @@ export function ClientComboboxField({ value, onChange }: Props) {
     return () => clearTimeout(t);
   }, [query, open]);
 
-  const handleSelect = (name: string) => {
-    onChange(name);
+  const handleSelect = (id: string, name: string) => {
+    onChange(id, name);
     setOpen(false);
     setQuery("");
   };
@@ -52,7 +52,7 @@ export function ClientComboboxField({ value, onChange }: Props) {
             value={open ? query : value}
             placeholder="Buscar ou selecionar cliente..."
             onFocus={() => { setOpen(true); setQuery(""); }}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => { setQuery(e.target.value); onChange(null, e.target.value); }}
             onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
           />
           {searching
@@ -67,7 +67,7 @@ export function ClientComboboxField({ value, onChange }: Props) {
               <button
                 key={c.id}
                 type="button"
-                onMouseDown={() => handleSelect(c.name)}
+                onMouseDown={() => handleSelect(c.id, c.name)}
                 className={cn(
                   "w-full flex items-center gap-2 px-3 py-2 text-sm text-left hover:bg-muted transition-colors",
                   value === c.name && "font-medium text-primary"
@@ -102,7 +102,7 @@ export function ClientComboboxField({ value, onChange }: Props) {
         <CardDetailModal
           card={null}
           onClose={() => setNewClientModal(false)}
-          onCreated={(name) => { onChange(name); setNewClientModal(false); }}
+          onCreated={(name) => { onChange(null, name); setNewClientModal(false); }}
         />
       )}
     </>
