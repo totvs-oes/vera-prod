@@ -46,6 +46,14 @@ export async function apiGetEstimates(): Promise<any[]> {
   return res.json();
 }
 
+export async function apiGetClientEstimates(clientId: string): Promise<any[]> {
+  const res = await fetch(apiUrl(`/api/estimates?clientId=${clientId}`), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao buscar estimativas do cliente');
+  return res.json();
+}
+
 export async function apiDeleteEstimate(id: string): Promise<void> {
   const res = await fetch(apiUrl(`/api/estimates/${id}`), {
     method: 'DELETE',

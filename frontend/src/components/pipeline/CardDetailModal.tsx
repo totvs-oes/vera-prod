@@ -13,12 +13,14 @@ import {
 } from '@/types/pipeline';
 import {
   apiGetPipelineHistory, apiAddPipelineHistory, apiDeletePipelineHistory,
-  apiSearchClients, apiLookupCNPJ, apiGetClient, ClientContact,
+  apiSearchClients, apiLookupCNPJ, apiGetClient, apiGetClientEstimates, ClientContact,
 } from '@/lib/api';
+import { calculateRPA } from '@/lib/rpa-calculator';
+import { calculateAI } from '@/lib/ai-calculator';
 import { usePipeline } from '@/context/PipelineContext';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
-import { Loader2, Trash2, Save, History, Plus, Lock, Search, ChevronDown, Check, CalendarIcon, X, Users } from 'lucide-react';
+import { Loader2, Trash2, Save, History, Plus, Lock, Search, ChevronDown, Check, CalendarIcon, X, Users, Bot, BrainCircuit, ExternalLink } from 'lucide-react';
 
 interface Props {
   card: PipelineCard | null;
@@ -239,9 +241,11 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
   });
 
   const [saving, setSaving] = useState(false);
-  const [tab, setTab] = useState<'info' | 'score' | 'contatos' | 'history'>('info');
+  const [tab, setTab] = useState<'info' | 'score' | 'contatos' | 'history' | 'dimensionamentos'>('info');
   const [history, setHistory] = useState<PipelineHistoryEntry[]>([]);
   const [histLoading, setHistLoading] = useState(false);
+  const [estimates, setEstimates] = useState<any[]>([]);
+  const [estimatesLoading, setEstimatesLoading] = useState(false);
   const [contactNote, setContactNote] = useState('');
   const [pendingHistory, setPendingHistory] = useState<string[]>([]);
 
@@ -289,6 +293,16 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
         .then(setHistory)
         .catch(() => toast.error('Erro ao carregar histórico'))
         .finally(() => setHistLoading(false));
+    }
+  }, [tab, card]);
+
+  useEffect(() => {
+    if (tab === 'dimensionamentos' && card?.clientId) {
+      setEstimatesLoading(true);
+      apiGetClientEstimates(card.clientId)
+        .then(setEstimates)
+        .catch(() => toast.error('Erro ao carregar dimensionamentos'))
+        .finally(() => setEstimatesLoading(false));
     }
   }, [tab, card]);
 
@@ -428,13 +442,15 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
 
   const colLabel = columns.find(c => c.id === form.columnId)?.name ?? '';
 
-  const tabs = (['info', 'score', 'contatos', 'history'] as const)
-    .filter(t => !(isNew && t === 'history'));
+  const tabs = (['info', 'score', 'contatos', 'dimensionamentos', 'history'] as const)
+    .filter(t => !(isNew && (t === 'history' || t === 'dimensionamentos')))
+    .filter(t => !(t === 'dimensionamentos' && !card?.clientId));
 
   const TAB_LABEL: Record<string, string> = {
     info: 'Informações',
     score: 'Pontuação',
     contatos: 'Contatos',
+    dimensionamentos: 'Dimensionamentos',
     history: 'Histórico',
   };
 
@@ -463,6 +479,9 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                 {TAB_LABEL[t]}
                 {t === 'contatos' && contacts.length > 0 && (
                   <span className="ml-1.5 text-[10px] bg-primary/10 text-primary px-1 rounded-full">{contacts.length}</span>
+                )}
+                {t === 'dimensionamentos' && estimates.length > 0 && (
+                  <span className="ml-1.5 text-[10px] bg-primary/10 text-primary px-1 rounded-full">{estimates.length}</span>
                 )}
               </button>
             ))}
@@ -859,6 +878,131 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                         </button>
                       </div>
                     ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* ── aba dimensionamentos ── */}
+            {tab === 'dimensionamentos' && (
+              <>
+                <div className="flex items-center justify-between">
+                  <p className="text-xs text-muted-foreground">
+                    Processos dimensionados vinculados a este cliente
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      navigate('/', { state: { filterCliente: form.clientName } });
+                    }}
+                    className="flex items-center gap-1.5 px-3 h-7 rounded-md border border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    Ver todos no Salvos
+                  </button>
+                </div>
+
+                {estimatesLoading ? (
+                  <div className="flex justify-center py-10">
+                    <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+                  </div>
+                ) : estimates.length === 0 ? (
+                  <div className="text-center py-10 text-sm text-muted-foreground">
+                    <BrainCircuit className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                    Nenhum dimensionamento encontrado para este cliente
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {estimates.map(est => {
+                      const isAI = est.type === 'ai';
+                      // calcular métricas básicas
+                      const inputs = {
+                        clienteId: est.client_id != null ? String(est.client_id) : null,
+                        cliente: est.cliente ?? '',
+                        area: est.area ?? '',
+                        responsavel: est.responsavel ?? '',
+                        nomeAutomacao: est.nome ?? '',
+                        nomeAgente: est.nome ?? '',
+                        sistemasUtilizados: est.sistemas_utilizados ?? '',
+                        passoAPasso: est.passo_a_passo ?? '',
+                        linkEspecificacao: est.link_especificacao ?? '',
+                        entradaDados: est.entrada_dados ?? '',
+                        frequencia: est.frequencia ?? '',
+                        volumeTransacoes: Number(est.volume_transacoes ?? 0),
+                        tempoMedioTransacao: Number(est.tempo_medio_transacao ?? 0),
+                        qtdColaboradores: Number(est.qtd_colaboradores ?? 0),
+                        custoTotalMensal: Number(est.custo_total_mensal ?? 0),
+                        cargaHorariaDiaria: Number(est.carga_horaria_diaria ?? 0),
+                        mediaDiasMes: Number(est.media_dias_mes ?? 0),
+                        mediaErrosHumanos: Number(est.media_erros_humanos ?? 0),
+                        qtdEtapas: est.qtd_etapas ?? '',
+                        dificuldadeDecisoes: est.dificuldade_decisoes ?? '',
+                        mediaCasosIncompletos: Number(est.media_casos_incompletos ?? 0),
+                        qtdAplicacoes: est.qtd_aplicacoes ?? '',
+                        percentualDigital: Number(est.percentual_digital ?? 0),
+                        dadosEscaneados: est.dados_escaneados ?? '',
+                        documentacao: Number(est.documentacao ?? 0),
+                        homologacao: Number(est.homologacao ?? 0),
+                        operacaoAssistida: Number(est.operacao_assistida ?? 0),
+                        acrescimoHoras: Number(est.acrescimo_horas ?? 0),
+                        margemPercentual: Number(est.margem_percentual ?? 15),
+                        percentualSustentacao: Number(est.percentual_sustentacao ?? 5),
+                        custoMedioRPA: Number(est.custo_medio_rpa ?? 200),
+                        comentarios: est.comentarios ?? '',
+                        // RPA specific
+                        decisaoRegras: est.decisao_regras ?? '',
+                        mudancaProcesso: est.mudanca_processo ?? '',
+                        mudancaSistema: est.mudanca_sistema ?? '',
+                        captcha: est.captcha ?? '',
+                        picosProcesso: est.picos_processo ?? '',
+                        citrixVDI: est.citrix_vdi ?? '',
+                        tiposAcoes: est.tipos_acoes ?? [],
+                        percentualEstruturado: est.percentual_estruturado ?? '',
+                        // AI specific
+                        padraoERP: est.padrao_erp ?? '',
+                        nivelRaciocinio: est.nivel_raciocinio ?? '',
+                        estabilidadeProcesso: est.estabilidade_processo ?? '',
+                        estabilidadeSistemas: est.estabilidade_sistemas ?? '',
+                        autenticacaoAvancada: est.autenticacao_avancada ?? '',
+                        aprendizadoContinuo: est.aprendizado_continuo ?? '',
+                        apisIntegrados: est.apis_integrados ?? '',
+                        percentualNaoEstruturado: est.percentual_nao_estruturado ?? '',
+                      } as any;
+                      const res = isAI ? calculateAI(inputs) : calculateRPA(inputs);
+                      return (
+                        <div key={est.id} className="rounded-lg border border-border bg-card p-3 space-y-1.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {isAI
+                              ? <BrainCircuit className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+                              : <Bot className="w-3.5 h-3.5 text-blue-500 shrink-0" />}
+                            <span className="text-sm font-semibold text-foreground flex-1 truncate">{est.nome}</span>
+                            <span className={cn(
+                              'text-[10px] px-1.5 py-0.5 rounded font-medium',
+                              isAI ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'
+                            )}>
+                              {isAI ? 'IA' : 'RPA'}
+                            </span>
+                            <span className={cn(
+                              'text-[10px] px-1.5 py-0.5 rounded font-medium',
+                              res.viabilidade === 'Viável' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+                            )}>
+                              {res.viabilidade || '—'}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
+                            {est.area && <span>{est.area}</span>}
+                            {est.responsavel && <span>{est.responsavel}</span>}
+                            {est.frequencia && <span>Freq.: {est.frequencia}</span>}
+                          </div>
+                          <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-[11px]">
+                            <span className="text-muted-foreground">Horas: <span className="font-semibold text-foreground">{typeof res.propostaHoras === 'number' ? `${res.propostaHoras.toFixed(0)}h` : res.propostaHoras}</span></span>
+                            <span className="text-muted-foreground">Payback: <span className="font-semibold text-foreground">{res.paybackEstimado.toFixed(1)} meses</span></span>
+                            <span className="text-muted-foreground">ROI: <span className="font-semibold text-foreground">R$ {res.beneficiosAnuais.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}/ano</span></span>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </>

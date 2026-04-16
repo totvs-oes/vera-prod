@@ -26,10 +26,21 @@ const Index = () => {
   const [automationType, setAutomationType] = useState<string>("");
   const [pendingRPAEdit, setPendingRPAEdit] = useState<PendingEdit>(null);
   const [pendingAIEdit, setPendingAIEdit] = useState<PendingEdit>(null);
+  const [savedFilterCliente, setSavedFilterCliente] = useState<string>("");
 
   // Handle pre-fill from pipeline navigation
   useEffect(() => {
-    const prefill = (location.state as any)?.prefillClient;
+    const state = location.state as any;
+
+    // Navigate to "Salvos" with client filter pre-applied
+    if (state?.filterCliente) {
+      setSavedFilterCliente(state.filterCliente);
+      setMainTab("saved");
+      window.history.replaceState({}, "");
+      return;
+    }
+
+    const prefill = state?.prefillClient;
     if (!prefill) return;
     const { name, technology } = prefill;
     const responsavel = (user?.email ?? "").toLowerCase();
@@ -145,7 +156,7 @@ const Index = () => {
           </TabsContent>
 
           <TabsContent value="saved">
-            <SavedEstimatesTab onEdit={handleEditFromSaved} />
+            <SavedEstimatesTab onEdit={handleEditFromSaved} initialCliente={savedFilterCliente} />
           </TabsContent>
         </Tabs>
 

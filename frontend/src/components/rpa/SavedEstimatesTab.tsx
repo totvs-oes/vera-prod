@@ -246,14 +246,15 @@ function ClientGroup({ clienteName, rows, user, onEdit, onDelete, onBulkEdit }: 
 
 interface Props {
   onEdit: (inputs: any, estimateId: string) => void;
+  initialCliente?: string;
 }
 
-const SavedEstimatesTab = ({ onEdit }: Props) => {
+const SavedEstimatesTab = ({ onEdit, initialCliente }: Props) => {
   const { user } = useAuth();
   const [estimates, setEstimates] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [filterCliente, setFilterCliente] = useState("");
+  const [filterCliente, setFilterCliente] = useState(initialCliente ?? "");
   const [filterArea, setFilterArea] = useState("");
   const [filterResponsavel, setFilterResponsavel] = useState("");
   const [filterTecnologia, setFilterTecnologia] = useState("");

@@ -6,15 +6,25 @@ const router = Router();
 
 router.use(authenticate, requireApproved);
 
-// Listar todas as estimativas
+// Listar estimativas (opcionalmente filtradas por client_id)
 router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const result = await pool.query(
-      `SELECT e.*, u.name AS created_by_name
-       FROM estimates e
-       JOIN users u ON u.id = e.created_by
-       ORDER BY e.saved_at DESC`
-    );
+    const clientId = req.query.clientId ? Number(req.query.clientId) : null;
+    const result = clientId
+      ? await pool.query(
+          `SELECT e.*, u.name AS created_by_name
+           FROM estimates e
+           JOIN users u ON u.id = e.created_by
+           WHERE e.client_id = $1
+           ORDER BY e.saved_at DESC`,
+          [clientId]
+        )
+      : await pool.query(
+          `SELECT e.*, u.name AS created_by_name
+           FROM estimates e
+           JOIN users u ON u.id = e.created_by
+           ORDER BY e.saved_at DESC`
+        );
     res.json(result.rows);
   } catch (err) {
     console.error('[estimates:get]', err);
