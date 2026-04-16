@@ -212,7 +212,7 @@ export async function apiSearchClients(q: string): Promise<any[]> {
   return res.json();
 }
 
-export async function apiGetClient(id: string): Promise<{ id: string; name: string; cnpj: string | null; contacts: ClientContact[] }> {
+export async function apiGetClient(id: string): Promise<{ id: string; name: string; cnpj: string | null; nomeFantasia: string | null; contacts: ClientContact[] }> {
   const res = await fetch(apiUrl(`/api/clients/${encodeURIComponent(id)}`), {
     headers: { Authorization: `Bearer ${getToken()}` },
   });
@@ -238,7 +238,7 @@ export async function apiLookupCNPJ(cnpj: string): Promise<any> {
   return res.json();
 }
 
-export async function apiCreateClient(data: { name: string; cnpj?: string }): Promise<{ id: string; name: string; cnpj: string | null }> {
+export async function apiCreateClient(data: { name: string; cnpj?: string; nomeFantasia?: string; contacts?: ClientContact[] }): Promise<{ id: string; name: string; cnpj: string | null; nomeFantasia: string | null }> {
   const res = await fetch(apiUrl('/api/clients'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },

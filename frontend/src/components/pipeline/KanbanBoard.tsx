@@ -75,41 +75,38 @@ export function KanbanBoard({ columns, cards, onMove, onAddCard, onCardClick, se
   };
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    // Capture original column from activeCard BEFORE clearing it
+    const originalColumnId = activeCard?.columnId ?? null;
     setActiveCard(null);
-    if (!over) return;
+    if (!over || !originalColumnId) return;
 
     const cardId = active.id as string;
     const overId = over.id as string;
 
-    const sourceCard = cards.find(c => c.id === cardId);
-    if (!sourceCard) return;
+    const targetColumnId = findColumn(overId);
+    if (!targetColumnId) return;
 
-    const targetColumnId = findColumn(overId) ?? sourceCard.columnId;
-    const targetCards = cardsByColumn[targetColumnId] ?? [];
+    const isCrossColumn = targetColumnId !== originalColumnId;
 
-    let newPosition: number;
-    const overCard = targetCards.find(c => c.id === overId);
-
-    if (overCard && overId !== cardId) {
-      const overIndex = targetCards.findIndex(c => c.id === overId);
-      newPosition = overIndex;
-    } else if (targetColumnId !== sourceCard.columnId) {
-      newPosition = targetCards.length;
+    if (isCrossColumn) {
+      // handleDragOver already moved the card in state; compute position among OTHER cards
+      const targetCards = (cardsByColumn[targetColumnId] ?? []).filter(c => c.id !== cardId);
+      const overCardIndex = targetCards.findIndex(c => c.id === overId);
+      const newPosition = overCardIndex >= 0 ? overCardIndex : targetCards.length;
+      onMove(cardId, targetColumnId, newPosition);
     } else {
       // Same column reorder
-      const oldIndex = targetCards.findIndex(c => c.id === cardId);
-      const newIndex = targetCards.findIndex(c => c.id === overId);
+      const colCards = cardsByColumn[targetColumnId] ?? [];
+      const oldIndex = colCards.findIndex(c => c.id === cardId);
+      const newIndex = colCards.findIndex(c => c.id === overId);
       if (oldIndex === newIndex || newIndex === -1) return;
-      const reordered = arrayMove(targetCards, oldIndex, newIndex);
+      const reordered = arrayMove(colCards, oldIndex, newIndex);
       setCards(prev => {
         const others = prev.filter(c => c.columnId !== targetColumnId);
         return [...others, ...reordered.map((c, i) => ({ ...c, position: i }))];
       });
       onMove(cardId, targetColumnId, newIndex);
-      return;
     }
-
-    onMove(cardId, targetColumnId, newPosition);
   };
 
   return (

@@ -1,9 +1,8 @@
 import { useState, useEffect, useRef } from "react";
-import { Building2, Loader2, Search, Plus, Check, ChevronDown } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Loader2, Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { apiSearchClients, apiLookupCNPJ, apiCreateClient } from "@/lib/api";
-import { toast } from "@/hooks/use-toast";
+import { apiSearchClients } from "@/lib/api";
+import { ClientFormModal } from "@/components/ClientFormModal";
 
 interface Props {
   value: string;
@@ -12,133 +11,6 @@ interface Props {
 
 const inputCls =
   "w-full h-9 rounded-md border border-border bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring";
-
-// ── New Client Modal ──────────────────────────────────────────────────────────
-
-function NewClientModal({
-  open,
-  onOpenChange,
-  onCreated,
-}: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-  onCreated: (name: string) => void;
-}) {
-  const [name, setName] = useState("");
-  const [cnpj, setCnpj] = useState("");
-  const [cnpjLoading, setCnpjLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (open) { setName(""); setCnpj(""); }
-  }, [open]);
-
-  const formatCNPJ = (v: string) => {
-    const d = v.replace(/\D/g, "").slice(0, 14);
-    return d
-      .replace(/^(\d{2})(\d)/, "$1.$2")
-      .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
-      .replace(/\.(\d{3})(\d)/, ".$1/$2")
-      .replace(/(\d{4})(\d)/, "$1-$2");
-  };
-
-  const handleCNPJLookup = async () => {
-    const digits = cnpj.replace(/\D/g, "");
-    if (digits.length !== 14) { toast({ title: "CNPJ inválido", description: "Informe 14 dígitos.", variant: "destructive" }); return; }
-    setCnpjLoading(true);
-    try {
-      const data = await apiLookupCNPJ(digits);
-      const found = data.name ?? data.razaoSocial ?? data.nomeFantasia ?? "";
-      if (found) setName(found);
-    } catch (err: any) {
-      toast({ title: "CNPJ não encontrado", description: err.message, variant: "destructive" });
-    } finally {
-      setCnpjLoading(false);
-    }
-  };
-
-  const handleSave = async () => {
-    if (!name.trim()) { toast({ title: "Nome obrigatório", variant: "destructive" }); return; }
-    setSaving(true);
-    try {
-      const client = await apiCreateClient({ name: name.trim(), cnpj: cnpj.replace(/\D/g, "") || undefined });
-      toast({ title: "Cliente cadastrado!", description: client.name });
-      onCreated(client.name);
-      onOpenChange(false);
-    } catch (err: any) {
-      toast({ title: "Erro", description: err.message, variant: "destructive" });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle className="font-display text-base flex items-center gap-2">
-            <Building2 className="w-4 h-4 text-primary" /> Novo Cliente
-          </DialogTitle>
-        </DialogHeader>
-
-        <div className="space-y-3 pt-1">
-          <div>
-            <label className="block text-xs text-muted-foreground mb-1">CNPJ (opcional)</label>
-            <div className="flex gap-2">
-              <input
-                className={cn(inputCls, "flex-1")}
-                value={cnpj}
-                onChange={(e) => setCnpj(formatCNPJ(e.target.value))}
-                placeholder="XX.XXX.XXX/XXXX-XX"
-                onKeyDown={(e) => e.key === "Enter" && handleCNPJLookup()}
-              />
-              <button
-                type="button"
-                onClick={handleCNPJLookup}
-                disabled={cnpjLoading || cnpj.replace(/\D/g, "").length !== 14}
-                className="flex items-center gap-1.5 px-3 h-9 rounded-md border border-border text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50 transition-colors shrink-0"
-              >
-                {cnpjLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-                Buscar
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs text-muted-foreground mb-1">Nome *</label>
-            <input
-              className={inputCls}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Razão social ou nome fantasia"
-              onKeyDown={(e) => e.key === "Enter" && handleSave()}
-              autoFocus
-            />
-          </div>
-        </div>
-
-        <div className="flex justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            className="px-4 py-1.5 rounded-md border border-border text-xs text-muted-foreground hover:bg-muted transition-colors"
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving || !name.trim()}
-            className="flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors"
-          >
-            {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-            Cadastrar
-          </button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 // ── Client Combobox Field ─────────────────────────────────────────────────────
 
@@ -228,7 +100,7 @@ export function ClientComboboxField({ value, onChange }: Props) {
         </p>
       </div>
 
-      <NewClientModal
+      <ClientFormModal
         open={newClientModal}
         onOpenChange={setNewClientModal}
         onCreated={(name) => onChange(name)}

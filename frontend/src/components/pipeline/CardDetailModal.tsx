@@ -247,6 +247,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
   // CNPJ lookup
   const [cnpj, setCnpj] = useState('');
   const [cnpjLoading, setCnpjLoading] = useState(false);
+  const [nomeFantasia, setNomeFantasia] = useState('');
 
   // Contacts
   const [contacts, setContacts] = useState<ClientContact[]>([]);
@@ -263,6 +264,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
     setHistory([]);
     setPendingHistory([]);
     setCnpj('');
+    setNomeFantasia('');
     setContacts([]);
     setContactForm({ nome: '', email: '', area: '' });
   }, [card, defaultColumnId]);
@@ -308,11 +310,16 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
     try {
       const data = await apiLookupCNPJ(digits);
       const clientId = data.id ?? null;
-      const clientName = data.name ?? data.razaoSocial ?? data.nomeFantasia ?? '';
-      setForm(prev => ({ ...prev, clientId, clientName }));
+      const clientName = data.razaoSocial ?? data.name ?? '';
+      const fantasia = data.nomeFantasia ?? '';
+      setForm(prev => ({ ...prev, clientId, clientName: clientName || prev.clientName }));
+      if (fantasia) setNomeFantasia(fantasia);
       // If client found in DB, load its contacts
       if (clientId) {
-        apiGetClient(clientId).then(c => setContacts(c.contacts ?? [])).catch(() => {});
+        apiGetClient(clientId).then(c => {
+          setContacts(c.contacts ?? []);
+          if (c.nomeFantasia) setNomeFantasia(c.nomeFantasia);
+        }).catch(() => {});
         toast.success(`Cliente encontrado: ${clientName}`);
       } else {
         toast.success(`Razão social: ${clientName} — selecione o cliente na lista ou salve assim`);
@@ -343,6 +350,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
       const payload = {
         ...form,
         cnpj: cnpjDigits,
+        nomeFantasia: nomeFantasia.trim() || undefined,
         contacts: contacts.length > 0 ? contacts : undefined,
       };
       if (isNew) {
@@ -427,7 +435,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
         <DialogContent className="max-w-2xl flex flex-col p-0 gap-0" style={{ maxHeight: '90vh' }}>
           <DialogHeader className="px-5 pt-5 pb-3 border-b border-border shrink-0">
             <DialogTitle className="text-base">
-              {isNew ? 'Novo cliente no pipeline' : form.clientName || 'Editar card'}
+              {isNew ? 'Novo cliente' : form.clientName || 'Editar card'}
             </DialogTitle>
             {!isNew && colLabel && <p className="text-xs text-muted-foreground">{colLabel}</p>}
           </DialogHeader>
@@ -499,6 +507,18 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
                     />
                   )}
                 </Field>
+
+                {/* Nome Fantasia */}
+                {isNew && (
+                  <Field label="Nome Fantasia">
+                    <input
+                      className={inputCls}
+                      value={nomeFantasia}
+                      onChange={e => setNomeFantasia(e.target.value)}
+                      placeholder="Nome fantasia (opcional)"
+                    />
+                  </Field>
+                )}
 
                 {/* Responsável */}
                 <Field label="Responsável">
