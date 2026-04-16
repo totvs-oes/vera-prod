@@ -69,6 +69,7 @@ function PipelineContent() {
         'Coluna':               colMap.get(card.columnId)?.name ?? '',
         'Cliente':              card.clientName,
         'Responsável':          card.responsible,
+        'Resp. Fast Assessment': card.fastAssessmentResponsible,
         'Tecnologia':           card.technology,
         'Temperatura':          TEMP_LABELS[card.temperature] ?? card.temperature,
         'Prioridade':           PRIORITY_LABELS[card.priority] ?? card.priority,
@@ -78,7 +79,7 @@ function PipelineContent() {
         'Próximo Passo':        card.nextStep,
         'Bloqueado':            card.blocked ? 'Sim' : 'Não',
         'Motivo Bloqueio':      card.blockedReason,
-        'Último Contato':       card.lastContactAt
+        'Data da Próxima Reunião':       card.lastContactAt
           ? new Date(card.lastContactAt).toLocaleDateString('pt-BR')
           : '',
         'Criado em':            new Date(card.createdAt).toLocaleDateString('pt-BR'),

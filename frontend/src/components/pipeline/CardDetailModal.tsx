@@ -515,16 +515,14 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                 </Field>
 
                 {/* Nome Fantasia */}
-                {isNew && (
-                  <Field label="Nome Fantasia">
-                    <input
-                      className={inputCls}
-                      value={nomeFantasia}
-                      onChange={e => setNomeFantasia(e.target.value)}
-                      placeholder="Nome fantasia (opcional)"
-                    />
-                  </Field>
-                )}
+                <Field label="Nome Fantasia">
+                  <input
+                    className={inputCls}
+                    value={nomeFantasia}
+                    onChange={e => setNomeFantasia(e.target.value)}
+                    placeholder="Nome fantasia (opcional)"
+                  />
+                </Field>
 
                 {/* Responsável */}
                 <Field label="Responsável">
@@ -536,11 +534,29 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                   />
                 </Field>
 
+                {/* Responsável Fast Assessment */}
+                <Field label="Responsável Fast Assessment">
+                  <input
+                    type="email"
+                    className={inputCls}
+                    value={form.fastAssessmentResponsible}
+                    onChange={e => set('fastAssessmentResponsible', e.target.value)}
+                    placeholder="email@empresa.com"
+                  />
+                </Field>
+
                 {/* Status */}
                 <Field label="Status atual">
                   <StatusCombobox
                     value={form.currentStatus}
-                    onChange={v => set('currentStatus', v)}
+                    onChange={v => {
+                      const matchedCol = columns.find(c => c.name === v);
+                      setForm(prev => ({
+                        ...prev,
+                        currentStatus: v,
+                        ...(matchedCol ? { columnId: matchedCol.id } : {}),
+                      }));
+                    }}
                     columns={columns}
                   />
                 </Field>
@@ -606,7 +622,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                 </div>
 
                 {/* Último contato */}
-                <Field label="Último contato">
+                <Field label="Data da Próxima Reunião">
                   <Popover>
                     <PopoverTrigger asChild>
                       <button
