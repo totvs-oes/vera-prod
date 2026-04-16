@@ -460,7 +460,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
         <DialogContent className="max-w-2xl flex flex-col p-0 gap-0" style={{ maxHeight: '90vh' }}>
           <DialogHeader className="px-5 pt-5 pb-3 border-b border-border shrink-0">
             <DialogTitle className="text-base">
-              {isNew ? 'Novo cliente' : form.clientName || 'Editar card'}
+              {isNew ? 'Novo card' : form.clientName || 'Editar card'}
             </DialogTitle>
             {!isNew && colLabel && <p className="text-xs text-muted-foreground">{colLabel}</p>}
           </DialogHeader>
@@ -520,12 +520,17 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                 {/* Cliente */}
                 <Field label="Cliente *">
                   {isNew ? (
-                    <ClientCombobox
-                      value={form.clientId}
-                      clientName={form.clientName}
-                      onChange={(id, name) => setForm(prev => ({ ...prev, clientId: id, clientName: name }))}
-                      onNameChange={name => setForm(prev => ({ ...prev, clientName: name, clientId: null }))}
-                    />
+                    <>
+                      <ClientCombobox
+                        value={form.clientId}
+                        clientName={form.clientName}
+                        onChange={(id, name) => setForm(prev => ({ ...prev, clientId: id, clientName: name }))}
+                        onNameChange={name => setForm(prev => ({ ...prev, clientName: name, clientId: null }))}
+                      />
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        Se o cliente já existir, o card será vinculado a ele — nenhum cadastro duplicado será criado.
+                      </p>
+                    </>
                   ) : (
                     <input
                       className={cn(inputCls, 'bg-muted/50 text-muted-foreground cursor-not-allowed')}
