@@ -1075,31 +1075,47 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                   </div>
                 ) : (
                   <div className="space-y-0 divide-y divide-border">
-                    {history.map(h => (
-                      <div key={h.id} className="flex gap-3 py-3 group">
-                        <div className="w-1.5 h-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-2">
-                            <p className="text-xs text-foreground leading-snug">
-                              {h.detail || (h.oldValue && h.newValue ? `${h.oldValue} → ${h.newValue}` : '')}
-                            </p>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <span className="text-[10px] text-muted-foreground">
-                                {new Date(h.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteHistory(h.id)}
-                                className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-rose-500 transition-all"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                              </button>
+                    {history.map(h => {
+                      const isUpdate = h.action === 'updated' || h.action === 'moved';
+                      return (
+                        <div key={h.id} className="flex gap-3 py-3 group">
+                          <div className={cn(
+                            'w-1.5 h-1.5 rounded-full mt-1.5 shrink-0',
+                            h.action === 'moved' ? 'bg-amber-400' :
+                            h.action === 'updated' ? 'bg-blue-400' : 'bg-primary'
+                          )} />
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex-1 min-w-0">
+                                {isUpdate && h.detail ? (
+                                  <p className="text-xs text-foreground leading-snug">
+                                    <span className="font-medium">{h.detail}:</span>{' '}
+                                    <span className="text-muted-foreground line-through">{h.oldValue || '—'}</span>
+                                    {' → '}
+                                    <span>{h.newValue || '—'}</span>
+                                  </p>
+                                ) : (
+                                  <p className="text-xs text-foreground leading-snug">{h.detail}</p>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className="text-[10px] text-muted-foreground">
+                                  {new Date(h.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteHistory(h.id)}
+                                  className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-rose-500 transition-all"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
                             </div>
+                            {h.authorName && <p className="text-[10px] text-muted-foreground/60 mt-0.5">{h.authorName}</p>}
                           </div>
-                          {h.authorName && <p className="text-[10px] text-muted-foreground/60 mt-0.5">{h.authorName}</p>}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </>

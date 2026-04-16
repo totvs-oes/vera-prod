@@ -313,18 +313,56 @@ router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> 
     ]
   );
 
-  // Se mudou de coluna, registra no histórico
-  if (columnId && columnId !== r.column_id) {
-    const [oldCol, newCol] = await Promise.all([
-      pool.query('SELECT name FROM pipeline_columns WHERE id = $1', [r.column_id]),
-      pool.query('SELECT name FROM pipeline_columns WHERE id = $1', [columnId]),
-    ]);
-    await pool.query(
-      `INSERT INTO pipeline_history (card_id, action, detail, old_value, new_value, created_by)
-       VALUES ($1, 'moved', 'Card movido de coluna', $2, $3, $4)`,
-      [id, oldCol.rows[0]?.name ?? '', newCol.rows[0]?.name ?? '', req.user?.id]
-    );
+  // Registra no histórico campos que mudaram
+  const TRACKED_FIELDS: { col: string; label: string; format?: (v: any) => string }[] = [
+    { col: 'column_id',                 label: 'Coluna' },
+    { col: 'current_status',            label: 'Status Atual' },
+    { col: 'temperature',               label: 'Temperatura' },
+    { col: 'priority',                  label: 'Prioridade' },
+    { col: 'technology',                label: 'Tecnologia' },
+    { col: 'responsible',               label: 'Responsável' },
+    { col: 'fast_assessment_responsible', label: 'Resp. Fast Assessment' },
+    { col: 'estimated_value',           label: 'Valor Estimado', format: v => `R$ ${Number(v).toLocaleString('pt-BR')}` },
+    { col: 'blocked',                   label: 'Travado', format: v => v ? 'Sim' : 'Não' },
+    { col: 'blocked_reason',            label: 'Motivo Bloqueio' },
+    { col: 'next_step',                 label: 'Próximo Passo' },
+    { col: 'last_contact_at',           label: 'Data Próxima Reunião', format: v => v ? new Date(v).toLocaleDateString('pt-BR') : '—' },
+    { col: 'cliente_t_cloud',           label: 'Cliente no T-Cloud', format: v => v ? 'Sim' : 'Não' },
+    { col: 'codigo_t',                  label: 'Código T' },
+  ];
+
+  const historyInserts: Promise<any>[] = [];
+
+  for (const field of TRACKED_FIELDS) {
+    const oldVal = r[field.col];
+    const newVal = result.rows[0][field.col];
+    const fmt = field.format ?? String;
+    const oldStr = oldVal != null ? fmt(oldVal) : '—';
+    const newStr = newVal != null ? fmt(newVal) : '—';
+
+    if (String(oldVal ?? '') !== String(newVal ?? '')) {
+      if (field.col === 'column_id') {
+        // Coluna: busca nomes legíveis
+        const [oldCol, newCol] = await Promise.all([
+          pool.query('SELECT name FROM pipeline_columns WHERE id = $1', [oldVal]),
+          pool.query('SELECT name FROM pipeline_columns WHERE id = $1', [newVal]),
+        ]);
+        historyInserts.push(pool.query(
+          `INSERT INTO pipeline_history (card_id, action, detail, old_value, new_value, created_by)
+           VALUES ($1, 'moved', 'Card movido de coluna', $2, $3, $4)`,
+          [id, oldCol.rows[0]?.name ?? oldStr, newCol.rows[0]?.name ?? newStr, req.user?.id]
+        ));
+      } else {
+        historyInserts.push(pool.query(
+          `INSERT INTO pipeline_history (card_id, action, detail, old_value, new_value, created_by)
+           VALUES ($1, 'updated', $2, $3, $4, $5)`,
+          [id, field.label, oldStr, newStr, req.user?.id]
+        ));
+      }
+    }
   }
+
+  await Promise.all(historyInserts);
 
   res.json(rowToCard(result.rows[0]));
 });
