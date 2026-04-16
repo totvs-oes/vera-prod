@@ -5,11 +5,13 @@ import { apiGetClientEstimates } from '@/lib/api';
 import { buildEstimateItems, generatePDF, generateWord, generatePPT, ProposalData, EstimateItem } from '@/lib/proposal-generators';
 import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
-import { Loader2, FileText, FileType, Presentation, Bot, BrainCircuit, CheckSquare, Square } from 'lucide-react';
+import { Loader2, FileText, FileType, Presentation, Bot, BrainCircuit, CheckSquare, Square, AlertTriangle, ArrowRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 function PropostasContent() {
   const { user } = useAuth();
+  const navigate = useNavigate();
 
   const [clienteId, setClienteId] = useState<string | null>(null);
   const [clienteName, setClienteName] = useState('');
@@ -115,8 +117,31 @@ function PropostasContent() {
         />
       </section>
 
+      {/* Sem dimensionamentos: alerta */}
+      {clienteId && !loadingEstimates && allItems.length === 0 && (
+        <div className="flex items-start gap-3 p-4 rounded-lg border border-amber-200 bg-amber-50">
+          <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-amber-800">
+              Este cliente não possui dimensionamentos vinculados.
+            </p>
+            <p className="text-xs text-amber-700">
+              Para gerar uma proposta é necessário ter pelo menos 1 dimensionamento cadastrado.
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('/', { state: { prefillClient: { name: clienteName, technology: 'RPA' } } })}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-800 underline underline-offset-2 hover:opacity-80 transition-opacity"
+            >
+              Clique aqui para adicionar um dimensionamento
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Etapa 2: Dimensionamentos */}
-      {clienteId && (
+      {clienteId && (loadingEstimates || allItems.length > 0) && (
         <section className="space-y-3">
           <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
             <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center shrink-0">2</span>
@@ -185,7 +210,7 @@ function PropostasContent() {
       )}
 
       {/* Etapa 3: Dados da proposta */}
-      {clienteId && (
+      {clienteId && allItems.length > 0 && (
         <section className="space-y-4">
           <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
             <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center shrink-0">3</span>
@@ -238,7 +263,7 @@ function PropostasContent() {
       )}
 
       {/* Etapa 4: Gerar */}
-      {clienteId && (
+      {clienteId && allItems.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
             <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center shrink-0">4</span>
