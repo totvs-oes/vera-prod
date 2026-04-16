@@ -1036,26 +1036,6 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
             {/* ── aba histórico ── */}
             {tab === 'history' && (
               <>
-                {/* Input para novo registro */}
-                <div className="flex gap-2">
-                  <input
-                    className={cn(inputCls, 'flex-1')}
-                    value={contactNote}
-                    onChange={e => setContactNote(e.target.value)}
-                    placeholder="Adicionar registro..."
-                    onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleAddHistoryNote(); } }}
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddHistoryNote}
-                    disabled={!contactNote.trim()}
-                    className="flex items-center gap-1.5 px-3 h-8 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors shrink-0"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Adicionar
-                  </button>
-                </div>
-
                 {/* Pendentes */}
                 {pendingHistory.length > 0 && (
                   <div className="space-y-1">
