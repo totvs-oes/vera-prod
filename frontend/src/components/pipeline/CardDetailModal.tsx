@@ -132,7 +132,7 @@ function StatusCombobox({ value, onChange, columns }: {
 function ClientCombobox({ value, clientName, onChange, onNameChange }: {
   value: string | null;
   clientName: string;
-  onChange: (id: string | null, name: string) => void;
+  onChange: (id: string | null, name: string, cnpj?: string | null) => void;
   onNameChange: (name: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -178,7 +178,7 @@ function ClientCombobox({ value, clientName, onChange, onNameChange }: {
             <button
               key={c.id}
               type="button"
-              onMouseDown={() => { onChange(c.id, c.name); setOpen(false); }}
+              onMouseDown={() => { onChange(c.id, c.name, c.cnpj); setOpen(false); }}
               className={cn(
                 'w-full flex items-center gap-2 px-3 py-2 text-sm text-left hover:bg-muted transition-colors',
                 value === c.id && 'font-medium text-primary'
@@ -460,7 +460,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
         <DialogContent className="max-w-2xl flex flex-col p-0 gap-0" style={{ maxHeight: '90vh' }}>
           <DialogHeader className="px-5 pt-5 pb-3 border-b border-border shrink-0">
             <DialogTitle className="text-base">
-              {isNew ? 'Novo card' : form.clientName || 'Editar card'}
+              {isNew ? (form.clientId ? 'Novo card' : 'Novo cliente') : form.clientName || 'Editar card'}
             </DialogTitle>
             {!isNew && colLabel && <p className="text-xs text-muted-foreground">{colLabel}</p>}
           </DialogHeader>
@@ -524,7 +524,15 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                       <ClientCombobox
                         value={form.clientId}
                         clientName={form.clientName}
-                        onChange={(id, name) => setForm(prev => ({ ...prev, clientId: id, clientName: name }))}
+                        onChange={(id, name, clientCnpj) => {
+                          setForm(prev => ({ ...prev, clientId: id, clientName: name }));
+                          if (clientCnpj) setCnpj(formatCNPJ(clientCnpj));
+                          if (id) {
+                            apiGetClient(id).then(c => {
+                              if (c.nomeFantasia) setNomeFantasia(c.nomeFantasia);
+                            }).catch(() => {});
+                          }
+                        }}
                         onNameChange={name => setForm(prev => ({ ...prev, clientName: name, clientId: null }))}
                       />
                       <p className="mt-1 text-[11px] text-muted-foreground">
