@@ -890,17 +890,19 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                   <p className="text-xs text-muted-foreground">
                     Processos dimensionados vinculados a este cliente
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      navigate('/', { state: { filterCliente: form.clientName } });
-                    }}
-                    className="flex items-center gap-1.5 px-3 h-7 rounded-md border border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                  >
-                    <ExternalLink className="w-3 h-3" />
-                    Ver todos no Salvos
-                  </button>
+                  {estimates.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        navigate('/', { state: { filterCliente: form.clientName } });
+                      }}
+                      className="flex items-center gap-1.5 px-3 h-7 rounded-md border border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      Ver todos no Salvos
+                    </button>
+                  )}
                 </div>
 
                 {estimatesLoading ? (
