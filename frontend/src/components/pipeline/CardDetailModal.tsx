@@ -910,7 +910,17 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                 ) : estimates.length === 0 ? (
                   <div className="text-center py-10 text-sm text-muted-foreground">
                     <BrainCircuit className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                    Nenhum dimensionamento encontrado para este cliente
+                    <p>Nenhum dimensionamento encontrado para este cliente.</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        navigate('/', { state: { prefillClient: { name: form.clientName, technology: form.technology } } });
+                      }}
+                      className="mt-2 text-primary underline underline-offset-2 hover:opacity-80 transition-opacity text-xs"
+                    >
+                      Clique aqui para adicionar um dimensionamento
+                    </button>
                   </div>
                 ) : (
                   <div className="space-y-2">
