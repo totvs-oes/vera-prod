@@ -29,7 +29,11 @@ function PipelineContent() {
   const visibleColumns = useMemo(() => columns.filter(c => !c.hidden), [columns]);
 
   const responsibles = useMemo(
-    () => [...new Set(cards.map(c => c.responsible).filter(Boolean))].sort(),
+    () => [
+      ...new Set(
+        cards.flatMap(c => [c.responsible, c.fastAssessmentResponsible].filter(Boolean))
+      ),
+    ].sort(),
     [cards]
   );
 
@@ -45,7 +49,7 @@ function PipelineContent() {
       if (filters.temperature && card.temperature !== filters.temperature) return false;
       if (filters.priority && card.priority !== filters.priority) return false;
       if (filters.technology && card.technology !== filters.technology) return false;
-      if (filters.responsible && card.responsible !== filters.responsible) return false;
+      if (filters.responsible && card.responsible !== filters.responsible && card.fastAssessmentResponsible !== filters.responsible) return false;
       return true;
     });
   }, [cards, filters]);
