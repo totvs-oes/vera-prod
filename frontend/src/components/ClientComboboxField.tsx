@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { Loader2, Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiSearchClients } from "@/lib/api";
-import { ClientFormModal } from "@/components/ClientFormModal";
+import { CardDetailModal } from "@/components/pipeline/CardDetailModal";
 
 interface Props {
   value: string;
@@ -11,8 +11,6 @@ interface Props {
 
 const inputCls =
   "w-full h-9 rounded-md border border-border bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring";
-
-// ── Client Combobox Field ─────────────────────────────────────────────────────
 
 export function ClientComboboxField({ value, onChange }: Props) {
   const [open, setOpen] = useState(false);
@@ -100,11 +98,13 @@ export function ClientComboboxField({ value, onChange }: Props) {
         </p>
       </div>
 
-      <ClientFormModal
-        open={newClientModal}
-        onOpenChange={setNewClientModal}
-        onCreated={(name) => onChange(name)}
-      />
+      {newClientModal && (
+        <CardDetailModal
+          card={null}
+          onClose={() => setNewClientModal(false)}
+          onCreated={(name) => { onChange(name); setNewClientModal(false); }}
+        />
+      )}
     </>
   );
 }

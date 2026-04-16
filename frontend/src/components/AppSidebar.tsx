@@ -93,18 +93,21 @@ const AppSidebar = () => {
 
       {/* Nav items */}
       <nav className="flex-1 py-3 px-2 space-y-0.5 overflow-y-auto">
+        <>
+          <NavItem
+            to="/pipeline"
+            icon={Kanban}
+            label="Pipeline"
+            collapsed={collapsed}
+          />
+        </>
         {navItems.map((item) => (
           <NavItem key={item.to} {...item} collapsed={collapsed} />
         ))}
 
         {user?.role === "admin" && (
           <>
-            <NavItem
-              to="/pipeline"
-              icon={Kanban}
-              label="Pipeline"
-              collapsed={collapsed}
-            />
+
             <NavItem
               to="/business-case"
               icon={Briefcase}

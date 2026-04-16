@@ -24,6 +24,7 @@ interface Props {
   card: PipelineCard | null;
   defaultColumnId?: string;
   onClose: () => void;
+  onCreated?: (clientName: string) => void;
 }
 
 // ── sub-components ────────────────────────────────────────────────────────────
@@ -224,7 +225,7 @@ function CurrencyInput({ value, onChange }: { value: number; onChange: (v: numbe
 
 // ── main component ────────────────────────────────────────────────────────────
 
-export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
+export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: Props) {
   const { columns, createCard, updateCard, deleteCard } = usePipeline();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -357,9 +358,14 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
         const created = await createCard(payload);
         if (created) {
           toast.success('Cliente adicionado ao pipeline');
-          setSavedInfo({ name: form.clientName, technology: form.technology });
-          setViabilityDialog(true);
-          // Don't call onClose yet — wait for viability dialog
+          if (onCreated) {
+            // Chamado de contexto externo (ex: calculadora) — retorna nome e fecha
+            onCreated(form.clientName);
+            onClose();
+          } else {
+            setSavedInfo({ name: form.clientName, technology: form.technology });
+            setViabilityDialog(true);
+          }
         }
       } else {
         const updated = await updateCard(card.id, payload);
@@ -467,7 +473,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose }: Props) {
               <>
                 {/* CNPJ lookup — apenas no cadastro */}
                 {isNew && (
-                  <Field label="CNPJ (opcional)">
+                  <Field label="CNPJ (opcional) 1">
                     <div className="flex gap-2">
                       <input
                         className={cn(inputCls, 'flex-1')}

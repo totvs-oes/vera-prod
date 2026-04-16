@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import AppLayout from '@/components/AppLayout';
-import { PipelineProvider, usePipeline } from '@/context/PipelineContext';
+import { usePipeline } from '@/context/PipelineContext';
 import { KanbanBoard } from '@/components/pipeline/KanbanBoard';
 import { IndicatorsBar } from '@/components/pipeline/IndicatorsBar';
 import { PipelineFilters, FilterState } from '@/components/pipeline/PipelineFilters';
@@ -121,9 +121,7 @@ function PipelineContent() {
 export default function Pipeline() {
   return (
     <AppLayout>
-      <PipelineProvider>
-        <PipelineContent />
-      </PipelineProvider>
+      <PipelineContent />
     </AppLayout>
   );
 }

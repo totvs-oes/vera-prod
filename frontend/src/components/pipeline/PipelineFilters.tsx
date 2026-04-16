@@ -92,8 +92,7 @@ export function PipelineFilters({ filters, onChange, columns, responsibles }: Pr
         placeholder="Tecnologia"
         options={[
           { value: 'RPA', label: 'RPA' },
-          { value: 'IA', label: 'IA' },
-          { value: 'RPA+IA', label: 'RPA+IA' },
+          { value: 'IA', label: 'IA' }
         ]}
       />
 
