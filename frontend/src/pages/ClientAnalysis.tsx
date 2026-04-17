@@ -146,6 +146,7 @@ const ClientAnalysis = () => {
   const [recorrenteDisplay, setRecorrenteDisplay] = useState<Record<string, string>>({});
   const [sustentacaoDisplay, setSustentacaoDisplay] = useState<Record<string, string>>({});
   const [margemDisplay, setMargemDisplay] = useState<Record<string, string>>({});
+  const [implantacaoDisplay, setImplantacaoDisplay] = useState<Record<string, string>>({});
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
   const [sortCol, setSortCol] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -201,15 +202,17 @@ const ClientAnalysis = () => {
       const percentualSustentacao = sustentacaoStr !== undefined ? (Number(sustentacaoStr) || 0) : inputs.percentualSustentacao;
       const margemStr = margemDisplay[row.id];
       const margemPercentual = margemStr !== undefined ? (Number(margemStr) || 0) : inputs.margemPercentual;
-      const modifiedInputs = { ...inputs, custoMedioRPA: custoRecorrente, percentualSustentacao, margemPercentual };
+      const implantacaoStr = implantacaoDisplay[row.id];
+      const custoImplantacao = implantacaoStr !== undefined ? (Number(implantacaoStr.replace(/\./g, '').replace(',', '.')) || 0) : inputs.custoImplantacao;
+      const modifiedInputs = { ...inputs, custoMedioRPA: custoRecorrente, percentualSustentacao, margemPercentual, custoImplantacao };
       const results = row.type === "ai" ? calculateAI(modifiedInputs) : calculateRPA(modifiedInputs);
       const horas = typeof results.propostaHoras === "number" ? results.propostaHoras : 0;
       const investimentoAnual = custoRecorrente * 12;
       const roi = investimentoAnual > 0 ? ((results.beneficiosAnuais - investimentoAnual) / investimentoAnual) * 100 : 0;
       const fteToBe = results.fteInvestido * (1 - results.percentualAutomacao);
-      return { row, inputs: modifiedInputs, results, horas, investment: investimentoAnual, roi, fteToBe, custoRecorrente };
+      return { row, inputs: modifiedInputs, results, horas, investment: investimentoAnual, roi, fteToBe, custoRecorrente, custoImplantacao };
     });
-  }, [clienteEstimates, recorrenteDisplay]);
+  }, [clienteEstimates, recorrenteDisplay, implantacaoDisplay]);
 
   // aggregate only selected
   const agg = useMemo(() => {
@@ -226,7 +229,8 @@ const ClientAnalysis = () => {
     const totalSustentacao = items.reduce((s, e) => s + (typeof e.results.horasSustentacao === "number" ? e.results.horasSustentacao : 0), 0);
     const avgPctSustentacao = items.length > 0 ? items.reduce((s, e) => s + e.inputs.percentualSustentacao, 0) / items.length : 0;
     const avgMargem = items.length > 0 ? items.reduce((s, e) => s + e.inputs.margemPercentual, 0) / items.length : 0;
-    return { totalHoras, totalInvestment, totalAnual, totalMensal, totalFteAsIs, totalFteToBe, totalRetrabalho, roiTotal, avgPayback, totalSustentacao, avgPctSustentacao, avgMargem, count: items.length };
+    const totalImplantacao = items.reduce((s, e) => s + e.custoImplantacao, 0);
+    return { totalHoras, totalInvestment, totalAnual, totalMensal, totalFteAsIs, totalFteToBe, totalRetrabalho, roiTotal, avgPayback, totalSustentacao, avgPctSustentacao, avgMargem, totalImplantacao, count: items.length };
   }, [enriched, selected]);
 
   // scatter chart data
@@ -267,6 +271,7 @@ const ClientAnalysis = () => {
         case "fteasis":       av = a.results.fteInvestido; bv = b.results.fteInvestido; break;
         case "ftetobe":       av = a.fteToBe; bv = b.fteToBe; break;
         case "retrabalho":    av = a.results.custoRetrabalho; bv = b.results.custoRetrabalho; break;
+        case "implantacao":   av = a.custoImplantacao; bv = b.custoImplantacao; break;
         case "sustentacao":   av = typeof a.results.horasSustentacao === "number" ? a.results.horasSustentacao : -1; bv = typeof b.results.horasSustentacao === "number" ? b.results.horasSustentacao : -1; break;
         case "pctsustentacao":av = a.inputs.percentualSustentacao; bv = b.inputs.percentualSustentacao; break;
         case "margem":        av = a.inputs.margemPercentual; bv = b.inputs.margemPercentual; break;
@@ -325,6 +330,22 @@ const ClientAnalysis = () => {
         prev.map((e) => e.id === id ? { ...e, custo_medio_rpa: inputs.custoMedioRPA } : e)
       );
       toast({ title: "Salvo", description: "Valor recorrente atualizado com sucesso." });
+    } catch (err: any) {
+      toast({ title: "Erro ao salvar", description: err.message ?? "Não foi possível salvar.", variant: "destructive" });
+    } finally {
+      setSavingIds((prev) => { const s = new Set(prev); s.delete(id); return s; });
+    }
+  };
+
+  const handleImplantacaoSave = async (row: any, inputs: any) => {
+    const id = row.id;
+    setSavingIds((prev) => new Set(prev).add(id));
+    try {
+      await apiUpdateEstimate(id, { ...inputs, type: row.type });
+      setAllEstimates((prev) =>
+        prev.map((e) => e.id === id ? { ...e, custo_implantacao: inputs.custoImplantacao } : e)
+      );
+      toast({ title: "Salvo", description: "Custo de implantação atualizado." });
     } catch (err: any) {
       toast({ title: "Erro ao salvar", description: err.message ?? "Não foi possível salvar.", variant: "destructive" });
     } finally {
@@ -548,6 +569,7 @@ const ClientAnalysis = () => {
                             { key: "fteasis",       label: "FTE As Is",          align: "right" },
                             { key: "ftetobe",       label: "FTE To Be",          align: "right" },
                             { key: "retrabalho",    label: "Retrabalho",         align: "right" },
+                            { key: "implantacao",   label: "Custo Implantação",  align: "right" },
                           ] as { key: string; label: string; align: "left" | "right" }[]).map(({ key, label, align }) => {
                             const Icon = sortCol === key ? (sortDir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
                             return (
@@ -653,7 +675,28 @@ const ClientAnalysis = () => {
                               </td>
                               <td className="py-2 pr-4 text-right">{results.fteInvestido.toFixed(2)}</td>
                               <td className="py-2 pr-4 text-right">{fteToBe.toFixed(2)}</td>
-                              <td className="py-2 text-right">{fmtR(results.custoRetrabalho)}</td>
+                              <td className="py-2 pr-4 text-right">{fmtR(results.custoRetrabalho)}</td>
+                              <td className="py-2 text-right">
+                                <div className="flex items-center justify-end gap-1">
+                                  {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
+                                  <span className="text-muted-foreground text-[10px]">R$</span>
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    disabled={!isOwner || isSaving}
+                                    value={implantacaoDisplay[row.id] ?? (inputs.custoImplantacao > 0 ? inputs.custoImplantacao.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '')}
+                                    onChange={(e) => {
+                                      const raw = e.target.value.replace(/\D/g, '');
+                                      const num = raw ? Number(raw) / 100 : 0;
+                                      setImplantacaoDisplay((prev) => ({ ...prev, [row.id]: num > 0 ? num.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '' }));
+                                    }}
+                                    onBlur={() => handleImplantacaoSave(row, inputs)}
+                                    title={isOwner ? "Editar custo de implantação" : "Apenas o criador pode editar"}
+                                    placeholder="0,00"
+                                    className={`w-28 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
+                                  />
+                                </div>
+                              </td>
                             </tr>
                           );
                         })}
@@ -674,7 +717,8 @@ const ClientAnalysis = () => {
                           <td className="py-2 pr-4 text-right">{agg.avgPayback.toFixed(1)}m</td>
                           <td className="py-2 pr-4 text-right">{agg.totalFteAsIs.toFixed(2)}</td>
                           <td className="py-2 pr-4 text-right">{agg.totalFteToBe.toFixed(2)}</td>
-                          <td className="py-2 text-right">{fmtR(agg.totalRetrabalho)}</td>
+                          <td className="py-2 pr-4 text-right">{fmtR(agg.totalRetrabalho)}</td>
+                          <td className="py-2 text-right">{fmtR(agg.totalImplantacao)}</td>
                         </tr>
                       </tfoot>
                     </table>
