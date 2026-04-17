@@ -359,6 +359,19 @@ function buildTemplateData(data: ProposalData) {
       investimento: fmtBRL(e.results.custoPropostaTotal),
       payback: `${e.results.paybackEstimado.toFixed(1)} meses`,
       custoImplantacao: fmtBRL(Number(e.row?.custo_implantacao ?? 0)),
+      // campos adicionais do processo
+      sistemas: e.row?.sistemas_utilizados || '—',
+      qtdColaboradores: String(e.row?.qtd_colaboradores ?? '—'),
+      custoMensal: e.row?.custo_total_mensal ? fmtBRL(Number(e.row.custo_total_mensal)) : '—',
+      volumeTransacoes: String(e.row?.volume_transacoes ?? '—'),
+      tempoMedioTransacao: e.row?.tempo_medio_transacao ? `${e.row.tempo_medio_transacao} min` : '—',
+      cargaHorariaDiaria: e.row?.carga_horaria_diaria ? `${e.row.carga_horaria_diaria}h` : '—',
+      mediaDiasMes: String(e.row?.media_dias_mes ?? '—'),
+      mediaErrosHumanos: e.row?.media_erros_humanos ? `${e.row.media_erros_humanos}%` : '—',
+      percentualDigital: e.row?.percentual_digital ? `${e.row.percentual_digital}%` : '—',
+      passoAPasso: e.row?.passo_a_passo || '—',
+      comentarios: e.row?.comentarios || '—',
+      linkEspecificacao: e.row?.link_especificacao || '—',
     })),
   };
 }
