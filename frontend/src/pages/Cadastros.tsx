@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ClipboardList, Plus, Trash2, Loader2, Save, Upload, FileText, X as XIcon } from "lucide-react";
+import { ClipboardList, Plus, Trash2, Loader2, Save, Upload, FileText, X as XIcon, Pencil, Check } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import AppLayout from "@/components/AppLayout";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -578,7 +578,10 @@ function PremissasSection() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [newText, setNewText] = useState('');
+  const [editingIdx, setEditingIdx] = useState<number | null>(null);
+  const [editingText, setEditingText] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const editRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     apiGetPremises()
@@ -587,27 +590,48 @@ function PremissasSection() {
       .finally(() => setLoading(false));
   }, []);
 
-  const handleAdd = () => {
-    const text = newText.trim();
-    if (!text) return;
-    setItems(prev => [...prev, text]);
-    setNewText('');
-    inputRef.current?.focus();
-  };
-
-  const handleRemove = (idx: number) => {
-    setItems(prev => prev.filter((_, i) => i !== idx));
-  };
-
-  const handleSave = async () => {
+  const persist = async (next: string[]) => {
     setSaving(true);
     try {
-      await apiSavePremises(items);
-      toast({ title: 'Salvo!', description: 'Premissas atualizadas com sucesso.' });
+      await apiSavePremises(next);
     } catch (err: any) {
-      toast({ title: 'Erro', description: err.message, variant: 'destructive' });
+      toast({ title: 'Erro ao salvar', description: err.message, variant: 'destructive' });
     } finally { setSaving(false); }
   };
+
+  const handleAdd = async () => {
+    const text = newText.trim();
+    if (!text) return;
+    const next = [...items, text];
+    setItems(next);
+    setNewText('');
+    inputRef.current?.focus();
+    await persist(next);
+  };
+
+  const handleRemove = async (idx: number) => {
+    const next = items.filter((_, i) => i !== idx);
+    setItems(next);
+    await persist(next);
+  };
+
+  const startEdit = (idx: number) => {
+    setEditingIdx(idx);
+    setEditingText(items[idx]);
+    setTimeout(() => editRef.current?.focus(), 0);
+  };
+
+  const confirmEdit = async () => {
+    if (editingIdx === null) return;
+    const text = editingText.trim();
+    if (!text) { setEditingIdx(null); return; }
+    const next = items.map((v, i) => (i === editingIdx ? text : v));
+    setItems(next);
+    setEditingIdx(null);
+    await persist(next);
+  };
+
+  const cancelEdit = () => setEditingIdx(null);
 
   if (loading) {
     return (
@@ -624,6 +648,7 @@ function PremissasSection() {
       <p className="text-xs text-muted-foreground">
         Defina as premissas padrão da proposta. Elas ficam disponíveis no template via{' '}
         <code className="bg-secondary px-1 rounded text-xs">{'{{#premises}}{{texto}}{{/premises}}'}</code>.
+        As alterações são salvas automaticamente.
       </p>
 
       {/* Add new */}
@@ -635,9 +660,10 @@ function PremissasSection() {
           onKeyDown={e => e.key === 'Enter' && handleAdd()}
           placeholder="Nova premissa..."
           className="bg-muted border-border flex-1"
+          disabled={saving}
         />
-        <Button size="sm" onClick={handleAdd} disabled={!newText.trim()}>
-          <Plus className="w-4 h-4" />
+        <Button size="sm" onClick={handleAdd} disabled={!newText.trim() || saving}>
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
           <span className="ml-1.5">Adicionar</span>
         </Button>
       </div>
@@ -650,13 +676,40 @@ function PremissasSection() {
           {items.map((text, idx) => (
             <div key={idx} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted/50 border border-border/50 group">
               <span className="text-xs text-muted-foreground shrink-0 w-5 text-right">{idx + 1}.</span>
-              <span className="text-sm text-foreground flex-1">{text}</span>
-              <button
-                onClick={() => handleRemove(idx)}
-                className="text-muted-foreground hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
+
+              {editingIdx === idx ? (
+                <>
+                  <Input
+                    ref={editRef}
+                    value={editingText}
+                    onChange={e => setEditingText(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter') confirmEdit(); if (e.key === 'Escape') cancelEdit(); }}
+                    className="h-7 text-sm flex-1 bg-background border-primary"
+                  />
+                  <button onClick={confirmEdit} className="text-primary hover:opacity-70 transition-opacity">
+                    <Check className="w-3.5 h-3.5" />
+                  </button>
+                  <button onClick={cancelEdit} className="text-muted-foreground hover:text-foreground transition-colors">
+                    <XIcon className="w-3.5 h-3.5" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className="text-sm text-foreground flex-1">{text}</span>
+                  <button
+                    onClick={() => startEdit(idx)}
+                    className="text-muted-foreground hover:text-primary transition-colors opacity-0 group-hover:opacity-100"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => handleRemove(idx)}
+                    className="text-muted-foreground hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </>
+              )}
             </div>
           ))}
           <p className="text-xs text-muted-foreground pt-1">
@@ -664,11 +717,6 @@ function PremissasSection() {
           </p>
         </div>
       )}
-
-      <Button onClick={handleSave} disabled={saving} className="font-display text-xs">
-        {saving ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <Save className="w-4 h-4 mr-1.5" />}
-        Salvar Premissas
-      </Button>
     </div>
   );
 }
