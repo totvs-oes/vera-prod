@@ -17,6 +17,7 @@ import {
 } from '@/lib/api';
 import { calculateRPA } from '@/lib/rpa-calculator';
 import { calculateAI } from '@/lib/ai-calculator';
+import { MonthPicker } from '@/components/pipeline/MonthPicker';
 import { usePipeline } from '@/context/PipelineContext';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
@@ -741,24 +742,10 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
 
                 {/* Data provável de venda */}
                 <Field label="Data provável de venda">
-                  <div className="flex gap-2">
-                    <input
-                      type="month"
-                      className={cn(inputCls, 'flex-1')}
-                      value={form.probableSaleDate ? form.probableSaleDate.slice(0, 7) : ''}
-                      onChange={e => set('probableSaleDate', e.target.value ? `${e.target.value}-01` : null)}
-                    />
-                    {form.probableSaleDate && (
-                      <button
-                        type="button"
-                        onClick={() => set('probableSaleDate', null)}
-                        className="text-muted-foreground hover:text-foreground transition-colors"
-                        title="Limpar"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
+                  <MonthPicker
+                    value={form.probableSaleDate ? form.probableSaleDate.slice(0, 7) : null}
+                    onChange={v => set('probableSaleDate', v ? `${v}-01` : null)}
+                  />
                 </Field>
 
                 {/* Próximo passo */}

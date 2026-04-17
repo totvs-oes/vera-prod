@@ -1,5 +1,6 @@
 import { Search, X } from 'lucide-react';
 import { PipelineColumn } from '@/types/pipeline';
+import { MonthPicker } from '@/components/pipeline/MonthPicker';
 
 export interface FilterState {
   search: string;
@@ -38,24 +39,6 @@ function Select({ value, onChange, placeholder, options }: {
   );
 }
 
-const MONTH_NAMES = [
-  'Janeiro','Fevereiro','Março','Abril','Maio','Junho',
-  'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro',
-];
-
-function buildSaleMonthOptions(): { value: string; label: string }[] {
-  const options: { value: string; label: string }[] = [];
-  const now = new Date();
-  for (let i = -2; i <= 12; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
-    const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    const label = `${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
-    options.push({ value, label });
-  }
-  return options;
-}
-
-const SALE_MONTH_OPTIONS = buildSaleMonthOptions();
 
 const EMPTY: FilterState = { search: '', columnId: '', temperature: '', priority: '', technology: '', responsible: '', saleMonth: '' };
 
@@ -127,12 +110,13 @@ export function PipelineFilters({ filters, onChange, columns, responsibles }: Pr
         />
       )}
 
-      <Select
-        value={filters.saleMonth}
-        onChange={update('saleMonth')}
-        placeholder="Prev. de venda"
-        options={SALE_MONTH_OPTIONS}
-      />
+      <div className="w-44">
+        <MonthPicker
+          value={filters.saleMonth || null}
+          onChange={v => update('saleMonth')(v ?? '')}
+          placeholder="Prev. de venda"
+        />
+      </div>
 
       {hasFilters && (
         <button
