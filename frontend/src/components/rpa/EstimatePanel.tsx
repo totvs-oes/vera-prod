@@ -192,7 +192,7 @@ const EstimatePanel = ({ inputs, update, results }: Props) => (
       </ParameterCard>
 
       <ParameterCard icon={<DollarSign className="w-4 h-4" />} title="Valor Recorrente Da Automação (Mensal)">
-        <NumericInput
+        <CurrencyInput
           value={inputs.custoMedioRPA}
           onChange={(v) => update("custoMedioRPA", v)}
           className="bg-muted border-border"
