@@ -74,6 +74,7 @@ export function buildEstimateItems(rows: any[]): EstimateItem[] {
       margemPercentual: Number(row.margem_percentual ?? 15),
       percentualSustentacao: Number(row.percentual_sustentacao ?? 5),
       custoMedioRPA: Number(row.custo_medio_rpa ?? 200),
+      custoImplantacao: Number(row.custo_implantacao ?? 0),
       comentarios: row.comentarios ?? '',
       decisaoRegras: row.decisao_regras ?? '',
       mudancaProcesso: row.mudanca_processo ?? '',

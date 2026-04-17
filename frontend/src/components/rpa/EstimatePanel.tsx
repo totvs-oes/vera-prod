@@ -200,6 +200,15 @@ const EstimatePanel = ({ inputs, update, results }: Props) => (
         <p className="text-xs text-muted-foreground mt-1">Usado como investimento anual na análise de clientes (× 12)</p>
       </ParameterCard>
 
+      <ParameterCard icon={<DollarSign className="w-4 h-4" />} title="Custo de Implantação / Setup (R$)">
+        <NumericInput
+          value={inputs.custoImplantacao}
+          onChange={(v) => update("custoImplantacao", v)}
+          className="bg-muted border-border"
+          min={0}
+        />
+      </ParameterCard>
+
       <ParameterCard icon={<MessageSquare className="w-4 h-4" />} title="Comentários Adicionais">
         <Textarea
           value={inputs.comentarios}

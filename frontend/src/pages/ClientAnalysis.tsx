@@ -49,7 +49,7 @@ function dbRowToInputs(row: any): any {
     operacaoAssistida: Number(row.operacao_assistida ?? 0), acrescimoHoras: Number(row.acrescimo_horas ?? 0),
     margemPercentual: Number(row.margem_percentual ?? 15),
     percentualSustentacao: Number(row.percentual_sustentacao ?? 5),
-    custoMedioRPA: Number(row.custo_medio_rpa ?? 200), comentarios: row.comentarios ?? "",
+    custoMedioRPA: Number(row.custo_medio_rpa ?? 200), custoImplantacao: Number(row.custo_implantacao ?? 0), comentarios: row.comentarios ?? "",
   };
   if (isAI) {
     return {

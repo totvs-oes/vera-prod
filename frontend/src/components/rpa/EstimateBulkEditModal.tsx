@@ -174,6 +174,7 @@ const DB_MAP: Record<string, string> = {
   margemPercentual:      'margem_percentual',
   percentualSustentacao: 'percentual_sustentacao',
   custoMedioRPA:         'custo_medio_rpa',
+  custoImplantacao:      'custo_implantacao',
   comentarios:           'comentarios',
 };
 
@@ -239,6 +240,7 @@ function dbRowToApiBody(row: any): Record<string, unknown> {
     margemPercentual:          Number(row.margem_percentual ?? 15),
     percentualSustentacao:     Number(row.percentual_sustentacao ?? 5),
     custoMedioRPA:             Number(row.custo_medio_rpa ?? 200),
+    custoImplantacao:          Number(row.custo_implantacao ?? 0),
     comentarios:               row.comentarios ?? '',
   };
 }

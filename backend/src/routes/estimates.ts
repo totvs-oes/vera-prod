@@ -66,7 +66,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
         picos_processo, citrix_vdi, tipos_acoes, percentual_estruturado,
         aprendizado_continuo, apis_integrados, percentual_nao_estruturado,
         documentacao, homologacao, operacao_assistida, acrescimo_horas,
-        margem_percentual, percentual_sustentacao, custo_medio_rpa, comentarios,
+        margem_percentual, percentual_sustentacao, custo_medio_rpa, custo_implantacao, comentarios,
         created_by
       ) VALUES (
         $1, $2, $3, $4, $5, $6,
@@ -80,8 +80,8 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
         $34, $35, $36, $37,
         $38, $39, $40,
         $41, $42, $43, $44,
-        $45, $46, $47, $48,
-        $49
+        $45, $46, $47, $48, $49,
+        $50
       )
       RETURNING *`,
       [
@@ -139,6 +139,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
         d.margemPercentual ?? 15,
         d.percentualSustentacao ?? 5,
         d.custoMedioRPA ?? 200,
+        d.custoImplantacao ?? 0,
         d.comentarios ?? '',
         req.user!.id,
       ]
@@ -197,9 +198,9 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
         picos_processo = $34, citrix_vdi = $35, tipos_acoes = $36, percentual_estruturado = $37,
         aprendizado_continuo = $38, apis_integrados = $39, percentual_nao_estruturado = $40,
         documentacao = $41, homologacao = $42, operacao_assistida = $43, acrescimo_horas = $44,
-        margem_percentual = $45, percentual_sustentacao = $46, custo_medio_rpa = $47, comentarios = $48,
+        margem_percentual = $45, percentual_sustentacao = $46, custo_medio_rpa = $47, custo_implantacao = $48, comentarios = $49,
         updated_at = NOW()
-      WHERE id = $49
+      WHERE id = $50
       RETURNING *`,
       [
         d.type,
@@ -249,6 +250,7 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
         d.margemPercentual ?? 15,
         d.percentualSustentacao ?? 5,
         d.custoMedioRPA ?? 200,
+        d.custoImplantacao ?? 0,
         d.comentarios ?? '',
         id,
       ]

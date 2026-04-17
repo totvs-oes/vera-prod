@@ -62,6 +62,7 @@ export interface AIInputs {
   margemPercentual: number;
   percentualSustentacao: number;
   custoMedioRPA: number;
+  custoImplantacao: number;
   comentarios: string;
 }
 
@@ -442,5 +443,6 @@ export const DEFAULT_AI_INPUTS: AIInputs = {
   margemPercentual: 15,
   percentualSustentacao: 5,
   custoMedioRPA: 200,
+  custoImplantacao: 0,
   comentarios: "",
 };

@@ -48,6 +48,7 @@ export interface RPAInputs {
   margemPercentual: number;
   percentualSustentacao: number;
   custoMedioRPA: number;
+  custoImplantacao: number;
   comentarios: string;
 }
 
@@ -570,5 +571,6 @@ export const DEFAULT_RPA_INPUTS: RPAInputs = {
   margemPercentual: 15,
   percentualSustentacao: 5,
   custoMedioRPA: 200,
+  custoImplantacao: 0,
   comentarios: "",
 };
