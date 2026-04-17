@@ -786,6 +786,21 @@ function TemplateSection() {
       toast({ title: 'Arquivo inválido', description: 'Selecione um arquivo .docx ou .doc', variant: 'destructive' });
       return;
     }
+
+    // Validate that the file is ZIP-based (OOXML). Old .doc files are binary OLE
+    // and start with D0 CF 11 E0 — they cannot be processed by docxtemplater.
+    const header = await file.slice(0, 4).arrayBuffer();
+    const bytes = new Uint8Array(header);
+    const isZip = bytes[0] === 0x50 && bytes[1] === 0x4B; // PK magic
+    if (!isZip) {
+      toast({
+        title: 'Formato não suportado',
+        description: 'Arquivos .doc (formato antigo) não são compatíveis. Abra o arquivo no Word, salve como "Documento Word (.docx)" e faça o upload novamente.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
     setUploading(true);
     try {
       const base64 = await new Promise<string>((resolve, reject) => {
@@ -820,9 +835,10 @@ function TemplateSection() {
   return (
     <div className="space-y-8">
       <p className="text-xs text-muted-foreground">
-        Faça upload de um arquivo <strong>.docx</strong> ou <strong>.doc</strong> com variáveis no padrão{' '}
+        Faça upload de um arquivo <strong>.docx</strong> com variáveis no padrão{' '}
         <code className="bg-secondary px-1 rounded text-xs">{'{{variavel}}'}</code>.
         Ao gerar o Word na tela de Propostas, o template será usado e as variáveis substituídas automaticamente.
+        Arquivos <strong>.doc</strong> (formato antigo) precisam ser convertidos para <strong>.docx</strong> no Word antes do upload.
       </p>
 
       {/* Upload area */}
@@ -868,7 +884,7 @@ function TemplateSection() {
               : <Upload className="w-6 h-6 text-muted-foreground" />
             }
             <span className="text-sm text-muted-foreground">
-              {uploading ? 'Enviando...' : 'Clique para selecionar o template .docx ou .doc'}
+              {uploading ? 'Enviando...' : 'Clique para selecionar o template .docx'}
             </span>
           </button>
         )}
