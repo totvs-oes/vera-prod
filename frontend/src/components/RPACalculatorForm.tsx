@@ -104,15 +104,6 @@ const RPACalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
     if (!inputs.area)             e.push("Área não preenchida");
     if (!inputs.nomeAutomacao)    e.push("Nome da Automação não preenchido");
     if (!inputs.responsavel)      e.push("Responsável não preenchido");
-    if (!inputs.frequencia)       e.push("Frequência não selecionada (Métricas)");
-    if (!inputs.volumeTransacoes || inputs.volumeTransacoes <= 0)
-      e.push("Volume de Transações deve ser maior que 0 (Métricas)");
-    if (!inputs.tempoMedioTransacao || inputs.tempoMedioTransacao <= 0)
-      e.push("Tempo Médio/Transação deve ser maior que 0 (Métricas)");
-    if (!inputs.qtdColaboradores || inputs.qtdColaboradores <= 0)
-      e.push("Qtd. Colaboradores deve ser maior que 0 (Métricas)");
-    if (!inputs.custoTotalMensal || inputs.custoTotalMensal <= 0)
-      e.push("Custo Total Mensal deve ser maior que 0 (Métricas)");
     if (!inputs.decisaoRegras)    e.push("Decisão por Regras não selecionada (Viabilidade)");
     if (!inputs.entradaDados)     e.push("Entrada de Dados não selecionada (Viabilidade)");
     if (!inputs.mudancaProcesso)  e.push("Mudança de Processo não selecionada (Viabilidade)");
