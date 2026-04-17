@@ -553,7 +553,7 @@ const ClientAnalysis = () => {
                             return (
                               <th
                                 key={key}
-                                className={`py-2 pr-4 text-${align} cursor-pointer select-none hover:text-foreground transition-colors${key === "nome" ? " sticky left-0 z-10 bg-card" : ""}`}
+                                className={`py-2 pr-4 text-${align} cursor-pointer select-none hover:text-foreground transition-colors${key === "nome" ? " sticky left-0 z-10 bg-card border-r border-border whitespace-nowrap" : ""}`}
                                 onClick={() => handleSort(key)}
                               >
                                 <span className="inline-flex items-center gap-1">
@@ -577,7 +577,7 @@ const ClientAnalysis = () => {
                               key={row.id}
                               className={`border-b border-border/50 transition-opacity ${isSelected ? "" : "opacity-30"}`}
                             >
-                              <td className="py-2 pr-4 font-semibold text-foreground max-w-[160px] truncate sticky left-0 z-10 bg-card">{row.nome}</td>
+                              <td className="py-2 pr-4 font-semibold text-foreground whitespace-nowrap sticky left-0 z-10 bg-card border-r border-border">{row.nome}</td>
                               <td className="py-2 pr-4">
                                 <Badge variant="secondary" className="text-[10px] font-display">
                                   {row.type === "ai" ? "IA" : "RPA"}
