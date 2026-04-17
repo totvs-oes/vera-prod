@@ -4,6 +4,8 @@ import { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, Ta
 import PptxGenJS from 'pptxgenjs';
 import Docxtemplater from 'docxtemplater';
 import PizZip from 'pizzip';
+import mammoth from 'mammoth';
+import html2canvas from 'html2canvas';
 import { calculateRPA } from './rpa-calculator';
 import { calculateAI } from './ai-calculator';
 import { apiGetWordTemplate } from './api';
@@ -116,9 +118,93 @@ export function buildEstimateItems(rows: any[]): EstimateItem[] {
   });
 }
 
+// ── PDF from template ─────────────────────────────────────────────────────────
+
+async function generatePDFFromTemplate(data: ProposalData, template: { name: string; base64: string }) {
+  // 1. Fill the Word template
+  const binaryStr = atob(template.base64);
+  const bytes = new Uint8Array(binaryStr.length);
+  for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
+
+  const zip = new PizZip(bytes);
+  const docx = new Docxtemplater(zip, {
+    paragraphLoop: true,
+    linebreaks: true,
+    delimiters: { start: '{{', end: '}}' },
+  });
+  docx.render(buildTemplateData(data));
+
+  const filledBuffer = docx.getZip().generate({ type: 'arraybuffer' });
+
+  // 2. Convert filled .docx → HTML via mammoth
+  const { value: html } = await mammoth.convertToHtml({ arrayBuffer: filledBuffer });
+
+  // 3. Render HTML in a hidden off-screen div
+  const container = document.createElement('div');
+  container.style.cssText = [
+    'position:fixed', 'left:-9999px', 'top:0',
+    'width:794px',   // A4 at 96dpi ≈ 794px
+    'background:#fff',
+    'font-family:Arial,sans-serif',
+    'font-size:12px',
+    'line-height:1.5',
+    'padding:40px',
+    'box-sizing:border-box',
+    'color:#000',
+  ].join(';');
+  container.innerHTML = html;
+  document.body.appendChild(container);
+
+  try {
+    // 4. Capture with html2canvas
+    const canvas = await html2canvas(container, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: '#ffffff',
+      width: 794,
+    });
+
+    // 5. Build PDF — slice canvas into A4 pages
+    const A4_W_MM = 210;
+    const A4_H_MM = 297;
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pxPerMm = canvas.width / A4_W_MM;
+    const pageHeightPx = A4_H_MM * pxPerMm;
+    const totalPages = Math.ceil(canvas.height / pageHeightPx);
+
+    for (let i = 0; i < totalPages; i++) {
+      if (i > 0) pdf.addPage();
+      const srcY = i * pageHeightPx;
+      const sliceH = Math.min(pageHeightPx, canvas.height - srcY);
+
+      // Create a slice canvas for this page
+      const pageCanvas = document.createElement('canvas');
+      pageCanvas.width = canvas.width;
+      pageCanvas.height = sliceH;
+      const ctx = pageCanvas.getContext('2d')!;
+      ctx.drawImage(canvas, 0, srcY, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+
+      const imgData = pageCanvas.toDataURL('image/jpeg', 0.95);
+      const sliceHMm = (sliceH / canvas.width) * A4_W_MM;
+      pdf.addImage(imgData, 'JPEG', 0, 0, A4_W_MM, sliceHMm);
+    }
+
+    pdf.save(`proposta_${data.clientName.replace(/\s+/g, '_')}.pdf`);
+  } finally {
+    document.body.removeChild(container);
+  }
+}
+
 // ── PDF ───────────────────────────────────────────────────────────────────────
 
-export function generatePDF(data: ProposalData) {
+export async function generatePDF(data: ProposalData) {
+  // Use template if available
+  const template = await apiGetWordTemplate().catch(() => null);
+  if (template) {
+    await generatePDFFromTemplate(data, template);
+    return;
+  }
+
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const W = doc.internal.pageSize.getWidth();
   const PRIMARY = [79, 70, 229] as [number, number, number]; // indigo-600
