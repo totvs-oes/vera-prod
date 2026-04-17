@@ -671,17 +671,6 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                   </div>
                 </Field>
 
-                {/* Valor Estimado */}
-                <Field label="Valor Estimado (R$)">
-                  <CurrencyInput
-                    value={form.estimatedValue}
-                    onChange={v => set('estimatedValue', v)}
-                  />
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    Valor financeiro da oportunidade — usado no indicador "Valor potencial" do pipeline.
-                  </p>
-                </Field>
-
                 {/* Prioridade + Tecnologia */}
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="Prioridade">
