@@ -4,6 +4,7 @@ import {
   BarChart3, CheckSquare, Square, ChevronDown, Info, Loader2, Download,
   ArrowUpDown, ArrowUp, ArrowDown,
 } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, Cell, ReferenceLine, Legend,
@@ -366,29 +367,48 @@ const ClientAnalysis = () => {
         </div>
 
         {/* Client selector */}
-        <div className="flex flex-col items-center text-center">
-          <label className="text-xs font-display uppercase tracking-widest text-muted-foreground mb-2 block">Cliente</label>
-          <div className="w-full max-w-sm">
-            <Select value={selectedCliente} onValueChange={setSelectedCliente} disabled={loading}>
-              <SelectTrigger className="bg-muted border-border">
-                <SelectValue placeholder={loading ? "Carregando..." : "Selecione o cliente..."} />
-              </SelectTrigger>
-              <SelectContent>
-                {clienteOptions.map((c) => (
-                  <SelectItem key={c} value={c}>{c}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+        {loading ? (
+          <div className="space-y-6">
+            <div className="flex flex-col items-center gap-2">
+              <Skeleton className="h-3 w-16 rounded" />
+              <Skeleton className="h-9 w-full max-w-sm rounded-md" />
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-20 rounded-lg" />
+              ))}
+            </div>
+            <div className="space-y-2">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Skeleton key={i} className="h-12 w-full rounded-lg" />
+              ))}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex flex-col items-center text-center">
+            <label className="text-xs font-display uppercase tracking-widest text-muted-foreground mb-2 block">Cliente</label>
+            <div className="w-full max-w-sm">
+              <Select value={selectedCliente} onValueChange={setSelectedCliente}>
+                <SelectTrigger className="bg-muted border-border">
+                  <SelectValue placeholder="Selecione o cliente..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {clienteOptions.map((c) => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        )}
 
-        {selectedCliente && clienteEstimates.length === 0 && (
+        {!loading && selectedCliente && clienteEstimates.length === 0 && (
           <div className="glass-card p-12 text-center">
             <p className="text-muted-foreground font-display text-sm">Nenhuma estimativa encontrada para este cliente.</p>
           </div>
         )}
 
-        {selectedCliente && enriched.length > 0 && (
+        {!loading && selectedCliente && enriched.length > 0 && (
           <div className="space-y-8">
             {/* Automation flags */}
             <div className="glass-card p-5 space-y-3">

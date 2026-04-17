@@ -241,6 +241,13 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
     return { ...base, responsible: base.responsible || defaultResponsible };
   });
 
+  // Track original values to highlight changed fields in red
+  const [originalForm, setOriginalForm] = useState<Omit<PipelineCard, 'id' | 'createdAt' | 'updatedAt'>>(() => {
+    const base = card ?? emptyCard(defaultColumnId ?? columns[0]?.id ?? '');
+    return { ...base, responsible: base.responsible || defaultResponsible };
+  });
+  const [originalNomeFantasia, setOriginalNomeFantasia] = useState(card?.nomeFantasia ?? '');
+
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<'info' | 'score' | 'contatos' | 'history' | 'dimensionamentos'>('info');
   const [history, setHistory] = useState<PipelineHistoryEntry[]>([]);
@@ -268,7 +275,10 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
 
   useEffect(() => {
     const base = card ?? emptyCard(defaultColumnId ?? columns[0]?.id ?? '');
-    setForm({ ...base, responsible: base.responsible || defaultResponsible });
+    const resolved = { ...base, responsible: base.responsible || defaultResponsible };
+    setForm(resolved);
+    setOriginalForm(resolved);
+    setOriginalNomeFantasia(card?.nomeFantasia ?? '');
     setTab('info');
     setHistory([]);
     setPendingHistory([]);
@@ -313,6 +323,11 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
 
   const set = <K extends keyof typeof form>(key: K, value: typeof form[K]) =>
     setForm(prev => ({ ...prev, [key]: value }));
+
+  // Returns true if field differs from what was originally loaded — only meaningful when editing
+  const isChanged = (key: keyof typeof form) =>
+    !isNew && form[key] !== originalForm[key];
+  const nfChanged = !isNew && nomeFantasia !== originalNomeFantasia;
 
   const score = calcScore({ ...form, id: '', createdAt: '', updatedAt: '' } as PipelineCard);
 
@@ -582,7 +597,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                 {/* Nome Fantasia */}
                 <Field label="Nome Fantasia">
                   <input
-                    className={inputCls}
+                    className={cn(inputCls, nfChanged && 'text-red-500')}
                     value={nomeFantasia}
                     onChange={e => setNomeFantasia(e.target.value)}
                     placeholder="Nome fantasia (opcional)"
@@ -603,7 +618,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                 <Field label="Responsável Fast Assessment">
                   <input
                     type="email"
-                    className={inputCls}
+                    className={cn(inputCls, isChanged('fastAssessmentResponsible') && 'text-red-500')}
                     value={form.fastAssessmentResponsible}
                     onChange={e => set('fastAssessmentResponsible', e.target.value)}
                     placeholder="email@empresa.com"
@@ -626,7 +641,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                   </div>
                   <Field label="Código T">
                     <input
-                      className={inputCls}
+                      className={cn(inputCls, isChanged('codigoT') && 'text-red-500')}
                       value={form.codigoT}
                       onChange={e => set('codigoT', e.target.value)}
                       placeholder="Ex: T-1234"
@@ -661,7 +676,9 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                         className={cn(
                           'flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium transition-colors',
                           form.temperature === opt.value
-                            ? 'border-primary bg-primary/10 text-primary'
+                            ? isChanged('temperature')
+                              ? 'border-red-400 bg-primary/10 text-red-500'
+                              : 'border-primary bg-primary/10 text-primary'
                             : 'border-border text-muted-foreground hover:border-muted-foreground'
                         )}
                       >
@@ -683,7 +700,11 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                           onClick={() => set('priority', opt.value)}
                           className={cn(
                             'flex-1 py-1.5 rounded-md border text-xs font-medium transition-all',
-                            form.priority === opt.value ? opt.active : 'border-border text-muted-foreground hover:border-muted-foreground'
+                            form.priority === opt.value
+                              ? isChanged('priority')
+                                ? 'border-red-400 bg-red-50 text-red-500'
+                                : opt.active
+                              : 'border-border text-muted-foreground hover:border-muted-foreground'
                           )}
                         >
                           {opt.label}
@@ -700,7 +721,11 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                           onClick={() => set('technology', opt.value)}
                           className={cn(
                             'flex-1 py-1.5 rounded-md border text-xs font-medium transition-all',
-                            form.technology === opt.value ? opt.active : 'border-border text-muted-foreground hover:border-muted-foreground'
+                            form.technology === opt.value
+                              ? isChanged('technology')
+                                ? 'border-red-400 bg-red-50 text-red-500'
+                                : opt.active
+                              : 'border-border text-muted-foreground hover:border-muted-foreground'
                           )}
                         >
                           {opt.label}
@@ -719,7 +744,8 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                         className={cn(
                           inputCls,
                           'flex items-center gap-2 text-left',
-                          !form.lastContactAt && 'text-muted-foreground'
+                          !form.lastContactAt && 'text-muted-foreground',
+                          isChanged('lastContactAt') && 'text-red-500'
                         )}
                       >
                         <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
@@ -745,6 +771,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                   <MonthPicker
                     value={form.probableSaleDate ? form.probableSaleDate.slice(0, 7) : null}
                     onChange={v => set('probableSaleDate', v ? `${v}-01` : null)}
+                    triggerClassName={isChanged('probableSaleDate') ? 'text-red-500' : undefined}
                   />
                 </Field>
 
@@ -752,7 +779,10 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                 <Field label="Próximo passo">
                   <textarea
                     rows={2}
-                    className="w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none"
+                    className={cn(
+                      'w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none',
+                      isChanged('nextStep') ? 'text-red-500' : 'text-foreground'
+                    )}
                     value={form.nextStep}
                     onChange={e => set('nextStep', e.target.value)}
                     placeholder="O que precisa acontecer a seguir..."
@@ -763,7 +793,10 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                 <Field label="Notas internas">
                   <textarea
                     rows={3}
-                    className="w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none"
+                    className={cn(
+                      'w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none',
+                      isChanged('notes') ? 'text-red-500' : 'text-foreground'
+                    )}
                     value={form.notes}
                     onChange={e => set('notes', e.target.value)}
                     placeholder="Informações internas, contexto, observações..."
@@ -787,7 +820,10 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                     {form.blocked && (
                       <textarea
                         rows={2}
-                        className="mt-2 w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none"
+                        className={cn(
+                          'mt-2 w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none',
+                          isChanged('blockedReason') ? 'text-red-500' : 'text-foreground'
+                        )}
                         value={form.blockedReason}
                         onChange={e => set('blockedReason', e.target.value)}
                         placeholder="Descreva o bloqueio..."

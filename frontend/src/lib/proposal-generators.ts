@@ -2,8 +2,11 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle } from 'docx';
 import PptxGenJS from 'pptxgenjs';
+import Docxtemplater from 'docxtemplater';
+import PizZip from 'pizzip';
 import { calculateRPA } from './rpa-calculator';
 import { calculateAI } from './ai-calculator';
+import { apiGetWordTemplate } from './api';
 
 export interface ProposalData {
   clientName: string;
@@ -239,7 +242,71 @@ export function generatePDF(data: ProposalData) {
 
 // ── WORD ──────────────────────────────────────────────────────────────────────
 
+function buildTemplateData(data: ProposalData) {
+  const totalHoras = data.estimates.reduce(
+    (s, e) => s + (typeof e.results.propostaHoras === 'number' ? e.results.propostaHoras : 0), 0
+  );
+  const totalROI = data.estimates.reduce((s, e) => s + e.results.beneficiosAnuais, 0);
+  const totalCusto = data.estimates.reduce((s, e) => s + e.results.custoPropostaTotal, 0);
+
+  return {
+    titulo: data.titulo,
+    clientName: data.clientName,
+    responsavel: data.responsavel,
+    dataGeracao: data.dataGeracao,
+    validadeDias: String(data.validadeDias),
+    introducao: data.introducao,
+    totalProcessos: String(data.estimates.length),
+    totalHoras: `${totalHoras.toFixed(0)}h`,
+    totalROI: fmtBRL(totalROI),
+    totalInvestimento: fmtBRL(totalCusto),
+    estimates: data.estimates.map(e => ({
+      nome: e.nome,
+      tipo: e.type.toUpperCase(),
+      area: e.area || '—',
+      frequencia: e.frequencia || '—',
+      horas: fmtHoras(e.results.propostaHoras),
+      viabilidade: e.results.viabilidade,
+      roiAnual: fmtBRL(e.results.beneficiosAnuais),
+      investimento: fmtBRL(e.results.custoPropostaTotal),
+      payback: `${e.results.paybackEstimado.toFixed(1)} meses`,
+      custoImplantacao: fmtBRL(Number(e.row?.custo_implantacao ?? 0)),
+    })),
+  };
+}
+
+async function generateWordFromTemplate(data: ProposalData, template: { name: string; base64: string }) {
+  // Decode base64 → binary string → Uint8Array
+  const binaryStr = atob(template.base64);
+  const bytes = new Uint8Array(binaryStr.length);
+  for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
+
+  const zip = new PizZip(bytes);
+  const doc = new Docxtemplater(zip, {
+    paragraphLoop: true,
+    linebreaks: true,
+    delimiters: { start: '{{', end: '}}' },
+  });
+
+  doc.render(buildTemplateData(data));
+
+  const out = doc.getZip().generate({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  const url = URL.createObjectURL(out);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `proposta_${data.clientName.replace(/\s+/g, '_')}.docx`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 export async function generateWord(data: ProposalData) {
+  // Use template if available
+  const template = await apiGetWordTemplate().catch(() => null);
+  if (template) {
+    await generateWordFromTemplate(data, template);
+    return;
+  }
+
   const PRIMARY_COLOR = '4F46E5';
   const GRAY_COLOR = '64748B';
 

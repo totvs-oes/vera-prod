@@ -97,6 +97,37 @@ export async function apiUpdateSetting(key: string, value: string): Promise<AppS
   return res.json();
 }
 
+// ── Word Template ─────────────────────────────────────────────────────────────
+
+export async function apiGetWordTemplate(): Promise<{ name: string; base64: string } | null> {
+  const res = await fetch(apiUrl('/api/settings/template/word'), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('Erro ao buscar template');
+  return res.json();
+}
+
+export async function apiUploadWordTemplate(name: string, base64: string): Promise<void> {
+  const res = await fetch(apiUrl('/api/settings/template/word'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify({ name, base64 }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao salvar template');
+  }
+}
+
+export async function apiDeleteWordTemplate(): Promise<void> {
+  const res = await fetch(apiUrl('/api/settings/template/word'), {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao remover template');
+}
+
 // ── Lookup ────────────────────────────────────────────────────────────────────
 
 export interface LookupItem {

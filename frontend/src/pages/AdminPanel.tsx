@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
 import AppLayout from '@/components/AppLayout';
@@ -165,7 +166,9 @@ const AdminPanel = () => {
 
         {/* Stats */}
         <div className="grid grid-cols-4 gap-3">
-          {[
+          {loading ? Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-16 rounded-lg" />
+          )) : [
             { label: 'Pendentes', count: users.filter((u) => u.status === 'pending').length, color: 'text-yellow-400' },
             { label: 'Aprovados', count: users.filter((u) => u.status === 'approved').length, color: 'text-green-400' },
             { label: 'Negados', count: users.filter((u) => u.status === 'rejected').length, color: 'text-red-400' },
@@ -211,7 +214,11 @@ const AdminPanel = () => {
             Todos os usuários ({users.length})
           </h2>
           {loading ? (
-            <p className="text-muted-foreground text-sm animate-pulse py-4">Carregando...</p>
+            <div className="space-y-2">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-16 w-full rounded-lg" />
+              ))}
+            </div>
           ) : users.length === 0 ? (
             <p className="text-muted-foreground text-sm py-4">Nenhum usuário cadastrado.</p>
           ) : (

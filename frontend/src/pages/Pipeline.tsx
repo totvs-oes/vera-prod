@@ -8,6 +8,7 @@ import { CardDetailModal } from '@/components/pipeline/CardDetailModal';
 import { ColumnManagerModal } from '@/components/pipeline/ColumnManagerModal';
 import { PipelineCard, PipelineColumn, TEMP_LABELS, PRIORITY_LABELS, calcScore } from '@/types/pipeline';
 import { Loader2, Plus, Columns, Download } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
 import * as XLSX from 'xlsx';
 
 function PipelineContent() {
@@ -121,8 +122,30 @@ function PipelineContent() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+      <div className="flex flex-col h-full gap-4 p-6">
+        {/* Indicators bar */}
+        <div className="flex gap-3 flex-wrap">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-14 flex-1 min-w-32 rounded-lg" />
+          ))}
+        </div>
+        {/* Filters */}
+        <div className="flex gap-2 flex-wrap">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-8 w-32 rounded-md" />
+          ))}
+        </div>
+        {/* Kanban columns */}
+        <div className="flex gap-4 overflow-x-auto flex-1">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="flex flex-col gap-3 w-64 shrink-0">
+              <Skeleton className="h-8 w-full rounded-lg" />
+              {Array.from({ length: 3 }).map((_, j) => (
+                <Skeleton key={j} className="h-24 w-full rounded-lg" />
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
     );
   }

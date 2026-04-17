@@ -6,6 +6,7 @@ import { buildEstimateItems, generatePDF, generateWord, generatePPT, ProposalDat
 import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
 import { Loader2, FileText, FileType, Presentation, Bot, BrainCircuit, CheckSquare, Square, AlertTriangle, ArrowRight } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -154,8 +155,10 @@ function PropostasContent() {
           </h2>
 
           {loadingEstimates ? (
-            <div className="flex justify-center py-8">
-              <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+            <div className="space-y-2">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <Skeleton key={i} className="h-14 w-full rounded-lg" />
+              ))}
             </div>
           ) : allItems.length === 0 ? (
             <p className="text-sm text-muted-foreground py-4 text-center">

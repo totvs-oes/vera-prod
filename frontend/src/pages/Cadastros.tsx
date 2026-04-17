@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { ClipboardList, Plus, Trash2, Loader2, Save } from "lucide-react";
+import { ClipboardList, Plus, Trash2, Loader2, Save, Upload, FileText, X as XIcon } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import AppLayout from "@/components/AppLayout";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ import {
   LookupItem, AppSetting,
   apiGetLookup, apiCreateLookup, apiDeleteLookup,
   apiGetSettings, apiUpdateSetting,
+  apiGetWordTemplate, apiUploadWordTemplate, apiDeleteWordTemplate,
 } from "@/lib/api";
 import {
   ENTRADA_DADOS_OPTIONS, ESCANEADOS_OPTIONS, DECISAO_OPTIONS, ESTABILIDADE_OPTIONS,
@@ -90,8 +92,10 @@ function LookupSection({ type }: { type: string }) {
         </Button>
       </div>
       {loading ? (
-        <div className="flex items-center gap-2 text-muted-foreground text-sm py-4">
-          <Loader2 className="w-4 h-4 animate-spin" /> Carregando...
+        <div className="space-y-1.5">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-10 w-full rounded-lg" />
+          ))}
         </div>
       ) : items.length === 0 ? (
         <p className="text-muted-foreground text-sm py-4">Nenhum item cadastrado ainda.</p>
@@ -262,8 +266,17 @@ function SettingsSection() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 text-muted-foreground text-sm py-4">
-        <Loader2 className="w-4 h-4 animate-spin" /> Carregando...
+      <div className="space-y-4">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="space-y-2">
+            <Skeleton className="h-4 w-48 rounded" />
+            <div className="space-y-2">
+              {Array.from({ length: 5 }).map((_, j) => (
+                <Skeleton key={j} className="h-9 w-full rounded-md" />
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
     );
   }
@@ -381,8 +394,10 @@ function BCSettingsSection() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 text-muted-foreground text-sm py-4">
-        <Loader2 className="w-4 h-4 animate-spin" /> Carregando...
+      <div className="space-y-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-9 w-full rounded-md" />
+        ))}
       </div>
     );
   }
@@ -482,8 +497,13 @@ function AISettingsSection() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 text-muted-foreground text-sm py-4">
-        <Loader2 className="w-4 h-4 animate-spin" /> Carregando...
+      <div className="space-y-4">
+        <Skeleton className="h-28 w-full rounded-md" />
+        <div className="grid sm:grid-cols-3 gap-4">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Skeleton key={i} className="h-9 rounded-md" />
+          ))}
+        </div>
       </div>
     );
   }
@@ -550,6 +570,185 @@ function AISettingsSection() {
   );
 }
 
+// ── Template Section ───────────────────────────────────────────────────────────
+
+const TEMPLATE_VARIABLES = [
+  { group: 'Proposta', vars: [
+    { key: '{{titulo}}', desc: 'Título da proposta' },
+    { key: '{{clientName}}', desc: 'Nome do cliente' },
+    { key: '{{responsavel}}', desc: 'E-mail do responsável' },
+    { key: '{{dataGeracao}}', desc: 'Data de geração (dd/mm/aaaa)' },
+    { key: '{{validadeDias}}', desc: 'Validade em dias' },
+    { key: '{{introducao}}', desc: 'Texto de introdução' },
+  ]},
+  { group: 'Totais', vars: [
+    { key: '{{totalProcessos}}', desc: 'Nº de processos selecionados' },
+    { key: '{{totalHoras}}', desc: 'Soma de horas estimadas' },
+    { key: '{{totalROI}}', desc: 'Soma do ROI anual (R$)' },
+    { key: '{{totalInvestimento}}', desc: 'Soma do investimento (R$)' },
+  ]},
+  { group: 'Loop de processos — envolva com {{#estimates}} ... {{/estimates}}', vars: [
+    { key: '{{nome}}', desc: 'Nome do processo' },
+    { key: '{{tipo}}', desc: 'RPA ou IA' },
+    { key: '{{area}}', desc: 'Área / departamento' },
+    { key: '{{frequencia}}', desc: 'Frequência do processo' },
+    { key: '{{horas}}', desc: 'Horas estimadas' },
+    { key: '{{viabilidade}}', desc: 'Viável / Inviável' },
+    { key: '{{roiAnual}}', desc: 'ROI anual (R$)' },
+    { key: '{{investimento}}', desc: 'Investimento estimado (R$)' },
+    { key: '{{payback}}', desc: 'Payback estimado (meses)' },
+    { key: '{{custoImplantacao}}', desc: 'Custo de implantação (R$)' },
+  ]},
+];
+
+function TemplateSection() {
+  const [template, setTemplate] = useState<{ name: string } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    apiGetWordTemplate()
+      .then(t => setTemplate(t ? { name: t.name } : null))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleFile = async (file: File) => {
+    if (!file.name.endsWith('.docx')) {
+      toast({ title: 'Arquivo inválido', description: 'Selecione um arquivo .docx', variant: 'destructive' });
+      return;
+    }
+    setUploading(true);
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve((reader.result as string).split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      await apiUploadWordTemplate(file.name, base64);
+      setTemplate({ name: file.name });
+      toast({ title: 'Template salvo!', description: `"${file.name}" configurado com sucesso.` });
+    } catch (err: any) {
+      toast({ title: 'Erro', description: err.message, variant: 'destructive' });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      await apiDeleteWordTemplate();
+      setTemplate(null);
+      toast({ title: 'Template removido' });
+    } catch (err: any) {
+      toast({ title: 'Erro', description: err.message, variant: 'destructive' });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-8">
+      <p className="text-xs text-muted-foreground">
+        Faça upload de um arquivo <strong>.docx</strong> com variáveis no padrão{' '}
+        <code className="bg-secondary px-1 rounded text-xs">{'{{variavel}}'}</code>.
+        Ao gerar o Word na tela de Propostas, o template será usado e as variáveis substituídas automaticamente.
+      </p>
+
+      {/* Upload area */}
+      <div>
+        <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground border-b border-border pb-2 mb-4">
+          Template Atual
+        </h3>
+
+        {loading ? (
+          <Skeleton className="h-16 w-full rounded-lg" />
+        ) : template ? (
+          <div className="flex items-center gap-3 p-4 rounded-lg border border-border bg-muted/30">
+            <FileText className="w-5 h-5 text-primary shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-foreground truncate">{template.name}</p>
+              <p className="text-xs text-muted-foreground">Template ativo</p>
+            </div>
+            <button
+              onClick={handleDelete}
+              disabled={deleting}
+              className="flex items-center gap-1.5 px-3 h-7 rounded-md border border-red-200 text-xs text-red-500 hover:bg-red-50 disabled:opacity-50 transition-colors"
+            >
+              {deleting ? <Loader2 className="w-3 h-3 animate-spin" /> : <XIcon className="w-3 h-3" />}
+              Remover
+            </button>
+            <button
+              onClick={() => inputRef.current?.click()}
+              disabled={uploading}
+              className="flex items-center gap-1.5 px-3 h-7 rounded-md border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-50 transition-colors"
+            >
+              {uploading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Upload className="w-3 h-3" />}
+              Trocar
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={() => inputRef.current?.click()}
+            disabled={uploading}
+            className="w-full flex flex-col items-center gap-2 p-8 rounded-lg border-2 border-dashed border-border hover:border-primary/50 hover:bg-primary/5 disabled:opacity-50 transition-colors"
+          >
+            {uploading
+              ? <Loader2 className="w-6 h-6 text-primary animate-spin" />
+              : <Upload className="w-6 h-6 text-muted-foreground" />
+            }
+            <span className="text-sm text-muted-foreground">
+              {uploading ? 'Enviando...' : 'Clique para selecionar o template .docx'}
+            </span>
+          </button>
+        )}
+
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".docx"
+          className="hidden"
+          onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }}
+        />
+      </div>
+
+      {/* Variables reference */}
+      <div>
+        <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground border-b border-border pb-2 mb-4">
+          Variáveis Disponíveis
+        </h3>
+        <div className="space-y-5">
+          {TEMPLATE_VARIABLES.map(group => (
+            <div key={group.group}>
+              <p className="text-xs font-medium text-foreground mb-2">{group.group}</p>
+              <div className="space-y-1">
+                {group.vars.map(v => (
+                  <div key={v.key} className="flex items-center gap-3 py-1">
+                    <code className="text-xs bg-secondary text-primary px-1.5 py-0.5 rounded shrink-0">{v.key}</code>
+                    <span className="text-xs text-muted-foreground">{v.desc}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-5 p-3 rounded-lg bg-amber-50 border border-amber-200">
+          <p className="text-xs text-amber-800 font-medium mb-1">Exemplo de loop no Word:</p>
+          <pre className="text-[11px] text-amber-700 whitespace-pre-wrap">{`{{#estimates}}
+  Processo: {{nome}} ({{tipo}})
+  Horas: {{horas}} | ROI: {{roiAnual}} | Payback: {{payback}}
+{{/estimates}}`}</pre>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Page ───────────────────────────────────────────────────────────────────────
 
 const Cadastros = () => (
@@ -568,6 +767,7 @@ const Cadastros = () => (
           <TabsTrigger value="viabilidade" className="font-display text-xs">Calculadora de Viabilidade</TabsTrigger>
           <TabsTrigger value="bc" className="font-display text-xs">Business Case</TabsTrigger>
           <TabsTrigger value="ia" className="font-display text-xs">Assistente IA</TabsTrigger>
+          <TabsTrigger value="propostas" className="font-display text-xs">Propostas</TabsTrigger>
         </TabsList>
 
         <TabsContent value="viabilidade">
@@ -602,6 +802,12 @@ const Cadastros = () => (
         <TabsContent value="ia">
           <div className="glass-card p-6">
             <AISettingsSection />
+          </div>
+        </TabsContent>
+
+        <TabsContent value="propostas">
+          <div className="glass-card p-6">
+            <TemplateSection />
           </div>
         </TabsContent>
       </Tabs>
