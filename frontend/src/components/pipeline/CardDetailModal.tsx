@@ -352,13 +352,19 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
       const fantasia = data.nomeFantasia ?? '';
       setForm(prev => ({ ...prev, clientId, clientName: clientName || prev.clientName }));
       if (fantasia) setNomeFantasia(fantasia);
-      // If client found in DB, load its contacts
+      // If client found in DB, check for existing card and load contacts
       if (clientId) {
+        const existingCard = cards.find(c => c.clientId === clientId);
+        if (existingCard) {
+          setExistingCardId(existingCard.id);
+          setForm({ ...existingCard, responsible: existingCard.responsible || defaultResponsible });
+          setNomeFantasia(existingCard.nomeFantasia ?? fantasia);
+        }
         apiGetClient(clientId).then(c => {
           setContacts(c.contacts ?? []);
           if (c.nomeFantasia) setNomeFantasia(c.nomeFantasia);
         }).catch(() => {});
-        toast.success(`Cliente encontrado: ${clientName}`);
+        toast.success(`Cliente encontrado: ${clientName}${existingCard ? ' — card existente carregado' : ''}`);
       } else {
         toast.success(`Razão social: ${clientName} — selecione o cliente na lista ou salve assim`);
       }
