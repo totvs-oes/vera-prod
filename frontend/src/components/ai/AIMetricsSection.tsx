@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import ParameterCard, { NumericInput } from "@/components/ParameterCard";
+import ParameterCard, { NumericInput, CurrencyInput } from "@/components/ParameterCard";
 import { AIInputs, AIResults, FREQUENCIA_OPTIONS } from "@/lib/ai-calculator";
 
 interface Props {
@@ -81,7 +81,7 @@ const AIMetricsSection = ({ inputs, update, results }: Props) => (
       </ParameterCard>
 
       <ParameterCard icon={<DollarSign className="w-4 h-4" />} title="Custo Total Mensal da Área (R$ > Com Fator K)">
-        <NumericInput
+        <CurrencyInput
           value={inputs.custoTotalMensal}
           onChange={(v) => update("custoTotalMensal", v)}
           className="bg-muted border-border"

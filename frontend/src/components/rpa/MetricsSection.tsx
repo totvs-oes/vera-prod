@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import ParameterCard, { NumericInput } from "@/components/ParameterCard";
+import ParameterCard, { NumericInput, CurrencyInput } from "@/components/ParameterCard";
 import {
   RPAInputs,
   RPAResults,
@@ -85,7 +85,7 @@ const MetricsSection = ({ inputs, update, results }: Props) => (
       </ParameterCard>
 
       <ParameterCard icon={<DollarSign className="w-4 h-4" />} title="Custo Total Mensal da Área (R$)">
-        <NumericInput
+        <CurrencyInput
           value={inputs.custoTotalMensal}
           onChange={(v) => update("custoTotalMensal", v)}
           className="bg-muted border-border"
