@@ -89,7 +89,7 @@ function PropostasContent() {
     setGenerating(type);
     try {
       const data = buildData();
-      if (type === 'pdf') generatePDF(data);
+      if (type === 'pdf') await generatePDF(data);
       else if (type === 'word') await generateWord(data);
       else await generatePPT(data);
       toast.success(`${type.toUpperCase()} gerado com sucesso`);

@@ -462,6 +462,21 @@ export async function generateWord(data: ProposalData) {
     sections.push(heading('Introdução'), body(data.introducao));
   }
 
+  // Premissas
+  if (data.premises.length > 0) {
+    sections.push(heading('Premissas'));
+    for (const p of data.premises) {
+      sections.push(new Paragraph({
+        children: [
+          new TextRun({ text: '• ', bold: true, size: 20, color: PRIMARY_COLOR }),
+          new TextRun({ text: p, size: 20, color: '1E1E1E' }),
+        ],
+        spacing: { after: 80 },
+      }));
+    }
+    sections.push(new Paragraph({ text: '', spacing: { after: 120 } }));
+  }
+
   // Sumário
   if (data.estimates.length > 0) {
     sections.push(heading('Automações Propostas'));
