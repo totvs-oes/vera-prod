@@ -326,19 +326,6 @@ export async function apiLookupCNPJ(cnpj: string): Promise<any> {
   return res.json();
 }
 
-export async function apiCreateClient(data: { name: string; cnpj?: string; nomeFantasia?: string; contacts?: ClientContact[] }): Promise<{ id: string; name: string; cnpj: string | null; nomeFantasia: string | null }> {
-  const res = await fetch(apiUrl('/api/clients'), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error ?? 'Erro ao salvar cliente');
-  }
-  return res.json();
-}
-
 // ── Pipeline ──────────────────────────────────────────────────────────────────
 
 export async function apiGetPipelineColumns(): Promise<any[]> {
