@@ -912,15 +912,19 @@ const Cadastros = () => (
         </TabsContent>
 
         <TabsContent value="propostas">
-          <div className="glass-card p-6 space-y-10">
-            <div>
-              <h2 className="text-sm font-semibold text-foreground mb-4">Premissas</h2>
-              <PremissasSection />
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-foreground mb-4">Template Word</h2>
-              <TemplateSection />
-            </div>
+          <div className="glass-card p-6">
+            <Tabs defaultValue="premissas">
+              <TabsList className="mb-6">
+                <TabsTrigger value="premissas" className="font-display text-xs">Premissas</TabsTrigger>
+                <TabsTrigger value="template" className="font-display text-xs">Template Word</TabsTrigger>
+              </TabsList>
+              <TabsContent value="premissas">
+                <PremissasSection />
+              </TabsContent>
+              <TabsContent value="template">
+                <TemplateSection />
+              </TabsContent>
+            </Tabs>
           </div>
         </TabsContent>
       </Tabs>
