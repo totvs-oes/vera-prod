@@ -91,7 +91,24 @@ export function KanbanCard({ card, onClick, overlay = false }: Props) {
 
       {/* Responsible */}
       {card.responsible && (
-        <p className="text-[11px] text-muted-foreground mb-2 truncate">{card.responsible}</p>
+        <p className="text-[11px] text-muted-foreground truncate">{card.responsible}</p>
+      )}
+
+      {/* Fast Assessment Responsible + Probable Sale Date */}
+      {(card.fastAssessmentResponsible || card.probableSaleDate) && (
+        <div className="mt-1 mb-2 space-y-0.5">
+          {card.fastAssessmentResponsible && (
+            <p className="text-[11px] text-muted-foreground truncate">
+              <span className="font-medium text-foreground/60">Resp.:</span> {card.fastAssessmentResponsible}
+            </p>
+          )}
+          {card.probableSaleDate && (
+            <p className="text-[11px] text-muted-foreground">
+              <span className="font-medium text-foreground/60">Dt. Est. Venda:</span>{' '}
+              {new Date(card.probableSaleDate + 'T00:00:00').toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric' })}
+            </p>
+          )}
+        </div>
       )}
 
 
