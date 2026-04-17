@@ -660,7 +660,8 @@ const ClientAnalysis = () => {
                       </tbody>
                       <tfoot>
                         <tr className="border-t-2 border-border font-bold text-foreground">
-                          <td className="py-2 pr-4" colSpan={2}>Total selecionados</td>
+                          <td className="py-2 pr-4 sticky left-0 z-10 bg-card border-r border-border whitespace-nowrap">Total selecionados</td>
+                          <td className="py-2 pr-4"></td>
                           <td className="py-2 pr-4 text-muted-foreground">—</td>
                           <td className="py-2 pr-4 text-right">{fmt(agg.totalHoras)}h</td>
                           <td className="py-2 pr-4 text-right">{fmt(agg.totalSustentacao)}h</td>
