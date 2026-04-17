@@ -128,6 +128,19 @@ export async function apiDeleteWordTemplate(): Promise<void> {
   if (!res.ok) throw new Error('Erro ao remover template');
 }
 
+// ── Proposal Premises ─────────────────────────────────────────────────────────
+
+export async function apiGetPremises(): Promise<string[]> {
+  const settings = await apiGetSettings();
+  const row = settings.find(s => s.key === 'proposal_premises');
+  if (!row?.value) return [];
+  try { return JSON.parse(row.value); } catch { return []; }
+}
+
+export async function apiSavePremises(premises: string[]): Promise<void> {
+  await apiUpdateSetting('proposal_premises', JSON.stringify(premises));
+}
+
 // ── Clients Admin ─────────────────────────────────────────────────────────────
 
 export interface ClientAdmin {

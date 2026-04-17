@@ -14,6 +14,7 @@ import {
   apiGetLookup, apiCreateLookup, apiDeleteLookup,
   apiGetSettings, apiUpdateSetting,
   apiGetWordTemplate, apiUploadWordTemplate, apiDeleteWordTemplate,
+  apiGetPremises, apiSavePremises,
 } from "@/lib/api";
 import {
   ENTRADA_DADOS_OPTIONS, ESCANEADOS_OPTIONS, DECISAO_OPTIONS, ESTABILIDADE_OPTIONS,
@@ -570,6 +571,108 @@ function AISettingsSection() {
   );
 }
 
+// ── Premissas Section ──────────────────────────────────────────────────────────
+
+function PremissasSection() {
+  const [items, setItems] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [newText, setNewText] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    apiGetPremises()
+      .then(setItems)
+      .catch(() => toast({ title: 'Erro', description: 'Falha ao carregar premissas.', variant: 'destructive' }))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleAdd = () => {
+    const text = newText.trim();
+    if (!text) return;
+    setItems(prev => [...prev, text]);
+    setNewText('');
+    inputRef.current?.focus();
+  };
+
+  const handleRemove = (idx: number) => {
+    setItems(prev => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await apiSavePremises(items);
+      toast({ title: 'Salvo!', description: 'Premissas atualizadas com sucesso.' });
+    } catch (err: any) {
+      toast({ title: 'Erro', description: err.message, variant: 'destructive' });
+    } finally { setSaving(false); }
+  };
+
+  if (loading) {
+    return (
+      <div className="space-y-2">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <Skeleton key={i} className="h-10 w-full rounded-lg" />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <p className="text-xs text-muted-foreground">
+        Defina as premissas padrão da proposta. Elas ficam disponíveis no template via{' '}
+        <code className="bg-secondary px-1 rounded text-xs">{'{{#premises}}{{texto}}{{/premises}}'}</code>.
+      </p>
+
+      {/* Add new */}
+      <div className="flex gap-2">
+        <Input
+          ref={inputRef}
+          value={newText}
+          onChange={e => setNewText(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && handleAdd()}
+          placeholder="Nova premissa..."
+          className="bg-muted border-border flex-1"
+        />
+        <Button size="sm" onClick={handleAdd} disabled={!newText.trim()}>
+          <Plus className="w-4 h-4" />
+          <span className="ml-1.5">Adicionar</span>
+        </Button>
+      </div>
+
+      {/* List */}
+      {items.length === 0 ? (
+        <p className="text-sm text-muted-foreground py-2">Nenhuma premissa cadastrada.</p>
+      ) : (
+        <div className="space-y-1.5">
+          {items.map((text, idx) => (
+            <div key={idx} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted/50 border border-border/50 group">
+              <span className="text-xs text-muted-foreground shrink-0 w-5 text-right">{idx + 1}.</span>
+              <span className="text-sm text-foreground flex-1">{text}</span>
+              <button
+                onClick={() => handleRemove(idx)}
+                className="text-muted-foreground hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+          <p className="text-xs text-muted-foreground pt-1">
+            {items.length} {items.length === 1 ? 'premissa' : 'premissas'} cadastradas
+          </p>
+        </div>
+      )}
+
+      <Button onClick={handleSave} disabled={saving} className="font-display text-xs">
+        {saving ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <Save className="w-4 h-4 mr-1.5" />}
+        Salvar Premissas
+      </Button>
+    </div>
+  );
+}
+
 // ── Template Section ───────────────────────────────────────────────────────────
 
 const TEMPLATE_VARIABLES = [
@@ -586,6 +689,9 @@ const TEMPLATE_VARIABLES = [
     { key: '{{totalHoras}}', desc: 'Soma de horas estimadas' },
     { key: '{{totalROI}}', desc: 'Soma do ROI anual (R$)' },
     { key: '{{totalInvestimento}}', desc: 'Soma do investimento (R$)' },
+  ]},
+  { group: 'Premissas — envolva com {{#premises}} ... {{/premises}}', vars: [
+    { key: '{{texto}}', desc: 'Texto de cada premissa' },
   ]},
   { group: 'Loop de processos — envolva com {{#estimates}} ... {{/estimates}}', vars: [
     { key: '{{nome}}', desc: 'Nome do processo' },
@@ -806,8 +912,15 @@ const Cadastros = () => (
         </TabsContent>
 
         <TabsContent value="propostas">
-          <div className="glass-card p-6">
-            <TemplateSection />
+          <div className="glass-card p-6 space-y-10">
+            <div>
+              <h2 className="text-sm font-semibold text-foreground mb-4">Premissas</h2>
+              <PremissasSection />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-foreground mb-4">Template Word</h2>
+              <TemplateSection />
+            </div>
           </div>
         </TabsContent>
       </Tabs>

@@ -29,13 +29,12 @@ router.put('/:key', requireAdmin, async (req: AuthRequest, res: Response): Promi
 
   try {
     const result = await pool.query(
-      `UPDATE app_settings SET value = $1 WHERE key = $2 RETURNING *`,
-      [String(value).trim(), key]
+      `INSERT INTO app_settings (key, value, label)
+       VALUES ($1, $2, $1)
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+       RETURNING *`,
+      [key, String(value).trim()]
     );
-    if (result.rows.length === 0) {
-      res.status(404).json({ error: 'Configuração não encontrada' });
-      return;
-    }
     res.json(result.rows[0]);
   } catch (err) {
     console.error('[settings:put]', err);

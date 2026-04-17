@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import AppLayout from '@/components/AppLayout';
 import { ClientComboboxField } from '@/components/ClientComboboxField';
-import { apiGetClientEstimates } from '@/lib/api';
+import { apiGetClientEstimates, apiGetPremises } from '@/lib/api';
 import { buildEstimateItems, generatePDF, generateWord, generatePPT, ProposalData, EstimateItem } from '@/lib/proposal-generators';
 import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
@@ -24,6 +24,11 @@ function PropostasContent() {
   const [validadeDias, setValidadeDias] = useState(30);
   const [introducao, setIntroducao] = useState('');
   const [generating, setGenerating] = useState<'pdf' | 'word' | 'ppt' | null>(null);
+  const [premises, setPremises] = useState<string[]>([]);
+
+  useEffect(() => {
+    apiGetPremises().then(setPremises).catch(() => {});
+  }, []);
 
   // Carrega estimates ao selecionar cliente
   useEffect(() => {
@@ -70,6 +75,7 @@ function PropostasContent() {
     introducao,
     estimates: allItems.filter(i => selected.has(i.id)),
     dataGeracao: new Date().toLocaleDateString('pt-BR'),
+    premises,
   });
 
   const validate = () => {

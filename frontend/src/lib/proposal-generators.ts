@@ -18,6 +18,7 @@ export interface ProposalData {
   introducao: string;
   estimates: EstimateItem[];
   dataGeracao: string;
+  premises: string[];
 }
 
 export interface EstimateItem {
@@ -346,6 +347,7 @@ function buildTemplateData(data: ProposalData) {
     totalHoras: `${totalHoras.toFixed(0)}h`,
     totalROI: fmtBRL(totalROI),
     totalInvestimento: fmtBRL(totalCusto),
+    premises: data.premises.map(texto => ({ texto })),
     estimates: data.estimates.map(e => ({
       nome: e.nome,
       tipo: e.type.toUpperCase(),
