@@ -128,6 +128,55 @@ export async function apiDeleteWordTemplate(): Promise<void> {
   if (!res.ok) throw new Error('Erro ao remover template');
 }
 
+// ── Clients Admin ─────────────────────────────────────────────────────────────
+
+export interface ClientAdmin {
+  id: string;
+  name: string;
+  cnpj: string | null;
+  nomeFantasia: string | null;
+  isActive: boolean;
+  createdAt: string;
+  contactsCount: number;
+}
+
+export async function apiGetAllClients(q = ''): Promise<ClientAdmin[]> {
+  const res = await fetch(apiUrl(`/api/clients/all?q=${encodeURIComponent(q)}`), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao buscar clientes');
+  return res.json();
+}
+
+export async function apiCreateClient(data: { name: string; cnpj?: string; nomeFantasia?: string; contacts?: { nome: string; email: string; area: string }[] }): Promise<{ id: string; name: string }> {
+  const res = await fetch(apiUrl('/api/clients'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(data),
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error ?? 'Erro ao criar cliente');
+  return json;
+}
+
+export async function apiUpdateClient(id: string, data: { name: string; cnpj?: string; nomeFantasia?: string; contacts?: { nome: string; email: string; area: string }[] }): Promise<void> {
+  const res = await fetch(apiUrl(`/api/clients/${id}`), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(data),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error ?? 'Erro ao atualizar cliente');
+}
+
+export async function apiDeleteClient(id: string): Promise<void> {
+  const res = await fetch(apiUrl(`/api/clients/${id}`), {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao remover cliente');
+}
+
 // ── Lookup ────────────────────────────────────────────────────────────────────
 
 export interface LookupItem {

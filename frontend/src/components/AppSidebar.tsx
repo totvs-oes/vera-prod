@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Kanban,
   FileOutput,
+  UsersRound,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
@@ -115,6 +116,12 @@ const AppSidebar = () => {
               to="/cadastros"
               icon={ClipboardList}
               label="Cadastros"
+              collapsed={collapsed}
+            />
+            <NavItem
+              to="/clients"
+              icon={UsersRound}
+              label="Clientes"
               collapsed={collapsed}
             />
             <NavItem

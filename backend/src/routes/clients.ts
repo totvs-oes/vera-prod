@@ -1,11 +1,11 @@
 import { Router, Response } from 'express';
 import { pool } from '../db';
-import { authenticate, requireApproved, AuthRequest } from '../middleware/auth';
+import { authenticate, requireApproved, requireAdmin, AuthRequest } from '../middleware/auth';
 
 const router = Router();
 router.use(authenticate, requireApproved);
 
-// GET /api/clients?q=termo — busca por nome ou CNPJ
+// GET /api/clients?q=termo — busca por nome ou CNPJ (combobox, limit 30)
 router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
   const q = String(req.query.q ?? '').trim();
   const digits = q.replace(/\D/g, '');
@@ -23,6 +23,35 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
     name: r.name,
     cnpj: r.cnpj ? r.cnpj.trim() : null,
     nomeFantasia: r.nome_fantasia || null,
+  })));
+});
+
+// GET /api/clients/all — lista todos (admin, sem limite)
+router.get('/all', requireAdmin, async (req: AuthRequest, res: Response): Promise<void> => {
+  const q = String(req.query.q ?? '').trim();
+  const digits = q.replace(/\D/g, '');
+  const result = await pool.query(
+    `SELECT c.client_id AS id, c.client_name AS name, c.cnpj,
+            COALESCE(c.nome_fantasia, '') AS nome_fantasia,
+            c.is_active,
+            c.created_at,
+            COUNT(cc.id) AS contacts_count
+     FROM clients c
+     LEFT JOIN client_contacts cc ON cc.client_id = c.client_id
+     WHERE ($1 = '' OR c.client_name ILIKE $2 OR ($3 != '' AND c.cnpj LIKE $4)
+            OR COALESCE(c.nome_fantasia, '') ILIKE $2)
+     GROUP BY c.client_id
+     ORDER BY c.client_name ASC`,
+    [q, `%${q}%`, digits, `${digits}%`]
+  );
+  res.json(result.rows.map(r => ({
+    id: String(r.id),
+    name: r.name,
+    cnpj: r.cnpj ? r.cnpj.trim() : null,
+    nomeFantasia: r.nome_fantasia || null,
+    isActive: r.is_active,
+    createdAt: r.created_at,
+    contactsCount: Number(r.contacts_count),
   })));
 });
 
@@ -146,6 +175,45 @@ router.get('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
     nomeFantasia: r.nome_fantasia || null,
     contacts: contactsRes.rows,
   });
+});
+
+// PUT /api/clients/:id — atualiza nome, nome fantasia, CNPJ e contatos (admin only)
+router.put('/:id', requireAdmin, async (req: AuthRequest, res: Response): Promise<void> => {
+  const id = Number(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: 'ID inválido.' }); return; }
+
+  const { name, cnpj, nomeFantasia, contacts } = req.body;
+  const cleanName = name?.trim();
+  if (!cleanName) { res.status(400).json({ error: 'Nome é obrigatório.' }); return; }
+
+  const cleanCnpj = cnpj?.replace(/\D/g, '') || null;
+  const cleanFantasia = nomeFantasia?.trim() || '';
+
+  await pool.query(
+    `UPDATE clients SET client_name = $1, cnpj = $2, nome_fantasia = $3 WHERE client_id = $4`,
+    [cleanName, cleanCnpj, cleanFantasia, id]
+  );
+
+  if (Array.isArray(contacts)) {
+    await pool.query(`DELETE FROM client_contacts WHERE client_id = $1`, [id]);
+    for (const c of contacts) {
+      if (!c?.nome?.trim()) continue;
+      await pool.query(
+        `INSERT INTO client_contacts (client_id, nome, email, area) VALUES ($1, $2, $3, $4)`,
+        [id, c.nome.trim(), c.email?.trim() ?? '', c.area?.trim() ?? '']
+      );
+    }
+  }
+
+  res.json({ ok: true });
+});
+
+// DELETE /api/clients/:id — soft delete (admin only)
+router.delete('/:id', requireAdmin, async (req: AuthRequest, res: Response): Promise<void> => {
+  const id = Number(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: 'ID inválido.' }); return; }
+  await pool.query(`UPDATE clients SET is_active = false WHERE client_id = $1`, [id]);
+  res.json({ ok: true });
 });
 
 export default router;

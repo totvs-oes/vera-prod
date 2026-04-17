@@ -20,6 +20,7 @@ import Cadastros from "./pages/Cadastros";
 import BusinessCase from "./pages/BusinessCase";
 import Pipeline from "./pages/Pipeline";
 import Propostas from "./pages/Propostas";
+import ClientsPanel from "./pages/ClientsPanel";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -108,6 +109,15 @@ const App = () => (
               element={
                 <ProtectedRoute>
                   <Propostas />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/clients"
+              element={
+                <ProtectedRoute adminOnly>
+                  <ClientsPanel />
                 </ProtectedRoute>
               }
             />
