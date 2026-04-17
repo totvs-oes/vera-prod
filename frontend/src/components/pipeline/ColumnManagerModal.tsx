@@ -1,4 +1,12 @@
 import { useState } from 'react';
+import {
+  DndContext, closestCenter, PointerSensor, useSensor, useSensors,
+  DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext, verticalListSortingStrategy, useSortable, arrayMove,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PipelineColumn } from '@/types/pipeline';
 import { usePipeline } from '@/context/PipelineContext';
@@ -45,6 +53,21 @@ function ColumnRow({ column }: { column: PipelineColumn }) {
 
   const cardCount = cards.filter(c => c.columnId === column.id).length;
 
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: column.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
   const handleSave = async () => {
     if (!name.trim()) return;
     setSaving(true);
@@ -64,15 +87,19 @@ function ColumnRow({ column }: { column: PipelineColumn }) {
   };
 
   const handleDelete = async () => {
-    if (cardCount > 0) return; // botão já fica desabilitado
+    if (cardCount > 0) return;
     await deleteColumn(column.id);
   };
 
   return (
-    <div className={cn(
-      'rounded-lg border border-border bg-background transition-opacity',
-      column.hidden && 'opacity-50',
-    )}>
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={cn(
+        'rounded-lg border border-border bg-background transition-opacity',
+        column.hidden && 'opacity-50',
+      )}
+    >
       {editing ? (
         <div className="p-3 space-y-3">
           <div className="flex gap-2 items-center">
@@ -106,7 +133,15 @@ function ColumnRow({ column }: { column: PipelineColumn }) {
         </div>
       ) : (
         <div className="flex items-center gap-2 px-3 py-2.5">
-          <GripVertical className="w-3.5 h-3.5 text-muted-foreground/40 shrink-0" />
+          <button
+            type="button"
+            {...attributes}
+            {...listeners}
+            className="cursor-grab active:cursor-grabbing touch-none text-muted-foreground/50 hover:text-muted-foreground transition-colors shrink-0"
+            title="Arrastar para reordenar"
+          >
+            <GripVertical className="w-3.5 h-3.5" />
+          </button>
           <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: column.color }} />
           <button
             type="button"
@@ -199,8 +234,21 @@ function NewColumnForm({ onDone }: { onDone: () => void }) {
 }
 
 export function ColumnManagerModal({ open, onOpenChange }: Props) {
-  const { columns } = usePipeline();
+  const { columns, reorderColumns } = usePipeline();
   const [showNewForm, setShowNewForm] = useState(false);
+
+  const sensors = useSensors(useSensor(PointerSensor, {
+    activationConstraint: { distance: 5 },
+  }));
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = columns.findIndex(c => c.id === active.id);
+    const newIndex = columns.findIndex(c => c.id === over.id);
+    const reordered = arrayMove(columns, oldIndex, newIndex);
+    reorderColumns(reordered.map(c => c.id));
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -211,14 +259,18 @@ export function ColumnManagerModal({ open, onOpenChange }: Props) {
             Gerenciar Colunas
           </DialogTitle>
           <p className="text-xs text-muted-foreground">
-            Clique no nome para editar. Colunas com cards não podem ser excluídas.
+            Arraste <GripVertical className="inline w-3 h-3" /> para reordenar. Clique no nome para editar.
           </p>
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-2">
-          {columns.map(col => (
-            <ColumnRow key={col.id} column={col} />
-          ))}
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+            <SortableContext items={columns.map(c => c.id)} strategy={verticalListSortingStrategy}>
+              {columns.map(col => (
+                <ColumnRow key={col.id} column={col} />
+              ))}
+            </SortableContext>
+          </DndContext>
 
           {showNewForm && (
             <NewColumnForm onDone={() => setShowNewForm(false)} />

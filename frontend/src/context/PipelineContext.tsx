@@ -24,6 +24,7 @@ interface PipelineContextType {
   createColumn: (data: { name: string; color?: string }) => Promise<PipelineColumn | null>;
   updateColumn: (id: string, data: Partial<PipelineColumn>) => Promise<void>;
   deleteColumn: (id: string) => Promise<boolean>;
+  reorderColumns: (orderedIds: string[]) => Promise<void>;
   setCards: React.Dispatch<React.SetStateAction<PipelineCard[]>>;
   setColumns: React.Dispatch<React.SetStateAction<PipelineColumn[]>>;
 }
@@ -129,6 +130,20 @@ export function PipelineProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const reorderColumns = useCallback(async (orderedIds: string[]) => {
+    // Optimistic update
+    setColumns(prev => {
+      const map = new Map(prev.map(c => [c.id, c]));
+      return orderedIds.map((id, idx) => ({ ...map.get(id)!, position: idx }));
+    });
+    // Persist each column's new position
+    try {
+      await Promise.all(orderedIds.map((id, idx) => apiUpdatePipelineColumn(id, { position: idx })));
+    } catch (err: any) {
+      toast.error(err?.message ?? 'Erro ao reordenar colunas');
+    }
+  }, []);
+
   const deleteColumn = useCallback(async (id: string): Promise<boolean> => {
     try {
       await apiDeletePipelineColumn(id);
@@ -145,7 +160,7 @@ export function PipelineProvider({ children }: { children: ReactNode }) {
     <PipelineContext.Provider value={{
       columns, cards, loading, refresh,
       createCard, updateCard, moveCard, deleteCard,
-      createColumn, updateColumn, deleteColumn,
+      createColumn, updateColumn, deleteColumn, reorderColumns,
       setCards, setColumns,
     }}>
       {children}
