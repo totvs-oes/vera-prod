@@ -722,8 +722,8 @@ function TemplateSection() {
   }, []);
 
   const handleFile = async (file: File) => {
-    if (!file.name.endsWith('.docx')) {
-      toast({ title: 'Arquivo inválido', description: 'Selecione um arquivo .docx', variant: 'destructive' });
+    if (!file.name.endsWith('.docx') && !file.name.endsWith('.doc')) {
+      toast({ title: 'Arquivo inválido', description: 'Selecione um arquivo .docx ou .doc', variant: 'destructive' });
       return;
     }
     setUploading(true);
@@ -760,7 +760,7 @@ function TemplateSection() {
   return (
     <div className="space-y-8">
       <p className="text-xs text-muted-foreground">
-        Faça upload de um arquivo <strong>.docx</strong> com variáveis no padrão{' '}
+        Faça upload de um arquivo <strong>.docx</strong> ou <strong>.doc</strong> com variáveis no padrão{' '}
         <code className="bg-secondary px-1 rounded text-xs">{'{{variavel}}'}</code>.
         Ao gerar o Word na tela de Propostas, o template será usado e as variáveis substituídas automaticamente.
       </p>
@@ -808,7 +808,7 @@ function TemplateSection() {
               : <Upload className="w-6 h-6 text-muted-foreground" />
             }
             <span className="text-sm text-muted-foreground">
-              {uploading ? 'Enviando...' : 'Clique para selecionar o template .docx'}
+              {uploading ? 'Enviando...' : 'Clique para selecionar o template .docx ou .doc'}
             </span>
           </button>
         )}
@@ -816,7 +816,7 @@ function TemplateSection() {
         <input
           ref={inputRef}
           type="file"
-          accept=".docx"
+          accept=".docx,.doc"
           className="hidden"
           onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }}
         />
