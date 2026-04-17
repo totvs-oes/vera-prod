@@ -51,3 +51,41 @@ export const NumericInput = ({ value, onChange, ...props }: NumericInputProps) =
 };
 
 export default ParameterCard;
+
+interface CurrencyInputProps {
+  value: number;
+  onChange: (value: number) => void;
+  className?: string;
+}
+
+export const CurrencyInput = ({ value, onChange, className }: CurrencyInputProps) => {
+  const [display, setDisplay] = useState(value > 0 ? value.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '');
+  const isInternalChange = useRef(false);
+
+  useEffect(() => {
+    if (isInternalChange.current) {
+      isInternalChange.current = false;
+      return;
+    }
+    setDisplay(value > 0 ? value.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '');
+  }, [value]);
+
+  return (
+    <div className="relative">
+      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none">R$</span>
+      <Input
+        className={`pl-8 ${className ?? ''}`}
+        value={display}
+        inputMode="numeric"
+        placeholder="0,00"
+        onChange={(e) => {
+          isInternalChange.current = true;
+          const raw = e.target.value.replace(/\D/g, '');
+          const num = raw ? Number(raw) / 100 : 0;
+          onChange(num);
+          setDisplay(raw ? num.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '');
+        }}
+      />
+    </div>
+  );
+};

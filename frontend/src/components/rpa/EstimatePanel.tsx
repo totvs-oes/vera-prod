@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import ParameterCard, { NumericInput } from "@/components/ParameterCard";
+import ParameterCard, { NumericInput, CurrencyInput } from "@/components/ParameterCard";
 import { RPAInputs, RPAResults } from "@/lib/rpa-calculator";
 
 interface Props {
@@ -201,11 +201,10 @@ const EstimatePanel = ({ inputs, update, results }: Props) => (
       </ParameterCard>
 
       <ParameterCard icon={<DollarSign className="w-4 h-4" />} title="Custo de Implantação / Setup (R$)">
-        <NumericInput
+        <CurrencyInput
           value={inputs.custoImplantacao}
           onChange={(v) => update("custoImplantacao", v)}
           className="bg-muted border-border"
-          min={0}
         />
       </ParameterCard>
 
