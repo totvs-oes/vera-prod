@@ -739,6 +739,54 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                   </Popover>
                 </Field>
 
+                {/* Data provável de venda */}
+                <Field label="Data provável de venda">
+                  <div className="flex gap-2">
+                    <select
+                      className={cn(inputCls, 'flex-1')}
+                      value={form.probableSaleDate ? form.probableSaleDate.slice(5, 7) : ''}
+                      onChange={e => {
+                        const month = e.target.value;
+                        if (!month) { set('probableSaleDate', null); return; }
+                        const year = form.probableSaleDate ? form.probableSaleDate.slice(0, 4) : String(new Date().getFullYear());
+                        set('probableSaleDate', `${year}-${month}-01`);
+                      }}
+                    >
+                      <option value="">Mês</option>
+                      {['01','02','03','04','05','06','07','08','09','10','11','12'].map((m, i) => (
+                        <option key={m} value={m}>
+                          {['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][i]}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      className={cn(inputCls, 'w-28')}
+                      value={form.probableSaleDate ? form.probableSaleDate.slice(0, 4) : ''}
+                      onChange={e => {
+                        const year = e.target.value;
+                        if (!year) { set('probableSaleDate', null); return; }
+                        const month = form.probableSaleDate ? form.probableSaleDate.slice(5, 7) : '01';
+                        set('probableSaleDate', `${year}-${month}-01`);
+                      }}
+                    >
+                      <option value="">Ano</option>
+                      {Array.from({ length: 5 }, (_, i) => new Date().getFullYear() + i).map(y => (
+                        <option key={y} value={String(y)}>{y}</option>
+                      ))}
+                    </select>
+                    {form.probableSaleDate && (
+                      <button
+                        type="button"
+                        onClick={() => set('probableSaleDate', null)}
+                        className="text-muted-foreground hover:text-foreground transition-colors"
+                        title="Limpar"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </Field>
+
                 {/* Próximo passo */}
                 <Field label="Próximo passo">
                   <textarea

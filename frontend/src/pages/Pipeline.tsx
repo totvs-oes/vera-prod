@@ -20,6 +20,7 @@ function PipelineContent() {
     priority: '',
     technology: '',
     responsible: '',
+    saleMonth: '',
   });
 
   const [selectedCard, setSelectedCard] = useState<PipelineCard | null | undefined>(undefined);
@@ -50,6 +51,11 @@ function PipelineContent() {
       if (filters.priority && card.priority !== filters.priority) return false;
       if (filters.technology && card.technology !== filters.technology) return false;
       if (filters.responsible && card.responsible !== filters.responsible && card.fastAssessmentResponsible !== filters.responsible) return false;
+      if (filters.saleMonth) {
+        if (!card.probableSaleDate) return false;
+        const cardMonth = card.probableSaleDate.slice(0, 7); // 'YYYY-MM'
+        if (cardMonth !== filters.saleMonth) return false;
+      }
       return true;
     });
   }, [cards, filters]);

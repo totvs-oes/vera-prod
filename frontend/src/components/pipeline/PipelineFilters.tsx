@@ -8,6 +8,7 @@ export interface FilterState {
   priority: string;
   technology: string;
   responsible: string;
+  saleMonth: string; // format: 'YYYY-MM'
 }
 
 interface Props {
@@ -36,6 +37,27 @@ function Select({ value, onChange, placeholder, options }: {
     </select>
   );
 }
+
+const MONTH_NAMES = [
+  'Janeiro','Fevereiro','Março','Abril','Maio','Junho',
+  'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro',
+];
+
+function buildSaleMonthOptions(): { value: string; label: string }[] {
+  const options: { value: string; label: string }[] = [];
+  const now = new Date();
+  for (let i = -2; i <= 12; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+    const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const label = `${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
+    options.push({ value, label });
+  }
+  return options;
+}
+
+const SALE_MONTH_OPTIONS = buildSaleMonthOptions();
+
+const EMPTY: FilterState = { search: '', columnId: '', temperature: '', priority: '', technology: '', responsible: '', saleMonth: '' };
 
 export function PipelineFilters({ filters, onChange, columns, responsibles }: Props) {
   const update = (key: keyof FilterState) => (value: string) =>
@@ -105,9 +127,16 @@ export function PipelineFilters({ filters, onChange, columns, responsibles }: Pr
         />
       )}
 
+      <Select
+        value={filters.saleMonth}
+        onChange={update('saleMonth')}
+        placeholder="Prev. de venda"
+        options={SALE_MONTH_OPTIONS}
+      />
+
       {hasFilters && (
         <button
-          onClick={() => onChange({ search: '', columnId: '', temperature: '', priority: '', technology: '', responsible: '' })}
+          onClick={() => onChange(EMPTY)}
           className="flex items-center gap-1 h-8 px-2.5 rounded-md border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
         >
           <X className="w-3.5 h-3.5" />
