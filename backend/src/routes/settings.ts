@@ -47,13 +47,11 @@ router.put('/:key', requireAdmin, async (req: AuthRequest, res: Response): Promi
 const TEMPLATE_KEY = 'proposal_word_template';
 const TEMPLATE_NAME_KEY = 'proposal_word_template_name';
 
-// GET /api/settings/template/word — returns { name, base64 } or 404
+// GET /api/settings/template/word — returns { name, base64, uploadedAt, uploadedBy } or 404
 router.get('/template/word', async (_req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const result = await pool.query(
-      `SELECT key, value FROM app_settings WHERE key = ANY($1)`,
-      [[TEMPLATE_KEY, TEMPLATE_NAME_KEY]]
-    );
+    const keys = [TEMPLATE_KEY, TEMPLATE_NAME_KEY, `${TEMPLATE_KEY}_uploaded_at`, `${TEMPLATE_KEY}_uploaded_by`];
+    const result = await pool.query(`SELECT key, value FROM app_settings WHERE key = ANY($1)`, [keys]);
     const map: Record<string, string> = {};
     for (const row of result.rows) map[row.key] = row.value;
 
@@ -61,7 +59,12 @@ router.get('/template/word', async (_req: AuthRequest, res: Response): Promise<v
       res.status(404).json({ error: 'Nenhum template configurado' });
       return;
     }
-    res.json({ name: map[TEMPLATE_NAME_KEY] ?? 'template.docx', base64: map[TEMPLATE_KEY] });
+    res.json({
+      name: map[TEMPLATE_NAME_KEY] ?? 'template.docx',
+      base64: map[TEMPLATE_KEY],
+      uploadedAt: map[`${TEMPLATE_KEY}_uploaded_at`] ?? null,
+      uploadedBy: map[`${TEMPLATE_KEY}_uploaded_by`] ?? null,
+    });
   } catch (err) {
     console.error('[settings:template:get]', err);
     res.status(500).json({ error: 'Erro interno do servidor' });
@@ -119,6 +122,7 @@ async function storeChunk(
   finalNameKey: string,
   name: string,
   label: string,
+  uploadedBy: string,
 ): Promise<{ done: boolean }> {
   const chunkKey = `_chunk_${sessionId}_${chunkIndex}`;
   await pool.query(
@@ -155,6 +159,18 @@ async function storeChunk(
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
     [finalNameKey, name, `${label} — nome`]
   );
+  await pool.query(
+    `INSERT INTO app_settings (key, value, label)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+    [`${finalKey}_uploaded_at`, new Date().toISOString(), `${label} — data upload`]
+  );
+  await pool.query(
+    `INSERT INTO app_settings (key, value, label)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+    [`${finalKey}_uploaded_by`, uploadedBy, `${label} — responsável upload`]
+  );
   // Clean up chunk rows
   await pool.query(`DELETE FROM app_settings WHERE key = ANY($1)`, [keys]);
 
@@ -171,7 +187,7 @@ router.post('/template/word/chunk', requireAdmin, async (req: AuthRequest, res: 
     return;
   }
   try {
-    const result = await storeChunk(sessionId, Number(chunkIndex), Number(totalChunks), data, TEMPLATE_KEY, TEMPLATE_NAME_KEY, name ?? 'template.docx', 'Template Word para propostas');
+    const result = await storeChunk(sessionId, Number(chunkIndex), Number(totalChunks), data, TEMPLATE_KEY, TEMPLATE_NAME_KEY, name ?? 'template.docx', 'Template Word para propostas', (req as AuthRequest).user?.email ?? '');
     res.json(result);
   } catch (err) {
     console.error('[settings:template:word:chunk]', err);
@@ -186,10 +202,8 @@ const PPTX_NAME_KEY = 'proposal_pptx_template_name';
 
 router.get('/template/pptx', async (_req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const result = await pool.query(
-      `SELECT key, value FROM app_settings WHERE key = ANY($1)`,
-      [[PPTX_KEY, PPTX_NAME_KEY]]
-    );
+    const keys = [PPTX_KEY, PPTX_NAME_KEY, `${PPTX_KEY}_uploaded_at`, `${PPTX_KEY}_uploaded_by`];
+    const result = await pool.query(`SELECT key, value FROM app_settings WHERE key = ANY($1)`, [keys]);
     const map: Record<string, string> = {};
     for (const row of result.rows) map[row.key] = row.value;
 
@@ -197,7 +211,12 @@ router.get('/template/pptx', async (_req: AuthRequest, res: Response): Promise<v
       res.status(404).json({ error: 'Nenhum template PPTX configurado' });
       return;
     }
-    res.json({ name: map[PPTX_NAME_KEY] ?? 'template.pptx', base64: map[PPTX_KEY] });
+    res.json({
+      name: map[PPTX_NAME_KEY] ?? 'template.pptx',
+      base64: map[PPTX_KEY],
+      uploadedAt: map[`${PPTX_KEY}_uploaded_at`] ?? null,
+      uploadedBy: map[`${PPTX_KEY}_uploaded_by`] ?? null,
+    });
   } catch (err) {
     console.error('[settings:template:pptx:get]', err);
     res.status(500).json({ error: 'Erro interno do servidor' });
@@ -212,7 +231,7 @@ router.post('/template/pptx/chunk', requireAdmin, async (req: AuthRequest, res: 
     return;
   }
   try {
-    const result = await storeChunk(sessionId, Number(chunkIndex), Number(totalChunks), data, PPTX_KEY, PPTX_NAME_KEY, name ?? 'template.pptx', 'Template PPTX para propostas');
+    const result = await storeChunk(sessionId, Number(chunkIndex), Number(totalChunks), data, PPTX_KEY, PPTX_NAME_KEY, name ?? 'template.pptx', 'Template PPTX para propostas', (req as AuthRequest).user?.email ?? '');
     res.json(result);
   } catch (err) {
     console.error('[settings:template:pptx:chunk]', err);

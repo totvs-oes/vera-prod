@@ -729,7 +729,13 @@ const TEMPLATE_VARIABLES = [
     { key: '{{titulo}}', desc: 'Título da proposta' },
     { key: '{{clientName}}', desc: 'Nome do cliente' },
     { key: '{{responsavel}}', desc: 'E-mail do responsável' },
-    { key: '{{dataGeracao}}', desc: 'Data de geração (dd/mm/aaaa)' },
+    { key: '{{dataGeracao}}', desc: 'Data de geração completa (dd/mm/aaaa) — ex: 20/04/2026' },
+    { key: '{{dia}}', desc: 'Dia da geração — ex: 20' },
+    { key: '{{mes}}', desc: 'Mês da geração — ex: 04' },
+    { key: '{{ano}}', desc: 'Ano da geração — ex: 2026' },
+    { key: '{{diaExtenso}}', desc: 'Dia por extenso — ex: vinte' },
+    { key: '{{mesExtenso}}', desc: 'Mês por extenso — ex: Abril' },
+    { key: '{{anoExtenso}}', desc: 'Ano por extenso — ex: dois mil e vinte e seis' },
     { key: '{{validadeDias}}', desc: 'Validade em dias' },
     { key: '{{introducao}}', desc: 'Texto de introdução / apresentação' },
   ]},
@@ -769,8 +775,14 @@ const TEMPLATE_VARIABLES = [
   ]},
 ];
 
+function fmtBytes(b: number) {
+  if (b < 1024) return `${b} B`;
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+  return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 function TemplateSection() {
-  const [template, setTemplate] = useState<{ name: string } | null>(null);
+  const [template, setTemplate] = useState<{ name: string; size: number; uploadedAt: string | null; uploadedBy: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [uploadPct, setUploadPct] = useState(0);
@@ -779,7 +791,7 @@ function TemplateSection() {
 
   useEffect(() => {
     apiGetWordTemplate()
-      .then(t => setTemplate(t ? { name: t.name } : null))
+      .then(t => setTemplate(t ? { name: t.name, size: t.size, uploadedAt: t.uploadedAt, uploadedBy: t.uploadedBy } : null))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -814,7 +826,7 @@ function TemplateSection() {
         reader.readAsDataURL(file);
       });
       await apiUploadWordTemplate(file.name, base64, setUploadPct);
-      setTemplate({ name: file.name });
+      setTemplate({ name: file.name, size: file.size, uploadedAt: new Date().toISOString(), uploadedBy: null });
       toast({ title: 'Template salvo!', description: `"${file.name}" configurado com sucesso.` });
     } catch (err: any) {
       toast({ title: 'Erro', description: err.message, variant: 'destructive' });
@@ -878,7 +890,11 @@ function TemplateSection() {
             <FileText className="w-5 h-5 text-primary shrink-0" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-foreground truncate">{template.name}</p>
-              <p className="text-xs text-muted-foreground">Template ativo</p>
+              <p className="text-xs text-muted-foreground">
+                Template ativo · {fmtBytes(template.size)}
+                {template.uploadedAt && <> · {new Date(template.uploadedAt).toLocaleDateString('pt-BR')}</>}
+                {template.uploadedBy && <> · {template.uploadedBy}</>}
+              </p>
             </div>
             <button
               onClick={handleDownload}
@@ -950,12 +966,30 @@ function TemplateSection() {
           ))}
         </div>
 
-        <div className="mt-5 p-3 rounded-lg bg-amber-50 border border-amber-200">
-          <p className="text-xs text-amber-800 font-medium mb-1">Exemplo de loop no Word:</p>
-          <pre className="text-[11px] text-amber-700 whitespace-pre-wrap">{`{{#estimates}}
+        <div className="mt-5 space-y-3">
+          <div className="p-3 rounded-lg bg-amber-50 border border-amber-200">
+            <p className="text-xs text-amber-800 font-medium mb-1">Como usar variáveis simples:</p>
+            <pre className="text-[11px] text-amber-700 whitespace-pre-wrap">{`Proposta gerada em {{dia}}/{{mes}}/{{ano}}
+Cliente: {{clientName}}
+Responsável: {{responsavel}}`}</pre>
+          </div>
+          <div className="p-3 rounded-lg bg-amber-50 border border-amber-200">
+            <p className="text-xs text-amber-800 font-medium mb-1">Como usar loop de processos:</p>
+            <pre className="text-[11px] text-amber-700 whitespace-pre-wrap">{`{{#estimates}}
   Processo: {{nome}} ({{tipo}})
   Horas: {{horas}} | ROI: {{roiAnual}} | Payback: {{payback}}
 {{/estimates}}`}</pre>
+          </div>
+          <div className="p-3 rounded-lg bg-amber-50 border border-amber-200">
+            <p className="text-xs text-amber-800 font-medium mb-1">Como usar premissas:</p>
+            <pre className="text-[11px] text-amber-700 whitespace-pre-wrap">{`Opção 1 — variável única com bullets prontos:
+{{premissasFormatadas}}
+
+Opção 2 — loop manual:
+{{#premises}}
+  {{texto}}
+{{/premises}}`}</pre>
+          </div>
         </div>
       </div>
     </div>
@@ -965,7 +999,7 @@ function TemplateSection() {
 // ── PPTX Template Section ──────────────────────────────────────────────────────
 
 function PPTXTemplateSection() {
-  const [template, setTemplate] = useState<{ name: string } | null>(null);
+  const [template, setTemplate] = useState<{ name: string; size: number; uploadedAt: string | null; uploadedBy: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [uploadPct, setUploadPct] = useState(0);
@@ -974,7 +1008,7 @@ function PPTXTemplateSection() {
 
   useEffect(() => {
     apiGetPPTXTemplate()
-      .then(t => setTemplate(t ? { name: t.name } : null))
+      .then(t => setTemplate(t ? { name: t.name, size: t.size, uploadedAt: t.uploadedAt, uploadedBy: t.uploadedBy } : null))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -1001,7 +1035,7 @@ function PPTXTemplateSection() {
         reader.readAsDataURL(file);
       });
       await apiUploadPPTXTemplate(file.name, base64, setUploadPct);
-      setTemplate({ name: file.name });
+      setTemplate({ name: file.name, size: file.size, uploadedAt: new Date().toISOString(), uploadedBy: null });
       toast({ title: 'Template salvo!', description: `"${file.name}" configurado com sucesso.` });
     } catch (err: any) {
       toast({ title: 'Erro', description: err.message, variant: 'destructive' });
@@ -1064,7 +1098,11 @@ function PPTXTemplateSection() {
             <FileText className="w-5 h-5 text-primary shrink-0" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-foreground truncate">{template.name}</p>
-              <p className="text-xs text-muted-foreground">Template ativo</p>
+              <p className="text-xs text-muted-foreground">
+                Template ativo · {fmtBytes(template.size)}
+                {template.uploadedAt && <> · {new Date(template.uploadedAt).toLocaleDateString('pt-BR')}</>}
+                {template.uploadedBy && <> · {template.uploadedBy}</>}
+              </p>
             </div>
             <button
               onClick={handleDownload}
@@ -1113,6 +1151,54 @@ function PPTXTemplateSection() {
           className="hidden"
           onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }}
         />
+      </div>
+
+      {/* Variables reference */}
+      <div>
+        <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground border-b border-border pb-2 mb-4">
+          Variáveis Disponíveis
+        </h3>
+        <div className="space-y-5">
+          {TEMPLATE_VARIABLES.map(group => (
+            <div key={group.group}>
+              <p className="text-xs font-medium text-foreground mb-2">{group.group}</p>
+              <div className="space-y-1">
+                {group.vars.map(v => (
+                  <div key={v.key} className="flex items-center gap-3 py-1">
+                    <code className="text-xs bg-secondary text-primary px-1.5 py-0.5 rounded shrink-0">{v.key}</code>
+                    <span className="text-xs text-muted-foreground">{v.desc}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-5 space-y-3">
+          <div className="p-3 rounded-lg bg-amber-50 border border-amber-200">
+            <p className="text-xs text-amber-800 font-medium mb-1">Como usar variáveis simples:</p>
+            <pre className="text-[11px] text-amber-700 whitespace-pre-wrap">{`Proposta gerada em {{dia}}/{{mes}}/{{ano}}
+Cliente: {{clientName}}
+Responsável: {{responsavel}}`}</pre>
+          </div>
+          <div className="p-3 rounded-lg bg-amber-50 border border-amber-200">
+            <p className="text-xs text-amber-800 font-medium mb-1">Como usar loop de processos:</p>
+            <pre className="text-[11px] text-amber-700 whitespace-pre-wrap">{`{{#estimates}}
+  Processo: {{nome}} ({{tipo}})
+  Horas: {{horas}} | ROI: {{roiAnual}} | Payback: {{payback}}
+{{/estimates}}`}</pre>
+          </div>
+          <div className="p-3 rounded-lg bg-amber-50 border border-amber-200">
+            <p className="text-xs text-amber-800 font-medium mb-1">Como usar premissas:</p>
+            <pre className="text-[11px] text-amber-700 whitespace-pre-wrap">{`Opção 1 — variável única com bullets prontos:
+{{premissasFormatadas}}
+
+Opção 2 — loop manual:
+{{#premises}}
+  {{texto}}
+{{/premises}}`}</pre>
+          </div>
+        </div>
       </div>
     </div>
   );

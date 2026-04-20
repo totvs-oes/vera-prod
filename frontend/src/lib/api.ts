@@ -128,13 +128,14 @@ async function uploadInChunks(
 
 // ── Word Template ─────────────────────────────────────────────────────────────
 
-export async function apiGetWordTemplate(): Promise<{ name: string; base64: string } | null> {
+export async function apiGetWordTemplate(): Promise<{ name: string; base64: string; size: number; uploadedAt: string | null; uploadedBy: string | null } | null> {
   const res = await fetch(apiUrl('/api/settings/template/word'), {
     headers: { Authorization: `Bearer ${getToken()}` },
   });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error('Erro ao buscar template');
-  return res.json();
+  const data = await res.json();
+  return { ...data, size: Math.round((data.base64.length * 3) / 4) };
 }
 
 export async function apiUploadWordTemplate(name: string, base64: string, onProgress?: (pct: number) => void): Promise<void> {
@@ -151,13 +152,14 @@ export async function apiDeleteWordTemplate(): Promise<void> {
 
 // ── PPTX Template ─────────────────────────────────────────────────────────────
 
-export async function apiGetPPTXTemplate(): Promise<{ name: string; base64: string } | null> {
+export async function apiGetPPTXTemplate(): Promise<{ name: string; base64: string; size: number; uploadedAt: string | null; uploadedBy: string | null } | null> {
   const res = await fetch(apiUrl('/api/settings/template/pptx'), {
     headers: { Authorization: `Bearer ${getToken()}` },
   });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error('Erro ao buscar template PPTX');
-  return res.json();
+  const data = await res.json();
+  return { ...data, size: Math.round((data.base64.length * 3) / 4) };
 }
 
 export async function apiUploadPPTXTemplate(name: string, base64: string, onProgress?: (pct: number) => void): Promise<void> {

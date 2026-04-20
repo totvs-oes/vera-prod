@@ -37,6 +37,22 @@ export interface EstimateItem {
   };
 }
 
+const MESES_EXTENSO = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+
+function numPtBR(n: number): string {
+  const units = ['','um','dois','três','quatro','cinco','seis','sete','oito','nove',
+    'dez','onze','doze','treze','quatorze','quinze','dezesseis','dezessete','dezoito','dezenove'];
+  const tens = ['','','vinte','trinta','quarenta','cinquenta','sessenta','setenta','oitenta','noventa'];
+  const hundreds = ['','cem','duzentos','trezentos','quatrocentos','quinhentos','seiscentos','setecentos','oitocentos','novecentos'];
+  if (n === 0) return 'zero';
+  if (n < 20) return units[n];
+  if (n < 100) { const u = n % 10; return u === 0 ? tens[Math.floor(n/10)] : `${tens[Math.floor(n/10)]} e ${units[u]}`; }
+  if (n < 1000) { const h = Math.floor(n/100); const r = n % 100; return r === 0 ? hundreds[h] : `${h === 1 ? 'cento' : hundreds[h]} e ${numPtBR(r)}`; }
+  const th = Math.floor(n/1000); const r = n % 1000;
+  const thStr = th === 1 ? 'mil' : `${numPtBR(th)} mil`;
+  return r === 0 ? thStr : `${thStr} e ${numPtBR(r)}`;
+}
+
 function fmtBRL(v: number) {
   return `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
@@ -363,11 +379,22 @@ async function buildTemplateData(data: ProposalData) {
     data.estimates.map(e => formatPassoAPassoWithAI(e.row?.passo_a_passo || '—'))
   );
 
+  const [dia, mes, ano] = data.dataGeracao.split('/');
+  const diaNum = parseInt(dia ?? '0', 10);
+  const mesNum = parseInt(mes ?? '0', 10);
+  const anoNum = parseInt(ano ?? '0', 10);
+
   return {
     titulo: data.titulo,
     clientName: data.clientName,
     responsavel: data.responsavel,
     dataGeracao: data.dataGeracao,
+    dia: dia ?? '',
+    mes: mes ?? '',
+    ano: ano ?? '',
+    diaExtenso: numPtBR(diaNum),
+    mesExtenso: MESES_EXTENSO[mesNum - 1] ?? '',
+    anoExtenso: numPtBR(anoNum),
     validadeDias: String(data.validadeDias),
     introducao: data.introducao,
     totalProcessos: String(data.estimates.length),
