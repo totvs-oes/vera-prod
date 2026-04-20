@@ -97,6 +97,35 @@ export async function apiUpdateSetting(key: string, value: string): Promise<AppS
   return res.json();
 }
 
+// ── Template chunked upload (shared) ─────────────────────────────────────────
+// Splits base64 into 3 MB chunks to stay under Vercel's 4.5 MB request limit.
+
+const CHUNK_SIZE = 3 * 1024 * 1024; // 3 MB in chars (base64 chars ≈ bytes)
+
+async function uploadInChunks(
+  endpoint: string,
+  name: string,
+  base64: string,
+  onProgress?: (pct: number) => void,
+): Promise<void> {
+  const sessionId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const totalChunks = Math.ceil(base64.length / CHUNK_SIZE);
+
+  for (let i = 0; i < totalChunks; i++) {
+    const data = base64.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+    const res = await fetch(apiUrl(endpoint), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+      body: JSON.stringify({ sessionId, chunkIndex: i, totalChunks, name, data }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error ?? 'Erro ao enviar chunk');
+    }
+    onProgress?.(Math.round(((i + 1) / totalChunks) * 100));
+  }
+}
+
 // ── Word Template ─────────────────────────────────────────────────────────────
 
 export async function apiGetWordTemplate(): Promise<{ name: string; base64: string } | null> {
@@ -108,16 +137,8 @@ export async function apiGetWordTemplate(): Promise<{ name: string; base64: stri
   return res.json();
 }
 
-export async function apiUploadWordTemplate(name: string, base64: string): Promise<void> {
-  const res = await fetch(apiUrl('/api/settings/template/word'), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
-    body: JSON.stringify({ name, base64 }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error ?? 'Erro ao salvar template');
-  }
+export async function apiUploadWordTemplate(name: string, base64: string, onProgress?: (pct: number) => void): Promise<void> {
+  await uploadInChunks('/api/settings/template/word/chunk', name, base64, onProgress);
 }
 
 export async function apiDeleteWordTemplate(): Promise<void> {
@@ -126,6 +147,29 @@ export async function apiDeleteWordTemplate(): Promise<void> {
     headers: { Authorization: `Bearer ${getToken()}` },
   });
   if (!res.ok) throw new Error('Erro ao remover template');
+}
+
+// ── PPTX Template ─────────────────────────────────────────────────────────────
+
+export async function apiGetPPTXTemplate(): Promise<{ name: string; base64: string } | null> {
+  const res = await fetch(apiUrl('/api/settings/template/pptx'), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('Erro ao buscar template PPTX');
+  return res.json();
+}
+
+export async function apiUploadPPTXTemplate(name: string, base64: string, onProgress?: (pct: number) => void): Promise<void> {
+  await uploadInChunks('/api/settings/template/pptx/chunk', name, base64, onProgress);
+}
+
+export async function apiDeletePPTXTemplate(): Promise<void> {
+  const res = await fetch(apiUrl('/api/settings/template/pptx'), {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao remover template PPTX');
 }
 
 // ── Proposal Premises ─────────────────────────────────────────────────────────

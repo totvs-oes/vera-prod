@@ -85,6 +85,7 @@ function PropostasContent() {
   };
 
   const handleGenerate = async (type: 'pdf' | 'word' | 'ppt') => {
+    debugger
     if (!validate()) return;
     setGenerating(type);
     try {
@@ -280,11 +281,12 @@ function PropostasContent() {
           </h2>
 
           <div className="flex flex-wrap gap-3">
+
             <button
               type="button"
               onClick={() => handleGenerate('pdf')}
               disabled={!!generating || selected.size === 0}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-md bg-rose-600 text-white text-sm font-medium hover:bg-rose-700 disabled:opacity-50 transition-colors"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-md bg-rose-600 text-white text-sm font-medium hover:bg-rose-700 disabled:opacity-50 transition-colors hidden"
             >
               {generating === 'pdf' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
               Gerar PDF

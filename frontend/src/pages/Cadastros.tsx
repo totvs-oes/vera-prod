@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ClipboardList, Plus, Trash2, Loader2, Save, Upload, FileText, X as XIcon, Pencil, Check } from "lucide-react";
+import { ClipboardList, Plus, Trash2, Loader2, Save, Upload, FileText, X as XIcon, Pencil, Check, Download } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import AppLayout from "@/components/AppLayout";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -14,6 +14,7 @@ import {
   apiGetLookup, apiCreateLookup, apiDeleteLookup,
   apiGetSettings, apiUpdateSetting,
   apiGetWordTemplate, apiUploadWordTemplate, apiDeleteWordTemplate,
+  apiGetPPTXTemplate, apiUploadPPTXTemplate, apiDeletePPTXTemplate,
   apiGetPremises, apiSavePremises,
 } from "@/lib/api";
 import {
@@ -738,8 +739,9 @@ const TEMPLATE_VARIABLES = [
     { key: '{{totalROI}}', desc: 'Soma do ROI anual (R$)' },
     { key: '{{totalInvestimento}}', desc: 'Soma do investimento total (R$)' },
   ]},
-  { group: 'Premissas — envolva com {{#premises}} ... {{/premises}}', vars: [
-    { key: '{{texto}}', desc: 'Texto de cada premissa' },
+  { group: 'Premissas', vars: [
+    { key: '{{premissasFormatadas}}', desc: 'Todas as premissas já formatadas com bullet points e quebras de linha (recomendado)' },
+    { key: '{{texto}}', desc: 'Texto de cada premissa (use dentro do loop {{#premises}} ... {{/premises}})' },
   ]},
   { group: 'Loop de processos — envolva com {{#estimates}} ... {{/estimates}}', vars: [
     { key: '{{nome}}', desc: 'Nome do processo / agente' },
@@ -761,7 +763,7 @@ const TEMPLATE_VARIABLES = [
     { key: '{{mediaDiasMes}}', desc: 'Média de dias úteis por mês' },
     { key: '{{mediaErrosHumanos}}', desc: 'Taxa média de erros humanos (%)' },
     { key: '{{percentualDigital}}', desc: 'Percentual de dados digitais (%)' },
-    { key: '{{passoAPasso}}', desc: 'Descrição passo a passo do processo' },
+    { key: '{{passoAPasso}}', desc: 'Passo a passo formatado pela IA em etapas numeradas com quebras de linha' },
     { key: '{{comentarios}}', desc: 'Comentários / observações adicionais' },
     { key: '{{linkEspecificacao}}', desc: 'Link da especificação técnica' },
   ]},
@@ -771,6 +773,7 @@ function TemplateSection() {
   const [template, setTemplate] = useState<{ name: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [uploadPct, setUploadPct] = useState(0);
   const [deleting, setDeleting] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -802,6 +805,7 @@ function TemplateSection() {
     }
 
     setUploading(true);
+    setUploadPct(0);
     try {
       const base64 = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
@@ -809,13 +813,33 @@ function TemplateSection() {
         reader.onerror = reject;
         reader.readAsDataURL(file);
       });
-      await apiUploadWordTemplate(file.name, base64);
+      await apiUploadWordTemplate(file.name, base64, setUploadPct);
       setTemplate({ name: file.name });
       toast({ title: 'Template salvo!', description: `"${file.name}" configurado com sucesso.` });
     } catch (err: any) {
       toast({ title: 'Erro', description: err.message, variant: 'destructive' });
     } finally {
       setUploading(false);
+      setUploadPct(0);
+    }
+  };
+
+  const handleDownload = async () => {
+    try {
+      const t = await apiGetWordTemplate();
+      if (!t) return;
+      const byteChars = atob(t.base64);
+      const bytes = new Uint8Array(byteChars.length);
+      for (let i = 0; i < byteChars.length; i++) bytes[i] = byteChars.charCodeAt(i);
+      const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = t.name;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      toast({ title: 'Erro', description: err.message, variant: 'destructive' });
     }
   };
 
@@ -857,6 +881,13 @@ function TemplateSection() {
               <p className="text-xs text-muted-foreground">Template ativo</p>
             </div>
             <button
+              onClick={handleDownload}
+              className="flex items-center gap-1.5 px-3 h-7 rounded-md border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            >
+              <Download className="w-3 h-3" />
+              Baixar
+            </button>
+            <button
               onClick={handleDelete}
               disabled={deleting}
               className="flex items-center gap-1.5 px-3 h-7 rounded-md border border-red-200 text-xs text-red-500 hover:bg-red-50 disabled:opacity-50 transition-colors"
@@ -884,7 +915,7 @@ function TemplateSection() {
               : <Upload className="w-6 h-6 text-muted-foreground" />
             }
             <span className="text-sm text-muted-foreground">
-              {uploading ? 'Enviando...' : 'Clique para selecionar o template .docx'}
+              {uploading ? `Enviando... ${uploadPct}%` : 'Clique para selecionar o template .docx'}
             </span>
           </button>
         )}
@@ -926,6 +957,162 @@ function TemplateSection() {
   Horas: {{horas}} | ROI: {{roiAnual}} | Payback: {{payback}}
 {{/estimates}}`}</pre>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ── PPTX Template Section ──────────────────────────────────────────────────────
+
+function PPTXTemplateSection() {
+  const [template, setTemplate] = useState<{ name: string } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [uploadPct, setUploadPct] = useState(0);
+  const [deleting, setDeleting] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    apiGetPPTXTemplate()
+      .then(t => setTemplate(t ? { name: t.name } : null))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleFile = async (file: File) => {
+    if (!file.name.endsWith('.pptx')) {
+      toast({ title: 'Arquivo inválido', description: 'Selecione um arquivo .pptx', variant: 'destructive' });
+      return;
+    }
+    const header = await file.slice(0, 4).arrayBuffer();
+    const bytes = new Uint8Array(header);
+    const isZip = bytes[0] === 0x50 && bytes[1] === 0x4B;
+    if (!isZip) {
+      toast({ title: 'Formato não suportado', description: 'O arquivo não é um .pptx válido.', variant: 'destructive' });
+      return;
+    }
+    setUploading(true);
+    setUploadPct(0);
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve((reader.result as string).split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      await apiUploadPPTXTemplate(file.name, base64, setUploadPct);
+      setTemplate({ name: file.name });
+      toast({ title: 'Template salvo!', description: `"${file.name}" configurado com sucesso.` });
+    } catch (err: any) {
+      toast({ title: 'Erro', description: err.message, variant: 'destructive' });
+    } finally {
+      setUploading(false);
+      setUploadPct(0);
+    }
+  };
+
+  const handleDownload = async () => {
+    try {
+      const t = await apiGetPPTXTemplate();
+      if (!t) return;
+      const byteChars = atob(t.base64);
+      const bytes = new Uint8Array(byteChars.length);
+      for (let i = 0; i < byteChars.length; i++) bytes[i] = byteChars.charCodeAt(i);
+      const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = t.name;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      toast({ title: 'Erro', description: err.message, variant: 'destructive' });
+    }
+  };
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      await apiDeletePPTXTemplate();
+      setTemplate(null);
+      toast({ title: 'Template removido' });
+    } catch (err: any) {
+      toast({ title: 'Erro', description: err.message, variant: 'destructive' });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <p className="text-xs text-muted-foreground">
+        Faça upload de um arquivo <strong>.pptx</strong> com variáveis no padrão{' '}
+        <code className="bg-secondary px-1 rounded text-xs">{'{{variavel}}'}</code>.
+        Ao gerar o PowerPoint na tela de Propostas, o template será usado e as variáveis substituídas automaticamente.
+        As mesmas variáveis do template Word estão disponíveis.
+      </p>
+
+      <div>
+        <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground border-b border-border pb-2 mb-4">
+          Template Atual
+        </h3>
+
+        {loading ? (
+          <Skeleton className="h-16 w-full rounded-lg" />
+        ) : template ? (
+          <div className="flex items-center gap-3 p-4 rounded-lg border border-border bg-muted/30">
+            <FileText className="w-5 h-5 text-primary shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-foreground truncate">{template.name}</p>
+              <p className="text-xs text-muted-foreground">Template ativo</p>
+            </div>
+            <button
+              onClick={handleDownload}
+              className="flex items-center gap-1.5 px-3 h-7 rounded-md border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            >
+              <Download className="w-3 h-3" />
+              Baixar
+            </button>
+            <button
+              onClick={handleDelete}
+              disabled={deleting}
+              className="flex items-center gap-1.5 px-3 h-7 rounded-md border border-red-200 text-xs text-red-500 hover:bg-red-50 disabled:opacity-50 transition-colors"
+            >
+              {deleting ? <Loader2 className="w-3 h-3 animate-spin" /> : <XIcon className="w-3 h-3" />}
+              Remover
+            </button>
+            <button
+              onClick={() => inputRef.current?.click()}
+              disabled={uploading}
+              className="flex items-center gap-1.5 px-3 h-7 rounded-md border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-50 transition-colors"
+            >
+              {uploading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Upload className="w-3 h-3" />}
+              Trocar
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={() => inputRef.current?.click()}
+            disabled={uploading}
+            className="w-full flex flex-col items-center gap-2 p-8 rounded-lg border-2 border-dashed border-border hover:border-primary/50 hover:bg-primary/5 disabled:opacity-50 transition-colors"
+          >
+            {uploading
+              ? <Loader2 className="w-6 h-6 text-primary animate-spin" />
+              : <Upload className="w-6 h-6 text-muted-foreground" />
+            }
+            <span className="text-sm text-muted-foreground">
+              {uploading ? `Enviando... ${uploadPct}%` : 'Clique para selecionar o template .pptx'}
+            </span>
+          </button>
+        )}
+
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".pptx"
+          className="hidden"
+          onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }}
+        />
       </div>
     </div>
   );
@@ -993,12 +1180,16 @@ const Cadastros = () => (
               <TabsList className="mb-6">
                 <TabsTrigger value="premissas" className="font-display text-xs">Premissas</TabsTrigger>
                 <TabsTrigger value="template" className="font-display text-xs">Template Word</TabsTrigger>
+                <TabsTrigger value="template-pptx" className="font-display text-xs">Template PPTX</TabsTrigger>
               </TabsList>
               <TabsContent value="premissas">
                 <PremissasSection />
               </TabsContent>
               <TabsContent value="template">
                 <TemplateSection />
+              </TabsContent>
+              <TabsContent value="template-pptx">
+                <PPTXTemplateSection />
               </TabsContent>
             </Tabs>
           </div>

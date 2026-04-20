@@ -8,7 +8,7 @@ import mammoth from 'mammoth';
 import html2canvas from 'html2canvas';
 import { calculateRPA } from './rpa-calculator';
 import { calculateAI } from './ai-calculator';
-import { apiGetWordTemplate } from './api';
+import { apiGetWordTemplate, apiGetPPTXTemplate, apiAIChat } from './api';
 
 export interface ProposalData {
   clientName: string;
@@ -133,7 +133,7 @@ async function generatePDFFromTemplate(data: ProposalData, template: { name: str
     linebreaks: true,
     delimiters: { start: '{{', end: '}}' },
   });
-  docx.render(buildTemplateData(data));
+  docx.render(await buildTemplateData(data));
 
   const filledBuffer = docx.getZip().generate({ type: 'arraybuffer' });
 
@@ -329,12 +329,39 @@ export async function generatePDF(data: ProposalData) {
 
 // ── WORD ──────────────────────────────────────────────────────────────────────
 
-function buildTemplateData(data: ProposalData) {
+async function formatPassoAPassoWithAI(text: string): Promise<string> {
+  if (!text || text === '—') return text;
+  try {
+    const res = await apiAIChat({
+      messages: [
+        {
+          role: 'system',
+          content:
+            'Você formata descrições de processos empresariais. Receba o texto e retorne uma lista de passos numerados, um por linha, no formato "1. Passo\\n2. Passo\\n3. Passo". Retorne SOMENTE a lista, sem introdução ou comentários extras.',
+        },
+        { role: 'user', content: text },
+      ],
+      temperature: 0,
+      max_tokens: 1024,
+    });
+    return res.choices[0]?.message?.content?.trim() ?? text;
+  } catch {
+    return text;
+  }
+}
+
+async function buildTemplateData(data: ProposalData) {
   const totalHoras = data.estimates.reduce(
     (s, e) => s + (typeof e.results.propostaHoras === 'number' ? e.results.propostaHoras : 0), 0
   );
   const totalROI = data.estimates.reduce((s, e) => s + e.results.beneficiosAnuais, 0);
   const totalCusto = data.estimates.reduce((s, e) => s + e.results.custoPropostaTotal, 0);
+
+  const premissasFormatadas = data.premises.map(p => `• ${p}`).join('\n');
+
+  const formattedPassos = await Promise.all(
+    data.estimates.map(e => formatPassoAPassoWithAI(e.row?.passo_a_passo || '—'))
+  );
 
   return {
     titulo: data.titulo,
@@ -347,8 +374,9 @@ function buildTemplateData(data: ProposalData) {
     totalHoras: `${totalHoras.toFixed(0)}h`,
     totalROI: fmtBRL(totalROI),
     totalInvestimento: fmtBRL(totalCusto),
+    premissasFormatadas,
     premises: data.premises.map(texto => ({ texto })),
-    estimates: data.estimates.map(e => ({
+    estimates: data.estimates.map((e, i) => ({
       nome: e.nome,
       tipo: e.type.toUpperCase(),
       area: e.area || '—',
@@ -359,7 +387,6 @@ function buildTemplateData(data: ProposalData) {
       investimento: fmtBRL(e.results.custoPropostaTotal),
       payback: `${e.results.paybackEstimado.toFixed(1)} meses`,
       custoImplantacao: fmtBRL(Number(e.row?.custo_implantacao ?? 0)),
-      // campos adicionais do processo
       sistemas: e.row?.sistemas_utilizados || '—',
       qtdColaboradores: String(e.row?.qtd_colaboradores ?? '—'),
       custoMensal: e.row?.custo_total_mensal ? fmtBRL(Number(e.row.custo_total_mensal)) : '—',
@@ -369,7 +396,7 @@ function buildTemplateData(data: ProposalData) {
       mediaDiasMes: String(e.row?.media_dias_mes ?? '—'),
       mediaErrosHumanos: e.row?.media_erros_humanos ? `${e.row.media_erros_humanos}%` : '—',
       percentualDigital: e.row?.percentual_digital ? `${e.row.percentual_digital}%` : '—',
-      passoAPasso: e.row?.passo_a_passo || '—',
+      passoAPasso: formattedPassos[i],
       comentarios: e.row?.comentarios || '—',
       linkEspecificacao: e.row?.link_especificacao || '—',
     })),
@@ -389,7 +416,7 @@ async function generateWordFromTemplate(data: ProposalData, template: { name: st
     delimiters: { start: '{{', end: '}}' },
   });
 
-  doc.render(buildTemplateData(data));
+  doc.render(await buildTemplateData(data));
 
   const out = doc.getZip().generate({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
   const url = URL.createObjectURL(out);
@@ -551,7 +578,35 @@ export async function generateWord(data: ProposalData) {
 
 // ── PPT ───────────────────────────────────────────────────────────────────────
 
+async function generatePPTFromTemplate(data: ProposalData, template: { name: string; base64: string }) {
+  const binaryStr = atob(template.base64);
+  const bytes = new Uint8Array(binaryStr.length);
+  for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
+
+  const zip = new PizZip(bytes);
+  const doc = new Docxtemplater(zip, {
+    paragraphLoop: true,
+    linebreaks: true,
+    delimiters: { start: '{{', end: '}}' },
+  });
+
+  doc.render(await buildTemplateData(data));
+
+  const out = doc.getZip().generate({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+  const url = URL.createObjectURL(out);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `proposta_${data.clientName.replace(/\s+/g, '_')}.pptx`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 export async function generatePPT(data: ProposalData) {
+  const template = await apiGetPPTXTemplate().catch(() => null);
+  if (template) {
+    await generatePPTFromTemplate(data, template);
+    return;
+  }
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_WIDE';
 

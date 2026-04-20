@@ -106,4 +106,128 @@ router.delete('/template/word', requireAdmin, async (_req: AuthRequest, res: Res
   }
 });
 
+// ── Chunked template upload (shared helper) ───────────────────────────────────
+// Splits large files into ≤3 MB chunks stored as individual DB rows.
+// On the final chunk, assembles and stores under the canonical key.
+
+async function storeChunk(
+  sessionId: string,
+  chunkIndex: number,
+  totalChunks: number,
+  data: string,
+  finalKey: string,
+  finalNameKey: string,
+  name: string,
+  label: string,
+): Promise<{ done: boolean }> {
+  const chunkKey = `_chunk_${sessionId}_${chunkIndex}`;
+  await pool.query(
+    `INSERT INTO app_settings (key, value, label)
+     VALUES ($1, $2, 'upload-chunk')
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+    [chunkKey, data]
+  );
+
+  if (chunkIndex < totalChunks - 1) return { done: false };
+
+  // Last chunk — assemble all pieces
+  const keys = Array.from({ length: totalChunks }, (_, i) => `_chunk_${sessionId}_${i}`);
+  const result = await pool.query(
+    `SELECT key, value FROM app_settings WHERE key = ANY($1) ORDER BY key`,
+    [keys]
+  );
+  const sorted = keys.map(k => {
+    const row = result.rows.find(r => r.key === k);
+    if (!row) throw new Error(`Chunk faltando: ${k}`);
+    return row.value as string;
+  });
+  const assembled = sorted.join('');
+
+  await pool.query(
+    `INSERT INTO app_settings (key, value, label)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+    [finalKey, assembled, label]
+  );
+  await pool.query(
+    `INSERT INTO app_settings (key, value, label)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+    [finalNameKey, name, `${label} — nome`]
+  );
+  // Clean up chunk rows
+  await pool.query(`DELETE FROM app_settings WHERE key = ANY($1)`, [keys]);
+
+  return { done: true };
+}
+
+// ── Word template ─────────────────────────────────────────────────────────────
+
+// POST /api/settings/template/word/chunk — chunked upload
+router.post('/template/word/chunk', requireAdmin, async (req: AuthRequest, res: Response): Promise<void> => {
+  const { sessionId, chunkIndex, totalChunks, name, data } = req.body;
+  if (!sessionId || chunkIndex === undefined || !totalChunks || !data) {
+    res.status(400).json({ error: 'Campos obrigatórios: sessionId, chunkIndex, totalChunks, data' });
+    return;
+  }
+  try {
+    const result = await storeChunk(sessionId, Number(chunkIndex), Number(totalChunks), data, TEMPLATE_KEY, TEMPLATE_NAME_KEY, name ?? 'template.docx', 'Template Word para propostas');
+    res.json(result);
+  } catch (err) {
+    console.error('[settings:template:word:chunk]', err);
+    res.status(500).json({ error: 'Erro ao processar chunk' });
+  }
+});
+
+// ── PPTX template ─────────────────────────────────────────────────────────────
+
+const PPTX_KEY = 'proposal_pptx_template';
+const PPTX_NAME_KEY = 'proposal_pptx_template_name';
+
+router.get('/template/pptx', async (_req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const result = await pool.query(
+      `SELECT key, value FROM app_settings WHERE key = ANY($1)`,
+      [[PPTX_KEY, PPTX_NAME_KEY]]
+    );
+    const map: Record<string, string> = {};
+    for (const row of result.rows) map[row.key] = row.value;
+
+    if (!map[PPTX_KEY]) {
+      res.status(404).json({ error: 'Nenhum template PPTX configurado' });
+      return;
+    }
+    res.json({ name: map[PPTX_NAME_KEY] ?? 'template.pptx', base64: map[PPTX_KEY] });
+  } catch (err) {
+    console.error('[settings:template:pptx:get]', err);
+    res.status(500).json({ error: 'Erro interno do servidor' });
+  }
+});
+
+// POST /api/settings/template/pptx/chunk — chunked upload
+router.post('/template/pptx/chunk', requireAdmin, async (req: AuthRequest, res: Response): Promise<void> => {
+  const { sessionId, chunkIndex, totalChunks, name, data } = req.body;
+  if (!sessionId || chunkIndex === undefined || !totalChunks || !data) {
+    res.status(400).json({ error: 'Campos obrigatórios: sessionId, chunkIndex, totalChunks, data' });
+    return;
+  }
+  try {
+    const result = await storeChunk(sessionId, Number(chunkIndex), Number(totalChunks), data, PPTX_KEY, PPTX_NAME_KEY, name ?? 'template.pptx', 'Template PPTX para propostas');
+    res.json(result);
+  } catch (err) {
+    console.error('[settings:template:pptx:chunk]', err);
+    res.status(500).json({ error: 'Erro ao processar chunk' });
+  }
+});
+
+router.delete('/template/pptx', requireAdmin, async (_req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    await pool.query(`DELETE FROM app_settings WHERE key = ANY($1)`, [[PPTX_KEY, PPTX_NAME_KEY]]);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[settings:template:pptx:delete]', err);
+    res.status(500).json({ error: 'Erro interno do servidor' });
+  }
+});
+
 export default router;
