@@ -9,6 +9,7 @@ import { ColumnManagerModal } from '@/components/pipeline/ColumnManagerModal';
 import { PipelineCard, PipelineColumn, TEMP_LABELS, PRIORITY_LABELS, calcScore } from '@/types/pipeline';
 import { Loader2, Plus, Columns, Download } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { apiGetEstimates } from '@/lib/api';
 import * as XLSX from 'xlsx';
 
 function PipelineContent() {
@@ -27,6 +28,7 @@ function PipelineContent() {
   const [selectedCard, setSelectedCard] = useState<PipelineCard | null | undefined>(undefined);
   const [newCardColumnId, setNewCardColumnId] = useState<string>('');
   const [columnManager, setColumnManager] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const visibleColumns = useMemo(() => columns.filter(c => !c.hidden), [columns]);
 
@@ -71,53 +73,91 @@ function PipelineContent() {
 
   const hiddenCount = columns.filter(c => c.hidden).length;
 
-  const handleExport = () => {
-    const colMap = new Map<string, PipelineColumn>(columns.map(c => [c.id, c]));
+  const handleExport = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const colMap = new Map<string, PipelineColumn>(columns.map(c => [c.id, c]));
 
-    const rows = filteredCards
-      .slice()
-      .sort((a, b) => {
+      const sortedCards = filteredCards.slice().sort((a, b) => {
         const colA = colMap.get(a.columnId)?.position ?? 999;
         const colB = colMap.get(b.columnId)?.position ?? 999;
         return colA !== colB ? colA - colB : a.position - b.position;
-      })
-      .map(card => ({
-        'Coluna':               colMap.get(card.columnId)?.name ?? '',
-        'Cliente':              card.clientName,
-        'Responsável':          card.responsible,
-        'Resp. Fast Assessment': card.fastAssessmentResponsible,
-        'Tecnologia':           card.technology,
-        'Temperatura':          TEMP_LABELS[card.temperature] ?? card.temperature,
-        'Prioridade':           PRIORITY_LABELS[card.priority] ?? card.priority,
-        'Score (%)':            calcScore(card),
-        'Valor Estimado (R$)':  card.estimatedValue,
-        'Status Atual':         card.currentStatus,
-        'Próximo Passo':        card.nextStep,
-        'Bloqueado':            card.blocked ? 'Sim' : 'Não',
-        'Motivo Bloqueio':      card.blockedReason,
-        'Data da Próxima Reunião':       card.lastContactAt
+      });
+
+      // ── Sheet 1: Pipeline ──────────────────────────────────────────────────
+      const pipelineRows = sortedCards.map(card => ({
+        'Coluna':                    colMap.get(card.columnId)?.name ?? '',
+        'Cliente':                   card.clientName,
+        'Responsável':               card.responsible,
+        'Resp. Fast Assessment':     card.fastAssessmentResponsible,
+        'Tecnologia':                card.technology,
+        'Temperatura':               TEMP_LABELS[card.temperature] ?? card.temperature,
+        'Prioridade':                PRIORITY_LABELS[card.priority] ?? card.priority,
+        'Score (%)':                 calcScore(card),
+        'Valor Estimado (R$)':       card.estimatedValue,
+        'Status Atual':              card.currentStatus,
+        'Próximo Passo':             card.nextStep,
+        'Bloqueado':                 card.blocked ? 'Sim' : 'Não',
+        'Motivo Bloqueio':           card.blockedReason,
+        'Data da Próxima Reunião':   card.lastContactAt
           ? new Date(card.lastContactAt).toLocaleDateString('pt-BR')
           : '',
-        'Criado em':            new Date(card.createdAt).toLocaleDateString('pt-BR'),
-        'Atualizado em':        new Date(card.updatedAt).toLocaleDateString('pt-BR'),
-        'Notas':                card.notes,
+        'Criado em':                 new Date(card.createdAt).toLocaleDateString('pt-BR'),
+        'Atualizado em':             new Date(card.updatedAt).toLocaleDateString('pt-BR'),
+        'Notas':                     card.notes,
       }));
 
-    const ws = XLSX.utils.json_to_sheet(rows);
+      const wsPipeline = XLSX.utils.json_to_sheet(pipelineRows);
+      wsPipeline['!cols'] = [
+        { wch: 20 }, { wch: 30 }, { wch: 20 }, { wch: 10 }, { wch: 12 },
+        { wch: 12 }, { wch: 10 }, { wch: 18 }, { wch: 30 }, { wch: 30 },
+        { wch: 10 }, { wch: 30 }, { wch: 15 }, { wch: 14 }, { wch: 14 },
+        { wch: 40 },
+      ];
 
-    // Column widths
-    ws['!cols'] = [
-      { wch: 20 }, { wch: 30 }, { wch: 20 }, { wch: 10 }, { wch: 12 },
-      { wch: 12 }, { wch: 10 }, { wch: 18 }, { wch: 30 }, { wch: 30 },
-      { wch: 10 }, { wch: 30 }, { wch: 15 }, { wch: 14 }, { wch: 14 },
-      { wch: 40 },
-    ];
+      // ── Sheet 2: Especificações Funcionais ─────────────────────────────────
+      const clientIds = new Set(sortedCards.map(c => c.clientId).filter(Boolean));
+      const clientNames = new Set(sortedCards.map(c => c.clientName.toLowerCase()));
 
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Pipeline');
+      const allEstimates = await apiGetEstimates();
 
-    const date = new Date().toISOString().slice(0, 10);
-    XLSX.writeFile(wb, `pipeline_${date}.xlsx`);
+      const relevantEstimates = allEstimates.filter(est => {
+        if (est.client_id && clientIds.has(String(est.client_id))) return true;
+        return clientNames.has((est.cliente ?? '').toLowerCase());
+      });
+
+      const specRows = relevantEstimates.map(est => ({
+        'Cliente':              est.cliente ?? '',
+        'Nome da Automação/Agente': est.nome ?? '',
+        'Tipo':                 est.type === 'ai' ? 'LYNN - IA' : 'RPA',
+        'Área':                 est.area ?? '',
+        'Responsável':          est.responsavel ?? '',
+        'Sistemas Utilizados':  est.sistemas_utilizados ?? '',
+        'Passo a Passo':        est.passo_a_passo ?? '',
+        'Link Especificação':   est.link_especificacao ?? '',
+        'Documentação (h)':     Number(est.documentacao ?? 0),
+        'Homologação (h)':      Number(est.homologacao ?? 0),
+        'Op. Assistida (h)':    Number(est.operacao_assistida ?? 0),
+        'Comentários':          est.comentarios ?? '',
+      }));
+
+      const wsSpec = XLSX.utils.json_to_sheet(specRows.length > 0 ? specRows : [{}]);
+      wsSpec['!cols'] = [
+        { wch: 28 }, { wch: 35 }, { wch: 12 }, { wch: 20 }, { wch: 25 },
+        { wch: 35 }, { wch: 60 }, { wch: 40 }, { wch: 14 }, { wch: 14 },
+        { wch: 14 }, { wch: 40 },
+      ];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, wsPipeline, 'Pipeline');
+      XLSX.utils.book_append_sheet(wb, wsSpec, 'Especificações');
+
+      const date = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `pipeline_${date}.xlsx`);
+    } finally {
+      setExporting(false);
+    }
   };
 
   if (loading) {
@@ -161,11 +201,15 @@ function PipelineContent() {
         <div className="flex items-center gap-2">
           <button
             onClick={handleExport}
+            disabled={exporting}
             title={`Exportar ${filteredCards.length} card(s) para Excel`}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <Download className="w-3.5 h-3.5" />
-            Exportar
+            {exporting
+              ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              : <Download className="w-3.5 h-3.5" />
+            }
+            {exporting ? 'Exportando…' : 'Exportar'}
           </button>
           <button
             onClick={() => setColumnManager(true)}
