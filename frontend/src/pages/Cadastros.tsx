@@ -741,6 +741,7 @@ const TEMPLATE_VARIABLES = [
     { key: '{{anoExtenso}}', desc: 'Ano por extenso — ex: dois mil e vinte e seis' },
     { key: '{{validadeDias}}', desc: 'Validade em dias' },
     { key: '{{introducao}}', desc: 'Texto de introdução / apresentação' },
+    { key: '{{condicoesComerciais}}', desc: 'Condições comerciais da proposta (forma de pagamento, prazo, SLA, etc.)' },
   ]},
   { group: 'Totais', vars: [
     { key: '{{totalProcessos}}', desc: 'Nº de processos selecionados' },

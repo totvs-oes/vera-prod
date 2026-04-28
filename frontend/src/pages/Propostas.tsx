@@ -23,6 +23,7 @@ function PropostasContent() {
   const [titulo, setTitulo] = useState('');
   const [validadeDias, setValidadeDias] = useState(30);
   const [introducao, setIntroducao] = useState('');
+  const [condicoesComerciais, setCondicoesComerciais] = useState('');
   const [generating, setGenerating] = useState<'pdf' | 'word' | 'ppt' | null>(null);
   const [premises, setPremises] = useState<string[]>([]);
 
@@ -73,6 +74,7 @@ function PropostasContent() {
     responsavel: user?.email ?? '',
     validadeDias,
     introducao,
+    condicoesComerciais,
     estimates: allItems.filter(i => selected.has(i.id)),
     dataGeracao: new Date().toLocaleDateString('pt-BR'),
     premises,
@@ -266,6 +268,20 @@ function PropostasContent() {
                 onChange={e => setIntroducao(e.target.value)}
                 placeholder="Descreva o contexto e objetivos desta proposta..."
               />
+            </div>
+
+            <div className="col-span-2">
+              <label className="block text-[11px] font-medium text-muted-foreground mb-1 uppercase tracking-wide">Condições Comerciais</label>
+              <textarea
+                rows={5}
+                className="w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring resize-none"
+                value={condicoesComerciais}
+                onChange={e => setCondicoesComerciais(e.target.value)}
+                placeholder="Ex.: Forma de pagamento, prazo de entrega, SLA, garantias, reajuste..."
+              />
+              <p className="mt-1 text-[10px] text-muted-foreground">
+                Use o placeholder <code className="bg-muted px-1 rounded text-[10px]">{'{{condicoesComerciais}}'}</code> no template Word/PPT para posicionar este conteúdo.
+              </p>
             </div>
           </div>
         </section>
