@@ -152,7 +152,7 @@ function ClientGroup({ clienteName, rows, user, onEdit, onDelete, onBulkEdit }: 
   onDelete: (id: string) => void;
   onBulkEdit: (rows: any[]) => void;
 }) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
 
   return (
     <div className="glass-card overflow-hidden">
