@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Save, Loader2 } from 'lucide-react';
+import { Save, Loader2, Bot, BrainCircuit } from 'lucide-react';
 import { apiUpdateEstimate } from '@/lib/api';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -19,6 +19,16 @@ import {
   ESCANEADOS_OPTIONS,
   ESTRUTURADO_OPTIONS,
 } from '@/lib/rpa-calculator';
+import {
+  PADRAO_ERP_OPTIONS,
+  RACIOCINIO_OPTIONS,
+  AI_APRENDIZADO_OPTIONS,
+  AI_ETAPAS_OPTIONS,
+  AI_DIFICULDADE_OPTIONS,
+  AI_APLICACOES_OPTIONS,
+  AI_APIS_OPTIONS,
+  AI_NAO_ESTRUTURADO_OPTIONS,
+} from '@/lib/ai-calculator';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -43,139 +53,150 @@ interface Col {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Column definitions  (all fields from the creation form, minus responsavel)
+// Shared column blocks
 // ─────────────────────────────────────────────────────────────────────────────
 
-const COLS: Col[] = [
-  // ── Identificação ───────────────────────────────────────────────────────────
-  { section: 'Identificação', key: 'nome',              label: 'Nome da Automação',   type: 'text',   width: 200 },
-  { section: 'Identificação', key: 'area',              label: 'Área',                type: 'text',   width: 160 },
-  { section: 'Identificação', key: 'sistemasUtilizados',label: 'Sistemas Utilizados', type: 'text',   width: 180 },
-  { section: 'Identificação', key: 'passoAPasso',       label: 'Passo a Passo',       type: 'text',   width: 200 },
-  { section: 'Identificação', key: 'linkEspecificacao', label: 'Link Especificação',  type: 'text',   width: 160 },
+const ID_COLS: Col[] = [
+  { section: 'Identificação', key: 'nome',               label: 'Nome',                type: 'text',   width: 200 },
+  { section: 'Identificação', key: 'area',               label: 'Área',                type: 'text',   width: 160 },
+  { section: 'Identificação', key: 'sistemasUtilizados', label: 'Sistemas Utilizados', type: 'text',   width: 180 },
+  { section: 'Identificação', key: 'passoAPasso',        label: 'Passo a Passo',       type: 'text',   width: 200 },
+  { section: 'Identificação', key: 'linkEspecificacao',  label: 'Link Especificação',  type: 'text',   width: 160 },
+];
 
-  // ── Viabilidade ─────────────────────────────────────────────────────────────
-  {
-    section: 'Viabilidade', key: 'decisaoRegras', label: 'Tipo de Decisão', type: 'select', width: 220,
-    options: DECISAO_OPTIONS.map(o => ({ value: o.value, label: o.label })),
-  },
-  {
-    section: 'Viabilidade', key: 'entradaDados', label: 'Entrada de Dados', type: 'select', width: 200,
-    options: ENTRADA_DADOS_OPTIONS.map(o => ({ value: o.value, label: o.label })),
-  },
-  {
-    section: 'Viabilidade', key: 'mudancaProcesso', label: 'Estab. Processo', type: 'select', width: 200,
-    options: ESTABILIDADE_OPTIONS.map(o => ({ value: o.value, label: o.label })),
-  },
-  {
-    section: 'Viabilidade', key: 'mudancaSistema', label: 'Estab. Sistemas', type: 'select', width: 200,
-    options: ESTABILIDADE_OPTIONS.map(o => ({ value: o.value, label: o.label })),
-  },
-  {
-    section: 'Viabilidade', key: 'captcha', label: 'CAPTCHA', type: 'select', width: 90,
-    options: CAPTCHA_OPTIONS.map(o => ({ value: o.value, label: o.label })),
-  },
-
-  // ── Métricas ────────────────────────────────────────────────────────────────
-  {
-    section: 'Métricas', key: 'frequencia', label: 'Frequência', type: 'select', width: 150,
-    options: FREQUENCIA_OPTIONS.map(o => ({ value: o.value, label: o.label })),
-  },
+const METRICS_COLS: Col[] = [
+  { section: 'Métricas', key: 'frequencia',          label: 'Frequência',         type: 'select', width: 150, options: FREQUENCIA_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
   { section: 'Métricas', key: 'volumeTransacoes',    label: 'Vol. Transações',    type: 'number', width: 110, min: 0 },
   { section: 'Métricas', key: 'tempoMedioTransacao', label: 'Tempo Médio (min)',  type: 'number', width: 120, min: 0 },
   { section: 'Métricas', key: 'qtdColaboradores',    label: 'Qtd. Colaboradores', type: 'number', width: 120, min: 1 },
   { section: 'Métricas', key: 'custoTotalMensal',    label: 'Custo Mensal',       type: 'number', width: 130, min: 0, prefix: 'R$' },
   { section: 'Métricas', key: 'cargaHorariaDiaria',  label: 'CH Diária (h)',      type: 'number', width: 100, min: 0 },
-  { section: 'Métricas', key: 'mediaDiasMes',         label: 'Dias/Mês',           type: 'number', width: 80,  min: 0 },
+  { section: 'Métricas', key: 'mediaDiasMes',        label: 'Dias/Mês',           type: 'number', width: 80,  min: 0 },
   { section: 'Métricas', key: 'mediaErrosHumanos',   label: 'Erros Humanos (%)',  type: 'number', width: 120, min: 0, max: 100, step: 0.1 },
-
-  // ── Complexidade ────────────────────────────────────────────────────────────
-  {
-    section: 'Complexidade', key: 'picosProcesso', label: 'Picos', type: 'select', width: 200,
-    options: PICOS_OPTIONS.map(o => ({ value: o.value, label: o.label })),
-  },
-  {
-    section: 'Complexidade', key: 'qtdEtapas', label: 'Qtd. Etapas', type: 'select', width: 140,
-    options: ETAPAS_OPTIONS.map(o => ({ value: o.value, label: o.label })),
-  },
-  {
-    section: 'Complexidade', key: 'dificuldadeDecisoes', label: 'Dificuldade', type: 'select', width: 180,
-    options: DIFICULDADE_OPTIONS.map(o => ({ value: o.value, label: o.label })),
-  },
-  { section: 'Complexidade', key: 'mediaCasosIncompletos', label: 'Casos Incompletos (%)', type: 'number', width: 140, min: 0, max: 100, step: 0.1 },
-  {
-    section: 'Complexidade', key: 'qtdAplicacoes', label: 'Nº Aplicações', type: 'select', width: 130,
-    options: APLICACOES_OPTIONS.map(o => ({ value: o.value, label: o.label })),
-  },
-  {
-    section: 'Complexidade', key: 'citrixVDI', label: 'Citrix/VDI', type: 'select', width: 100,
-    options: CITRIX_OPTIONS.map(o => ({ value: o.value, label: o.label })),
-  },
-  { section: 'Complexidade', key: 'percentualDigital', label: '% Digital', type: 'number', width: 90, min: 0, max: 100, suffix: '%' },
-  {
-    section: 'Complexidade', key: 'dadosEscaneados', label: 'Dados Escaneados', type: 'select', width: 140,
-    options: ESCANEADOS_OPTIONS.map(o => ({ value: o.value, label: o.label })),
-  },
-  {
-    section: 'Complexidade', key: 'percentualEstruturado', label: '% Estruturados', type: 'select', width: 140,
-    options: ESTRUTURADO_OPTIONS.map(o => ({ value: o.value, label: o.label })),
-  },
-
-  // ── Estimativa ──────────────────────────────────────────────────────────────
-  { section: 'Estimativa', key: 'documentacao',        label: 'Documentação (h)',    type: 'number', width: 120, min: 0, suffix: 'h' },
-  { section: 'Estimativa', key: 'homologacao',          label: 'Homologação (h)',     type: 'number', width: 120, min: 0, suffix: 'h' },
-  { section: 'Estimativa', key: 'operacaoAssistida',   label: 'Op. Assistida (h)',   type: 'number', width: 120, min: 0, suffix: 'h' },
-  { section: 'Estimativa', key: 'acrescimoHoras',       label: 'Acréscimo (h)',       type: 'number', width: 110, suffix: 'h' },
-  { section: 'Estimativa', key: 'margemPercentual',    label: 'Margem (%)',           type: 'number', width: 90,  min: 0, step: 0.1, suffix: '%' },
-  { section: 'Estimativa', key: 'percentualSustentacao', label: '% Sustentação',     type: 'number', width: 110, min: 0, step: 0.1, suffix: '%' },
-  { section: 'Estimativa', key: 'custoMedioRPA',        label: 'Valor Recorrente',   type: 'number', width: 130, min: 0, prefix: 'R$' },
-  { section: 'Estimativa', key: 'comentarios',          label: 'Comentários',         type: 'text',   width: 220 },
 ];
 
-// Group columns by section for the double-header
-const SECTIONS = Array.from(new Set(COLS.map(c => c.section)));
+const ESTIMATE_COLS: Col[] = [
+  { section: 'Estimativa', key: 'documentacao',          label: 'Documentação (h)',  type: 'number', width: 120, min: 0, suffix: 'h' },
+  { section: 'Estimativa', key: 'homologacao',            label: 'Homologação (h)',   type: 'number', width: 120, min: 0, suffix: 'h' },
+  { section: 'Estimativa', key: 'operacaoAssistida',     label: 'Op. Assistida (h)', type: 'number', width: 120, min: 0, suffix: 'h' },
+  { section: 'Estimativa', key: 'acrescimoHoras',        label: 'Acréscimo (h)',     type: 'number', width: 110, suffix: 'h' },
+  { section: 'Estimativa', key: 'margemPercentual',      label: 'Margem (%)',        type: 'number', width: 90,  min: 0, step: 0.1, suffix: '%' },
+  { section: 'Estimativa', key: 'percentualSustentacao', label: '% Sustentação',     type: 'number', width: 110, min: 0, step: 0.1, suffix: '%' },
+  { section: 'Estimativa', key: 'custoMedioRPA',         label: 'Valor Recorrente',  type: 'number', width: 130, min: 0, prefix: 'R$' },
+  { section: 'Estimativa', key: 'comentarios',            label: 'Comentários',       type: 'text',   width: 220 },
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// RPA-specific column blocks
+// ─────────────────────────────────────────────────────────────────────────────
+
+const RPA_VIAB_COLS: Col[] = [
+  { section: 'Viabilidade', key: 'decisaoRegras',  label: 'Tipo de Decisão',  type: 'select', width: 220, options: DECISAO_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Viabilidade', key: 'entradaDados',   label: 'Entrada de Dados', type: 'select', width: 200, options: ENTRADA_DADOS_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Viabilidade', key: 'mudancaProcesso',label: 'Estab. Processo',  type: 'select', width: 200, options: ESTABILIDADE_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Viabilidade', key: 'mudancaSistema', label: 'Estab. Sistemas',  type: 'select', width: 200, options: ESTABILIDADE_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Viabilidade', key: 'captcha',        label: 'CAPTCHA',          type: 'select', width: 90,  options: CAPTCHA_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+];
+
+const RPA_COMPLEX_COLS: Col[] = [
+  { section: 'Complexidade', key: 'picosProcesso',         label: 'Picos',                type: 'select', width: 200, options: PICOS_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Complexidade', key: 'qtdEtapas',             label: 'Qtd. Etapas',          type: 'select', width: 140, options: ETAPAS_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Complexidade', key: 'dificuldadeDecisoes',   label: 'Dificuldade',          type: 'select', width: 180, options: DIFICULDADE_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Complexidade', key: 'mediaCasosIncompletos', label: 'Casos Incompletos (%)',type: 'number', width: 140, min: 0, max: 100, step: 0.1 },
+  { section: 'Complexidade', key: 'qtdAplicacoes',         label: 'Nº Aplicações',        type: 'select', width: 130, options: APLICACOES_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Complexidade', key: 'citrixVDI',             label: 'Citrix/VDI',           type: 'select', width: 100, options: CITRIX_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Complexidade', key: 'percentualDigital',     label: '% Digital',            type: 'number', width: 90,  min: 0, max: 100, suffix: '%' },
+  { section: 'Complexidade', key: 'dadosEscaneados',       label: 'Dados Escaneados',     type: 'select', width: 140, options: ESCANEADOS_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Complexidade', key: 'percentualEstruturado', label: '% Estruturados',       type: 'select', width: 140, options: ESTRUTURADO_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AI-specific column blocks
+// ─────────────────────────────────────────────────────────────────────────────
+
+const AI_VIAB_COLS: Col[] = [
+  { section: 'Viabilidade', key: 'padraoERP',            label: 'Padrão ERP',         type: 'select', width: 160, options: PADRAO_ERP_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Viabilidade', key: 'nivelRaciocinio',      label: 'Nível Raciocínio',   type: 'select', width: 200, options: RACIOCINIO_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Viabilidade', key: 'entradaDados',         label: 'Entrada de Dados',   type: 'select', width: 200, options: ENTRADA_DADOS_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Viabilidade', key: 'estabilidadeProcesso', label: 'Estab. Processo',    type: 'select', width: 200, options: ESTABILIDADE_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Viabilidade', key: 'estabilidadeSistemas', label: 'Estab. Sistemas',    type: 'select', width: 200, options: ESTABILIDADE_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Viabilidade', key: 'autenticacaoAvancada', label: 'Autenticação Avç.',  type: 'select', width: 130, options: CAPTCHA_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+];
+
+const AI_COMPLEX_COLS: Col[] = [
+  { section: 'Complexidade', key: 'aprendizadoContinuo',    label: 'Aprendizado',          type: 'select', width: 180, options: AI_APRENDIZADO_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Complexidade', key: 'qtdEtapas',              label: 'Qtd. Etapas',          type: 'select', width: 140, options: AI_ETAPAS_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Complexidade', key: 'dificuldadeDecisoes',    label: 'Dificuldade',          type: 'select', width: 180, options: AI_DIFICULDADE_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Complexidade', key: 'mediaCasosIncompletos',  label: 'Casos Incompletos (%)',type: 'number', width: 140, min: 0, max: 100, step: 0.1 },
+  { section: 'Complexidade', key: 'qtdAplicacoes',          label: 'Nº Aplicações',        type: 'select', width: 130, options: AI_APLICACOES_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Complexidade', key: 'apisIntegrados',         label: 'APIs Integradas',      type: 'select', width: 180, options: AI_APIS_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Complexidade', key: 'percentualDigital',      label: '% Digital',            type: 'number', width: 90,  min: 0, max: 100, suffix: '%' },
+  { section: 'Complexidade', key: 'dadosEscaneados',        label: 'Dados Escaneados',     type: 'select', width: 140, options: ESCANEADOS_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+  { section: 'Complexidade', key: 'percentualNaoEstruturado', label: '% Não Estruturado',  type: 'select', width: 160, options: AI_NAO_ESTRUTURADO_OPTIONS.map(o => ({ value: o.value, label: o.label })) },
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Final per-technology column sets
+// ─────────────────────────────────────────────────────────────────────────────
+
+const RPA_COLS: Col[] = [...ID_COLS, ...RPA_VIAB_COLS, ...METRICS_COLS, ...RPA_COMPLEX_COLS, ...ESTIMATE_COLS];
+const AI_COLS:  Col[] = [...ID_COLS, ...AI_VIAB_COLS,  ...METRICS_COLS, ...AI_COMPLEX_COLS,  ...ESTIMATE_COLS];
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DB field mapping (col key → DB column name)
 // ─────────────────────────────────────────────────────────────────────────────
 
 const DB_MAP: Record<string, string> = {
-  nome:                  'nome',
-  area:                  'area',
-  sistemasUtilizados:    'sistemas_utilizados',
-  passoAPasso:           'passo_a_passo',
-  linkEspecificacao:     'link_especificacao',
-  decisaoRegras:         'decisao_regras',
-  entradaDados:          'entrada_dados',
-  mudancaProcesso:       'mudanca_processo',
-  mudancaSistema:        'mudanca_sistema',
-  captcha:               'captcha',
-  frequencia:            'frequencia',
-  volumeTransacoes:      'volume_transacoes',
-  tempoMedioTransacao:   'tempo_medio_transacao',
-  qtdColaboradores:      'qtd_colaboradores',
-  custoTotalMensal:      'custo_total_mensal',
-  cargaHorariaDiaria:    'carga_horaria_diaria',
-  mediaDiasMes:          'media_dias_mes',
-  mediaErrosHumanos:     'media_erros_humanos',
-  picosProcesso:         'picos_processo',
-  qtdEtapas:             'qtd_etapas',
-  dificuldadeDecisoes:   'dificuldade_decisoes',
-  mediaCasosIncompletos: 'media_casos_incompletos',
-  qtdAplicacoes:         'qtd_aplicacoes',
-  citrixVDI:             'citrix_vdi',
-  percentualDigital:     'percentual_digital',
-  dadosEscaneados:       'dados_escaneados',
-  percentualEstruturado: 'percentual_estruturado',
-  documentacao:          'documentacao',
-  homologacao:           'homologacao',
-  operacaoAssistida:     'operacao_assistida',
-  acrescimoHoras:        'acrescimo_horas',
-  margemPercentual:      'margem_percentual',
-  percentualSustentacao: 'percentual_sustentacao',
-  custoMedioRPA:         'custo_medio_rpa',
-  custoImplantacao:      'custo_implantacao',
-  comentarios:           'comentarios',
+  nome:                    'nome',
+  area:                    'area',
+  sistemasUtilizados:      'sistemas_utilizados',
+  passoAPasso:             'passo_a_passo',
+  linkEspecificacao:       'link_especificacao',
+  // RPA viability
+  decisaoRegras:           'decisao_regras',
+  entradaDados:            'entrada_dados',
+  mudancaProcesso:         'mudanca_processo',
+  mudancaSistema:          'mudanca_sistema',
+  captcha:                 'captcha',
+  // AI viability
+  padraoERP:               'padrao_erp',
+  nivelRaciocinio:         'nivel_raciocinio',
+  estabilidadeProcesso:    'estabilidade_processo',
+  estabilidadeSistemas:    'estabilidade_sistemas',
+  autenticacaoAvancada:    'autenticacao_avancada',
+  // Metrics
+  frequencia:              'frequencia',
+  volumeTransacoes:        'volume_transacoes',
+  tempoMedioTransacao:     'tempo_medio_transacao',
+  qtdColaboradores:        'qtd_colaboradores',
+  custoTotalMensal:        'custo_total_mensal',
+  cargaHorariaDiaria:      'carga_horaria_diaria',
+  mediaDiasMes:            'media_dias_mes',
+  mediaErrosHumanos:       'media_erros_humanos',
+  // RPA complexity
+  picosProcesso:           'picos_processo',
+  qtdEtapas:               'qtd_etapas',
+  dificuldadeDecisoes:     'dificuldade_decisoes',
+  mediaCasosIncompletos:   'media_casos_incompletos',
+  qtdAplicacoes:           'qtd_aplicacoes',
+  citrixVDI:               'citrix_vdi',
+  percentualDigital:       'percentual_digital',
+  dadosEscaneados:         'dados_escaneados',
+  percentualEstruturado:   'percentual_estruturado',
+  // AI complexity
+  aprendizadoContinuo:     'aprendizado_continuo',
+  apisIntegrados:          'apis_integrados',
+  percentualNaoEstruturado:'percentual_nao_estruturado',
+  // Estimate
+  documentacao:            'documentacao',
+  homologacao:             'homologacao',
+  operacaoAssistida:       'operacao_assistida',
+  acrescimoHoras:          'acrescimo_horas',
+  margemPercentual:        'margem_percentual',
+  percentualSustentacao:   'percentual_sustentacao',
+  custoMedioRPA:           'custo_medio_rpa',
+  custoImplantacao:        'custo_implantacao',
+  comentarios:             'comentarios',
 };
 
 function getValue(row: any, edits: Record<string, unknown>, key: string): string | number {
@@ -322,6 +343,78 @@ function Cell({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Sub-table component
+// ─────────────────────────────────────────────────────────────────────────────
+
+function EstimateTable({
+  cols,
+  rows,
+  edits,
+  onCellChange,
+}: {
+  cols: Col[];
+  rows: any[];
+  edits: Record<string, Record<string, string | number>>;
+  onCellChange: (rowId: string, key: string, value: string | number) => void;
+}) {
+  const sections = Array.from(new Set(cols.map(c => c.section)));
+  const sectionSpans = sections.map(sec => ({ sec, cols: cols.filter(c => c.section === sec) }));
+
+  return (
+    <table className="border-collapse text-xs" style={{ tableLayout: 'fixed' }}>
+      <thead className="sticky top-0 z-10">
+        <tr className="bg-muted/80 border-b border-border">
+          {sectionSpans.map(({ sec, cols: sCols }) => (
+            <th
+              key={sec}
+              colSpan={sCols.length}
+              className="px-2 py-1 text-left text-[10px] font-bold uppercase tracking-wider text-primary border-r border-border last:border-r-0"
+              style={{ minWidth: sCols.reduce((a, c) => a + c.width, 0) }}
+            >
+              {sec}
+            </th>
+          ))}
+        </tr>
+        <tr className="bg-muted border-b-2 border-border">
+          {cols.map(col => (
+            <th
+              key={col.key}
+              className="px-2 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground border-r border-border last:border-r-0 whitespace-nowrap"
+              style={{ minWidth: col.width, maxWidth: col.width }}
+            >
+              {col.label}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-border">
+        {rows.map((row, i) => (
+          <tr
+            key={row.id}
+            className={cn('hover:bg-muted/20', i % 2 === 0 ? 'bg-background' : 'bg-muted/10')}
+          >
+            {cols.map(col => {
+              const rowEdits = edits[row.id] ?? {};
+              const dirty = col.key in rowEdits;
+              const value = getValue(row, rowEdits, col.key);
+              return (
+                <Cell
+                  key={col.key}
+                  col={col}
+                  value={value}
+                  dirty={dirty}
+                  onChange={v => onCellChange(row.id, col.key, v)}
+                />
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Modal
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -336,6 +429,10 @@ interface Props {
 export function EstimateBulkEditModal({ clienteName, rows, open, onClose, onSaved }: Props) {
   const [edits, setEdits] = useState<Record<string, Record<string, string | number>>>({});
   const [saving, setSaving] = useState(false);
+
+  const rpaRows = rows.filter(r => r.type !== 'ai');
+  const aiRows  = rows.filter(r => r.type === 'ai');
+  const hasBoth = rpaRows.length > 0 && aiRows.length > 0;
 
   const setCell = useCallback((rowId: string, key: string, value: string | number) => {
     setEdits(prev => ({
@@ -362,7 +459,6 @@ export function EstimateBulkEditModal({ clienteName, rows, open, onClose, onSave
           const merged: Record<string, unknown> = { ...body };
 
           for (const [key, val] of Object.entries(rowEdits)) {
-            // nome maps to nomeAutomacao or nomeAgente depending on type
             if (key === 'nome') {
               if (row.type === 'ai') merged.nomeAgente = val;
               else merged.nomeAutomacao = val;
@@ -394,12 +490,6 @@ export function EstimateBulkEditModal({ clienteName, rows, open, onClose, onSave
     onClose();
   };
 
-  // Build section spans for the first header row
-  const sectionSpans = SECTIONS.map(sec => ({
-    sec,
-    cols: COLS.filter(c => c.section === sec),
-  }));
-
   return (
     <Dialog open={open} onOpenChange={v => { if (!v) handleClose(); }}>
       <DialogContent
@@ -415,63 +505,46 @@ export function EstimateBulkEditModal({ clienteName, rows, open, onClose, onSave
           </p>
         </DialogHeader>
 
-        {/* Scrollable table */}
         <div className="flex-1 overflow-auto min-h-0">
-          <table className="border-collapse text-xs" style={{ tableLayout: 'fixed' }}>
-            <thead className="sticky top-0 z-10">
-              {/* Section header row */}
-              <tr className="bg-muted/80 border-b border-border">
-                {sectionSpans.map(({ sec, cols }) => (
-                  <th
-                    key={sec}
-                    colSpan={cols.length}
-                    className="px-2 py-1 text-left text-[10px] font-bold uppercase tracking-wider text-primary border-r border-border last:border-r-0"
-                    style={{ minWidth: cols.reduce((a, c) => a + c.width, 0) }}
-                  >
-                    {sec}
-                  </th>
-                ))}
-              </tr>
-              {/* Column header row */}
-              <tr className="bg-muted border-b-2 border-border">
-                {COLS.map(col => (
-                  <th
-                    key={col.key}
-                    className="px-2 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground border-r border-border last:border-r-0 whitespace-nowrap"
-                    style={{ minWidth: col.width, maxWidth: col.width }}
-                  >
-                    {col.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {rows.map((row, i) => (
-                <tr
-                  key={row.id}
-                  className={cn('hover:bg-muted/20', i % 2 === 0 ? 'bg-background' : 'bg-muted/10')}
-                >
-                  {COLS.map(col => {
-                    const rowEdits = edits[row.id] ?? {};
-                    const dirty = col.key in rowEdits;
-                    const value = getValue(row, rowEdits, col.key);
-                    return (
-                      <Cell
-                        key={col.key}
-                        col={col}
-                        value={value}
-                        dirty={dirty}
-                        onChange={v => setCell(row.id, col.key, v)}
-                      />
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="flex flex-col">
+            {rpaRows.length > 0 && (
+              <>
+                {hasBoth && (
+                  <div className="flex items-center gap-2 px-4 py-2 bg-muted/50 border-b border-border sticky top-0 z-20">
+                    <Bot className="w-3.5 h-3.5 text-primary" />
+                    <span className="text-xs font-semibold text-primary uppercase tracking-wider">RPA</span>
+                    <span className="text-[10px] text-muted-foreground">({rpaRows.length} estimativa{rpaRows.length !== 1 ? 's' : ''})</span>
+                  </div>
+                )}
+                <EstimateTable
+                  cols={RPA_COLS}
+                  rows={rpaRows}
+                  edits={edits}
+                  onCellChange={setCell}
+                />
+              </>
+            )}
+
+            {aiRows.length > 0 && (
+              <>
+                {hasBoth && (
+                  <div className="flex items-center gap-2 px-4 py-2 bg-muted/50 border-b border-border border-t sticky top-0 z-20">
+                    <BrainCircuit className="w-3.5 h-3.5 text-violet-500" />
+                    <span className="text-xs font-semibold text-violet-500 uppercase tracking-wider">IA</span>
+                    <span className="text-[10px] text-muted-foreground">({aiRows.length} estimativa{aiRows.length !== 1 ? 's' : ''})</span>
+                  </div>
+                )}
+                <EstimateTable
+                  cols={AI_COLS}
+                  rows={aiRows}
+                  edits={edits}
+                  onCellChange={setCell}
+                />
+              </>
+            )}
+          </div>
         </div>
 
-        {/* Footer */}
         <div className="px-5 py-3 border-t border-border shrink-0 flex items-center justify-between gap-3">
           <p className="text-xs text-muted-foreground">
             {dirtyCount > 0
