@@ -98,7 +98,7 @@ const App = () => (
             <Route
               path="/pipeline"
               element={
-                <ProtectedRoute adminOnly>
+                <ProtectedRoute>
                   <Pipeline />
                 </ProtectedRoute>
               }
