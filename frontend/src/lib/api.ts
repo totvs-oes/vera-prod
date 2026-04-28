@@ -512,3 +512,44 @@ export async function apiDeleteBusinessCase(id: string): Promise<void> {
     throw new Error(err.error ?? 'Erro ao excluir business case');
   }
 }
+
+export interface ClientComment {
+  id: string;
+  clientName: string;
+  userId: string;
+  userName: string;
+  text: string;
+  createdAt: string;
+}
+
+export async function apiGetClientComments(clientName: string): Promise<ClientComment[]> {
+  const res = await fetch(apiUrl(`/api/client-comments/${encodeURIComponent(clientName)}`), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao buscar comentários');
+  return res.json();
+}
+
+export async function apiAddClientComment(clientName: string, text: string): Promise<ClientComment> {
+  const res = await fetch(apiUrl(`/api/client-comments/${encodeURIComponent(clientName)}`), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify({ text }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao salvar comentário');
+  }
+  return res.json();
+}
+
+export async function apiDeleteClientComment(commentId: string): Promise<void> {
+  const res = await fetch(apiUrl(`/api/client-comments/${commentId}`), {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao excluir comentário');
+  }
+}

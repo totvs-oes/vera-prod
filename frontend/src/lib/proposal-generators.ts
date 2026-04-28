@@ -16,6 +16,7 @@ export interface ProposalData {
   responsavel: string;
   validadeDias: number;
   introducao: string;
+  condicoesComerciais: string;
   estimates: EstimateItem[];
   dataGeracao: string;
   premises: string[];
@@ -262,6 +263,23 @@ export async function generatePDF(data: ProposalData) {
     y += lines.length * 5 + 10;
   }
 
+  // ── CONDIÇÕES COMERCIAIS ──
+  if (data.condicoesComerciais.trim()) {
+    if (y > 240) { doc.addPage(); y = 20; }
+    doc.setTextColor(...PRIMARY);
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Condições Comerciais', 14, y);
+    y += 6;
+
+    doc.setTextColor(30, 30, 30);
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'normal');
+    const ccLines = doc.splitTextToSize(data.condicoesComerciais, W - 28);
+    doc.text(ccLines, 14, y);
+    y += ccLines.length * 5 + 10;
+  }
+
   // ── SUMÁRIO EXECUTIVO ──
   if (data.estimates.length > 0) {
     doc.setTextColor(...PRIMARY);
@@ -345,6 +363,18 @@ export async function generatePDF(data: ProposalData) {
 
 // ── WORD ──────────────────────────────────────────────────────────────────────
 
+function parsePassos(formatted: string): Record<string, string> {
+  const lines = formatted
+    .split('\n')
+    .map(l => l.replace(/^\d+\.\s*/, '').trim())
+    .filter(l => l && l !== '—');
+  const result: Record<string, string> = {};
+  for (let i = 1; i <= 10; i++) {
+    result[`passo${i}`] = lines[i - 1] ?? '';
+  }
+  return result;
+}
+
 async function formatPassoAPassoWithAI(text: string): Promise<string> {
   if (!text || text === '—') return text;
   try {
@@ -397,6 +427,7 @@ async function buildTemplateData(data: ProposalData) {
     anoExtenso: numPtBR(anoNum),
     validadeDias: String(data.validadeDias),
     introducao: data.introducao,
+    condicoesComerciais: data.condicoesComerciais,
     totalProcessos: String(data.estimates.length),
     totalHoras: `${totalHoras.toFixed(0)}h`,
     totalROI: fmtBRL(totalROI),
@@ -424,6 +455,7 @@ async function buildTemplateData(data: ProposalData) {
       mediaErrosHumanos: e.row?.media_erros_humanos ? `${e.row.media_erros_humanos}%` : '—',
       percentualDigital: e.row?.percentual_digital ? `${e.row.percentual_digital}%` : '—',
       passoAPasso: formattedPassos[i],
+      ...parsePassos(formattedPassos[i]),
       comentarios: e.row?.comentarios || '—',
       linkEspecificacao: e.row?.link_especificacao || '—',
     })),
@@ -531,6 +563,11 @@ export async function generateWord(data: ProposalData) {
     sections.push(new Paragraph({ text: '', spacing: { after: 120 } }));
   }
 
+  // Condições Comerciais
+  if (data.condicoesComerciais.trim()) {
+    sections.push(heading('Condições Comerciais'), body(data.condicoesComerciais));
+  }
+
   // Sumário
   if (data.estimates.length > 0) {
     sections.push(heading('Automações Propostas'));
@@ -605,22 +642,193 @@ export async function generateWord(data: ProposalData) {
 
 // ── PPT ───────────────────────────────────────────────────────────────────────
 
+function addPerProcessSlides(pptx: PptxGenJS, estimates: EstimateItem[]) {
+  const PRIMARY = '4F46E5';
+  const WHITE = 'FFFFFF';
+  const LIGHT = 'F5F7FF';
+  const GRAY = '64748B';
+
+  for (const est of estimates) {
+    const rawPasso = est.row?.passo_a_passo || '';
+    const passos = rawPasso
+      .split('\n')
+      .map((l: string) => l.replace(/^\d+[\.\)]\s*/, '').trim())
+      .filter((l: string) => l && l !== '—');
+
+    if (passos.length > 0) {
+      const ppSlide = pptx.addSlide();
+      ppSlide.background = { color: WHITE };
+      ppSlide.addShape('rect' as any, { x: 0, y: 0, w: '100%', h: 1.1, fill: { color: PRIMARY } });
+      ppSlide.addText(est.nome, { x: 0.5, y: 0.1, w: '75%', h: 0.55, fontSize: 20, bold: true, color: WHITE });
+      ppSlide.addText('Passo a Passo do Processo', { x: 0.5, y: 0.65, w: '75%', h: 0.35, fontSize: 12, color: 'C7D2FE' });
+
+      const PER_ROW = Math.min(passos.length, 4);
+      const ROWS = Math.ceil(passos.length / PER_ROW);
+      const MARGIN_X = 0.35, START_Y = 1.25, ARROW_W = 0.28;
+      const AVAIL_W = 13.33 - MARGIN_X * 2;
+      const BOX_W = (AVAIL_W - ARROW_W * (PER_ROW - 1)) / PER_ROW;
+      const BOX_H = ROWS === 1 ? 2.4 : ROWS === 2 ? 1.85 : 1.5;
+      const BADGE_R = 0.22, GAP_Y = 0.28;
+
+      passos.forEach((texto: string, idx: number) => {
+        const row = Math.floor(idx / PER_ROW);
+        const col = idx % PER_ROW;
+        const x = MARGIN_X + col * (BOX_W + ARROW_W);
+        const y = START_Y + row * (BOX_H + GAP_Y + BADGE_R * 2);
+
+        ppSlide.addShape('roundRect' as any, {
+          x, y: y + BADGE_R, w: BOX_W, h: BOX_H,
+          fill: { color: LIGHT }, line: { color: PRIMARY, width: 1.2 }, rectRadius: 0.08,
+        });
+        ppSlide.addShape('ellipse' as any, {
+          x: x + BOX_W / 2 - BADGE_R, y, w: BADGE_R * 2, h: BADGE_R * 2,
+          fill: { color: PRIMARY }, line: { color: WHITE, width: 1 },
+        });
+        ppSlide.addText(String(idx + 1), {
+          x: x + BOX_W / 2 - BADGE_R, y, w: BADGE_R * 2, h: BADGE_R * 2,
+          fontSize: 9, bold: true, color: WHITE, align: 'center', valign: 'middle',
+        });
+        ppSlide.addText(texto, {
+          x: x + 0.1, y: y + BADGE_R + 0.1, w: BOX_W - 0.2, h: BOX_H - 0.18,
+          fontSize: 9.5, color: '1E293B', align: 'center', valign: 'middle', wrap: true,
+        });
+        const isLastInRow = col === PER_ROW - 1 || idx === passos.length - 1;
+        if (!isLastInRow) {
+          ppSlide.addShape('rightArrow' as any, {
+            x: x + BOX_W, y: y + BADGE_R + BOX_H / 2 - 0.12, w: ARROW_W, h: 0.24,
+            fill: { color: PRIMARY }, line: { color: PRIMARY, width: 0 },
+          });
+        }
+      });
+    }
+  }
+}
+
+// Merges dynamic slides into the rendered base, replacing the {{processos}} marker slide.
+// Falls back to inserting before the last slide if the marker is not found.
+async function mergePptxAtMarker(rawZip: PizZip, renderedBuffer: ArrayBuffer, dynBuffer: ArrayBuffer): Promise<ArrayBuffer> {
+  const baseZip = new PizZip(renderedBuffer);
+  const dynZip = new PizZip(dynBuffer);
+
+  let baseRels = baseZip.file('ppt/_rels/presentation.xml.rels')!.asText();
+  let basePres = baseZip.file('ppt/presentation.xml')!.asText();
+
+  const slide1Rels = baseZip.file('ppt/slides/_rels/slide1.xml.rels')?.asText() ?? '';
+  const layoutRef = slide1Rels.match(/Target="(\.\.\/slideLayouts\/[^"]+)"/)?.[1]
+    ?? '../slideLayouts/slideLayout1.xml';
+
+  // Build rId→file map for base (rendered)
+  const rIdToFile: Record<string, string> = {};
+  for (const m of [...baseRels.matchAll(/Id="(rId\d+)"[^>]*Target="slides\/([^"]+)"/g)]) rIdToFile[m[1]] = m[2];
+
+  // Find {{processos}} marker position using the raw (pre-render) zip
+  const rawRels = rawZip.file('ppt/_rels/presentation.xml.rels')?.asText() ?? '';
+  const rawPres = rawZip.file('ppt/presentation.xml')?.asText() ?? '';
+  const rawRIdToFile: Record<string, string> = {};
+  for (const m of [...rawRels.matchAll(/Id="(rId\d+)"[^>]*Target="slides\/([^"]+)"/g)]) rawRIdToFile[m[1]] = m[2];
+  const rawOrderedRIds = [...rawPres.matchAll(/<p:sldId\b[^>]*r:id="(rId\d+)"/g)].map(m => m[1]);
+
+  let markerIdx = -1;
+  for (let i = 0; i < rawOrderedRIds.length; i++) {
+    const xml = rawZip.file(`ppt/slides/${rawRIdToFile[rawOrderedRIds[i]] ?? ''}`)?.asText() ?? '';
+    if (/\{\{[^}]*processos/.test(xml)) { markerIdx = i; break; }
+  }
+
+  // Max IDs
+  const rIdNums = [...baseRels.matchAll(/Id="rId(\d+)"/g)].map(m => +m[1]);
+  let maxRId = Math.max(0, ...rIdNums);
+  const sldIdNums = [...basePres.matchAll(/<p:sldId\b[^>]*\bid="(\d+)"/g)].map(m => +m[1]);
+  let maxSldId = Math.max(255, ...sldIdNums);
+  const baseSlideCt = [...baseRels.matchAll(/Type="[^"]*\/slide"/g)].length;
+
+  // Dynamic slide files
+  const dynRels = dynZip.file('ppt/_rels/presentation.xml.rels')!.asText();
+  const dynFiles = [...dynRels.matchAll(/Target="slides\/(slide\d+\.xml)"/g)].map(m => m[1]);
+
+  const newRelEntries: string[] = [];
+  const newSldIdXml: string[] = [];
+
+  for (let i = 0; i < dynFiles.length; i++) {
+    const newNum = baseSlideCt + i + 1;
+    const newFile = `slide${newNum}.xml`;
+    const newRId = `rId${++maxRId}`;
+    const newId = ++maxSldId;
+
+    baseZip.file(`ppt/slides/${newFile}`, dynZip.file(`ppt/slides/${dynFiles[i]}`)!.asText());
+    baseZip.file(
+      `ppt/slides/_rels/${newFile}.rels`,
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="${layoutRef}"/></Relationships>`
+    );
+    newRelEntries.push(`<Relationship Id="${newRId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/${newFile}"/>`);
+    newSldIdXml.push(`<p:sldId id="${newId}" r:id="${newRId}"/>`);
+  }
+
+  baseRels = baseRels.replace('</Relationships>', newRelEntries.join('') + '</Relationships>');
+
+  // Get all sldId entries in order — handle both self-closing and element with children
+  const allSldIds = [
+    ...basePres.matchAll(/<p:sldId\b(?:[^>]*\/>|[^>]*>[\s\S]*?<\/p:sldId>)/g),
+  ].map(m => m[0]);
+
+  console.log('[mergePptxAtMarker] markerIdx:', markerIdx, 'allSldIds count:', allSldIds.length, 'dynFiles:', dynFiles.length);
+
+  if (markerIdx >= 0 && markerIdx < allSldIds.length) {
+    // Replace marker slide with dynamic slides
+    const markerEntry = allSldIds[markerIdx];
+    const markerRId = markerEntry.match(/r:id="(rId\d+)"/)?.[1];
+    if (markerRId) {
+      const markerFile = rIdToFile[markerRId];
+      if (markerFile) {
+        try { baseZip.remove(`ppt/slides/${markerFile}`); } catch {}
+        try { baseZip.remove(`ppt/slides/_rels/${markerFile}.rels`); } catch {}
+      }
+      baseRels = baseRels.replace(new RegExp(`<Relationship[^>]*Id="${markerRId}"[^/]*/>`), '');
+    }
+    const newEntries = [...allSldIds];
+    newEntries.splice(markerIdx, 1, ...newSldIdXml);
+    basePres = basePres.replace(
+      /<p:sldIdLst>[\s\S]*?<\/p:sldIdLst>/,
+      `<p:sldIdLst>${newEntries.join('')}</p:sldIdLst>`
+    );
+  } else {
+    // Fallback: append dynamic slides at end of sldIdLst
+    basePres = basePres.replace('</p:sldIdLst>', newSldIdXml.join('') + '</p:sldIdLst>');
+  }
+
+  baseZip.file('ppt/_rels/presentation.xml.rels', baseRels);
+  baseZip.file('ppt/presentation.xml', basePres);
+
+  return baseZip.generate({ type: 'arraybuffer' }) as ArrayBuffer;
+}
+
 async function generatePPTFromTemplate(data: ProposalData, template: { name: string; base64: string }) {
   const binaryStr = atob(template.base64);
   const bytes = new Uint8Array(binaryStr.length);
   for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
 
-  const zip = new PizZip(bytes);
-  const doc = new Docxtemplater(zip, {
+  const rawZip = new PizZip(bytes);   // kept to detect {{processos}} position
+  const renderZip = new PizZip(bytes); // used for docxtemplater rendering
+
+  const doc = new Docxtemplater(renderZip, {
     paragraphLoop: true,
     linebreaks: true,
     delimiters: { start: '{{', end: '}}' },
+    nullGetter: () => '',
   });
-
   doc.render(await buildTemplateData(data));
+  const renderedBuffer = doc.getZip().generate({ type: 'arraybuffer' }) as ArrayBuffer;
 
-  const out = doc.getZip().generate({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
-  const url = URL.createObjectURL(out);
+  const dynPptx = new PptxGenJS();
+  dynPptx.layout = 'LAYOUT_WIDE';
+  addPerProcessSlides(dynPptx, data.estimates);
+  const dynBuffer = await (dynPptx as any).write('arraybuffer') as ArrayBuffer;
+
+  const mergedBuffer = await mergePptxAtMarker(rawZip, renderedBuffer, dynBuffer);
+
+  const blob = new Blob([mergedBuffer], {
+    type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  });
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = `proposta_${data.clientName.replace(/\s+/g, '_')}.pptx`;
@@ -629,7 +837,11 @@ async function generatePPTFromTemplate(data: ProposalData, template: { name: str
 }
 
 export async function generatePPT(data: ProposalData) {
-  const template = await apiGetPPTXTemplate().catch(() => null);
+  const template = await apiGetPPTXTemplate().catch((e) => {
+    console.warn('[generatePPT] falha ao buscar template PPTX:', e);
+    return null;
+  });
+  console.log('[generatePPT] template encontrado:', !!template, template?.name);
   if (template) {
     await generatePPTFromTemplate(data, template);
     return;
@@ -729,40 +941,18 @@ export async function generatePPT(data: ProposalData) {
   }
 
   // ── Slides por processo ──
-  for (const est of data.estimates) {
-    const slide = pptx.addSlide();
-    slide.background = { color: WHITE };
+  addPerProcessSlides(pptx, data.estimates);
 
-    // Header colorido
-    slide.addShape('rect' as any, { x: 0, y: 0, w: '100%', h: 1.2, fill: { color: PRIMARY } });
-    slide.addText(est.nome, { x: 0.5, y: 0.15, w: '80%', h: 0.6, fontSize: 22, bold: true, color: WHITE });
-    slide.addText(est.type.toUpperCase(), { x: 0.5, y: 0.7, w: 2, h: 0.4, fontSize: 12, color: 'C7D2FE' });
-    if (est.area) slide.addText(est.area, { x: 2.5, y: 0.7, w: 5, h: 0.4, fontSize: 12, color: 'C7D2FE' });
-
-    // Métricas em cards
-    const metrics = [
-      { label: 'Horas', value: fmtHoras(est.results.propostaHoras) },
-      { label: 'ROI Anual', value: fmtBRL(est.results.beneficiosAnuais) },
-      { label: 'Payback', value: `${est.results.paybackEstimado.toFixed(1)} meses` },
-      { label: 'Investimento', value: fmtBRL(est.results.custoPropostaTotal) },
-    ];
-
-    metrics.forEach((m, i) => {
-      const x = 0.4 + i * 3.2;
-      slide.addShape('rect' as any, { x, y: 1.4, w: 3.0, h: 1.2, fill: { color: LIGHT }, line: { color: 'D1D5DB' } });
-      slide.addText(m.value, { x, y: 1.5, w: 3.0, h: 0.6, fontSize: 16, bold: true, color: PRIMARY, align: 'center' });
-      slide.addText(m.label, { x, y: 2.15, w: 3.0, h: 0.35, fontSize: 10, color: GRAY, align: 'center' });
+  // ── Slide: Condições Comerciais ──
+  if (data.condicoesComerciais.trim()) {
+    const ccSlide = pptx.addSlide();
+    ccSlide.background = { color: WHITE };
+    ccSlide.addText('Condições Comerciais', { x: 0.5, y: 0.2, w: '90%', h: 0.7, fontSize: 24, bold: true, color: PRIMARY });
+    ccSlide.addShape('line' as any, { x: 0.5, y: 0.9, w: 12, h: 0, line: { color: PRIMARY, width: 2 } });
+    ccSlide.addText(data.condicoesComerciais, {
+      x: 0.5, y: 1.1, w: 12.3, h: 5.5,
+      fontSize: 13, color: '1E293B', valign: 'top', wrap: true,
     });
-
-    // Viabilidade badge
-    const vColor = est.results.viabilidade === 'Viável' ? '059669' : 'DC2626';
-    slide.addShape('rect' as any, { x: 0.4, y: 2.85, w: 3, h: 0.55, fill: { color: vColor }, line: { color: vColor } });
-    slide.addText(est.results.viabilidade, { x: 0.4, y: 2.85, w: 3, h: 0.55, fontSize: 13, bold: true, color: WHITE, align: 'center' });
-
-    // Frequência
-    if (est.frequencia) {
-      slide.addText(`Frequência: ${est.frequencia}`, { x: 3.6, y: 2.95, w: 6, h: 0.4, fontSize: 12, color: GRAY });
-    }
   }
 
   // ── Slide final: Próximos passos ──

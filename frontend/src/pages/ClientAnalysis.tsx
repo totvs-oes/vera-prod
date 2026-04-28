@@ -1,8 +1,8 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   Building2, TrendingUp, Clock, DollarSign, Users, AlertTriangle,
   BarChart3, CheckSquare, Square, ChevronDown, Info, Loader2, Download,
-  ArrowUpDown, ArrowUp, ArrowDown,
+  ArrowUpDown, ArrowUp, ArrowDown, MessageSquare, Send, Trash2,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -18,7 +18,7 @@ import {
   Collapsible, CollapsibleContent, CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import AppLayout from "@/components/AppLayout";
-import { apiGetEstimates, apiUpdateEstimate } from "@/lib/api";
+import { apiGetEstimates, apiUpdateEstimate, apiGetClientComments, apiAddClientComment, apiDeleteClientComment, ClientComment } from "@/lib/api";
 import { exportAIBatchToCSV } from "@/lib/export-utils";
 import { calculateRPA, FREQUENCIA_OPTIONS } from "@/lib/rpa-calculator";
 import { calculateAI } from "@/lib/ai-calculator";
@@ -132,6 +132,128 @@ function StatCard({ icon, label, value, sub }: { icon: React.ReactNode; label: s
       </div>
       <p className="text-xl font-display font-bold text-primary">{value}</p>
       {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
+    </div>
+  );
+}
+
+// ── comments panel ────────────────────────────────────────────────────────────
+
+function CommentsPanel({ clientName, currentUserId, isAdmin }: { clientName: string; currentUserId: string; isAdmin: boolean }) {
+  const [comments, setComments] = useState<ClientComment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [text, setText] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    setLoading(true);
+    apiGetClientComments(clientName)
+      .then(setComments)
+      .catch(() => toast({ title: 'Erro', description: 'Não foi possível carregar os comentários.', variant: 'destructive' }))
+      .finally(() => setLoading(false));
+  }, [clientName]);
+
+  const handleSubmit = async () => {
+    if (!text.trim()) return;
+    setSubmitting(true);
+    try {
+      const comment = await apiAddClientComment(clientName, text.trim());
+      setComments(prev => [comment, ...prev]);
+      setText('');
+      textareaRef.current?.focus();
+    } catch (err: any) {
+      toast({ title: 'Erro', description: err.message ?? 'Não foi possível salvar.', variant: 'destructive' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    setDeletingId(id);
+    try {
+      await apiDeleteClientComment(id);
+      setComments(prev => prev.filter(c => c.id !== id));
+    } catch (err: any) {
+      toast({ title: 'Erro', description: err.message ?? 'Não foi possível excluir.', variant: 'destructive' });
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  return (
+    <div className="glass-card p-5 space-y-4">
+      <h2 className="font-display text-sm font-semibold uppercase tracking-widest text-foreground/80 flex items-center gap-2">
+        <MessageSquare className="w-4 h-4 text-primary" />
+        Anotações Executivas
+        {comments.length > 0 && (
+          <span className="ml-1 text-[10px] font-normal text-muted-foreground normal-case tracking-normal">
+            ({comments.length})
+          </span>
+        )}
+      </h2>
+
+      {/* Input */}
+      <div className="flex gap-2 items-end">
+        <textarea
+          ref={textareaRef}
+          rows={2}
+          className="flex-1 rounded-md border border-border bg-muted px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none"
+          placeholder="Adicionar anotação ou observação..."
+          value={text}
+          onChange={e => setText(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSubmit(); }}
+          disabled={submitting}
+        />
+        <button
+          onClick={handleSubmit}
+          disabled={submitting || !text.trim()}
+          className="flex items-center gap-1.5 px-3 py-2 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors shrink-0"
+        >
+          {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+          Enviar
+        </button>
+      </div>
+      <p className="text-[10px] text-muted-foreground -mt-2">Ctrl+Enter para enviar</p>
+
+      {/* List */}
+      {loading ? (
+        <div className="space-y-2">
+          {Array.from({ length: 2 }).map((_, i) => (
+            <Skeleton key={i} className="h-14 w-full rounded-lg" />
+          ))}
+        </div>
+      ) : comments.length === 0 ? (
+        <p className="text-xs text-muted-foreground py-2">Nenhuma anotação ainda. Seja o primeiro a registrar.</p>
+      ) : (
+        <div className="space-y-2">
+          {comments.map(c => {
+            const canDelete = c.userId === currentUserId || isAdmin;
+            return (
+              <div key={c.id} className="flex gap-3 p-3 rounded-lg bg-muted/40 border border-border/50 group">
+                <div className="flex-1 min-w-0 space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-semibold text-foreground">{c.userName}</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      {new Date(c.createdAt).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+                  <p className="text-sm text-foreground/90 whitespace-pre-wrap">{c.text}</p>
+                </div>
+                {canDelete && (
+                  <button
+                    onClick={() => handleDelete(c.id)}
+                    disabled={deletingId === c.id}
+                    className="shrink-0 text-muted-foreground hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 disabled:opacity-50 mt-0.5"
+                  >
+                    {deletingId === c.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -804,6 +926,13 @@ const ClientAnalysis = () => {
                     </div>
                   </div>
                 )}
+
+                {/* Anotações executivas */}
+                <CommentsPanel
+                  clientName={selectedCliente}
+                  currentUserId={user?.id ?? ''}
+                  isAdmin={user?.role === 'admin'}
+                />
               </>
             )}
 

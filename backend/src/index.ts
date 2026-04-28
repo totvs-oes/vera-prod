@@ -10,6 +10,7 @@ import businessCasesRoutes from './routes/businessCases';
 import aiChatRoutes from './routes/aiChat';
 import pipelineRoutes from './routes/pipeline';
 import clientsRoutes from './routes/clients';
+import clientCommentsRoutes from './routes/clientComments';
 
 dotenv.config();
 
@@ -34,6 +35,7 @@ app.use('/api/business-cases', businessCasesRoutes);
 app.use('/api/ai-chat', aiChatRoutes);
 app.use('/api/pipeline', pipelineRoutes);
 app.use('/api/clients', clientsRoutes);
+app.use('/api/client-comments', clientCommentsRoutes);
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
