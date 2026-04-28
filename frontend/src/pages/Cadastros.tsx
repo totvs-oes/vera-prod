@@ -725,6 +725,9 @@ function PremissasSection() {
 // ── Template Section ───────────────────────────────────────────────────────────
 
 const TEMPLATE_VARIABLES = [
+  { group: 'PPTX — Marcador de posição', vars: [
+    { key: '{{processos}}', desc: 'Slide marcador — substitua por este placeholder no seu template PPTX para definir onde os slides de cada processo serão inseridos. Remova ou mova este slide no seu template conforme a ordem desejada.' },
+  ]},
   { group: 'Proposta', vars: [
     { key: '{{titulo}}', desc: 'Título da proposta' },
     { key: '{{clientName}}', desc: 'Nome do cliente' },
@@ -769,7 +772,8 @@ const TEMPLATE_VARIABLES = [
     { key: '{{mediaDiasMes}}', desc: 'Média de dias úteis por mês' },
     { key: '{{mediaErrosHumanos}}', desc: 'Taxa média de erros humanos (%)' },
     { key: '{{percentualDigital}}', desc: 'Percentual de dados digitais (%)' },
-    { key: '{{passoAPasso}}', desc: 'Passo a passo formatado pela IA em etapas numeradas com quebras de linha' },
+    { key: '{{passoAPasso}}', desc: 'Passo a passo completo formatado pela IA (texto único com quebras de linha)' },
+    { key: '{{passo1}} … {{passo10}}', desc: 'Cada passo individualmente — ideal para caixas no PPTX (vazio se não existir)' },
     { key: '{{comentarios}}', desc: 'Comentários / observações adicionais' },
     { key: '{{linkEspecificacao}}', desc: 'Link da especificação técnica' },
   ]},

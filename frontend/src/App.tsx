@@ -80,7 +80,7 @@ const App = () => (
             <Route
               path="/business-case"
               element={
-                <ProtectedRoute adminOnly>
+                <ProtectedRoute>
                   <BusinessCase />
                 </ProtectedRoute>
               }
@@ -116,7 +116,7 @@ const App = () => (
             <Route
               path="/clients"
               element={
-                <ProtectedRoute adminOnly>
+                <ProtectedRoute>
                   <ClientsPanel />
                 </ProtectedRoute>
               }

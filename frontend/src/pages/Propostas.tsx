@@ -85,7 +85,6 @@ function PropostasContent() {
   };
 
   const handleGenerate = async (type: 'pdf' | 'word' | 'ppt') => {
-    debugger
     if (!validate()) return;
     setGenerating(type);
     try {

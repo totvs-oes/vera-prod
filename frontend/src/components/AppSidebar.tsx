@@ -102,26 +102,25 @@ const AppSidebar = () => {
           <NavItem key={item.to} {...item} collapsed={collapsed} />
         ))}
 
+        <NavItem
+          to="/business-case"
+          icon={Briefcase}
+          label="Business Case"
+          collapsed={collapsed}
+        />
+        <NavItem to="/propostas" icon={FileOutput} label="Propostas" collapsed={collapsed} />
+        <NavItem
+          to="/clients"
+          icon={UsersRound}
+          label="Clientes"
+          collapsed={collapsed}
+        />
         {user?.role === "admin" && (
           <>
-
-            <NavItem
-              to="/business-case"
-              icon={Briefcase}
-              label="Business Case"
-              collapsed={collapsed}
-            />
-            <NavItem to="/propostas" icon={FileOutput} label="Propostas" collapsed={collapsed} />
             <NavItem
               to="/cadastros"
               icon={ClipboardList}
               label="Cadastros"
-              collapsed={collapsed}
-            />
-            <NavItem
-              to="/clients"
-              icon={UsersRound}
-              label="Clientes"
               collapsed={collapsed}
             />
             <NavItem
