@@ -88,6 +88,17 @@ router.use(authenticate, requireApproved);
 
 // ── helpers ─────────────────────────────────────────────────────────────────
 
+async function fetchCardById(id: string) {
+  const res = await pool.query(
+    `SELECT pc.*, COALESCE(cl.nome_fantasia, '') AS nome_fantasia
+     FROM pipeline_cards pc
+     LEFT JOIN clients cl ON cl.client_id = pc.client_id
+     WHERE pc.id = $1`,
+    [id]
+  );
+  return res.rows.length > 0 ? rowToCard(res.rows[0]) : null;
+}
+
 function rowToCard(r: any) {
   return {
     id: r.id,
@@ -246,7 +257,8 @@ router.post('/cards', async (req: AuthRequest, res: Response): Promise<void> => 
     ]
   );
 
-  res.status(201).json(rowToCard(result.rows[0]));
+  const created = await fetchCardById(result.rows[0].id);
+  res.status(201).json(created);
 });
 
 router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> => {
@@ -370,7 +382,8 @@ router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> 
 
   await Promise.all(historyInserts);
 
-  res.json(rowToCard(result.rows[0]));
+  const updated = await fetchCardById(result.rows[0].id);
+  res.json(updated);
 });
 
 router.delete('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> => {

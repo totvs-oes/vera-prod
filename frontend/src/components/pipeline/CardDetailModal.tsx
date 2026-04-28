@@ -295,7 +295,10 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
       apiGetClient(card.clientId)
         .then(c => {
           setContacts(c.contacts ?? []);
-          if (c.nomeFantasia) setNomeFantasia(c.nomeFantasia);
+          if (c.nomeFantasia) {
+            setNomeFantasia(c.nomeFantasia);
+            setOriginalNomeFantasia(c.nomeFantasia);
+          }
         })
         .catch(() => {});
     }
