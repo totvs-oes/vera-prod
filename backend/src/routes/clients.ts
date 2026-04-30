@@ -102,7 +102,46 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
   res.status(201).json({ id: String(newId), name: r.name, cnpj: r.cnpj?.trim() ?? null, nomeFantasia: r.nome_fantasia || null });
 });
 
-// GET /api/clients/cnpj/:cnpj — consulta CNPJ (banco local primeiro, depois BrasilAPI)
+// Helpers para consulta de CNPJ em APIs públicas externas
+
+interface CNPJResult { name: string; razaoSocial: string; nomeFantasia: string }
+
+async function fetchJSON(url: string, timeoutMs: number): Promise<any> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const fetchRes = await fetch(url, {
+      headers: { 'User-Agent': 'calculadora-viabilidade/1.0', 'Accept': 'application/json' },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!fetchRes.ok) throw new Error(`http:${fetchRes.status}`);
+    return fetchRes.json();
+  } catch (err) {
+    clearTimeout(timer);
+    throw err;
+  }
+}
+
+async function lookupBrasilAPI(digits: string): Promise<CNPJResult> {
+  const d = await fetchJSON(`https://brasilapi.com.br/api/cnpj/v1/${digits}`, 12000);
+  const razaoSocial = d.razao_social?.trim() ?? '';
+  const nomeFantasia = d.nome_fantasia?.trim() ?? '';
+  const name = razaoSocial || nomeFantasia;
+  if (!name) throw new Error('brasilapi:noname');
+  return { name, razaoSocial, nomeFantasia };
+}
+
+async function lookupCNPJws(digits: string): Promise<CNPJResult> {
+  const d = await fetchJSON(`https://publica.cnpj.ws/cnpj/${digits}`, 12000);
+  const razaoSocial = d.razao_social?.trim() ?? '';
+  const nomeFantasia = d.estabelecimento?.nome_fantasia?.trim() ?? '';
+  const name = razaoSocial || nomeFantasia;
+  if (!name) throw new Error('cnpjws:noname');
+  return { name, razaoSocial, nomeFantasia };
+}
+
+// GET /api/clients/cnpj/:cnpj — consulta CNPJ (banco local primeiro, depois APIs externas em paralelo)
 // IMPORTANTE: esta rota deve ficar ANTES de /:id para não ser interceptada pelo param genérico
 router.get('/cnpj/:cnpj', async (req: AuthRequest, res: Response): Promise<void> => {
   const digits = req.params.cnpj.replace(/\D/g, '');
@@ -122,38 +161,21 @@ router.get('/cnpj/:cnpj', async (req: AuthRequest, res: Response): Promise<void>
     return;
   }
 
-  // Consulta BrasilAPI
+  // Consulta BrasilAPI e cnpj.ws em paralelo — retorna o primeiro que responder com sucesso
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-
-    const response = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${digits}`, {
-      headers: { 'User-Agent': 'calculadora-viabilidade/1.0' },
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
-
-    if (!response.ok) {
-      res.status(404).json({ error: 'CNPJ não encontrado na base pública.' });
-      return;
-    }
-
-    const data = await response.json() as any;
-    const razaoSocial: string = data.razao_social?.trim() ?? '';
-    const nomeFantasia: string = data.nome_fantasia?.trim() ?? '';
-    const name = razaoSocial || nomeFantasia;
-
-    if (!name) {
-      res.status(404).json({ error: 'Razão social não encontrada.' });
-      return;
-    }
-
-    res.json({ cnpj: digits, name, razaoSocial, nomeFantasia });
+    const result = await Promise.any([
+      lookupBrasilAPI(digits),
+      lookupCNPJws(digits),
+    ]);
+    res.json({ cnpj: digits, name: result.name, razaoSocial: result.razaoSocial, nomeFantasia: result.nomeFantasia });
   } catch (err: any) {
-    console.error('[clients] cnpj lookup error', err?.message);
-    const msg = err?.name === 'AbortError'
-      ? 'Tempo limite excedido ao consultar CNPJ.'
-      : 'Erro ao consultar CNPJ. Tente novamente.';
+    // AggregateError = ambas falharam
+    const msgs: string[] = (err?.errors ?? [err]).map((e: any) => e?.message ?? '');
+    const isTimeout = msgs.some(m => m === 'AbortError' || m.includes('abort'));
+    console.error('[clients] cnpj lookup failed:', msgs.join(' | '));
+    const msg = isTimeout
+      ? 'Tempo limite excedido ao consultar CNPJ. Tente novamente.'
+      : 'CNPJ não encontrado nas bases públicas. Verifique o número e tente novamente.';
     res.status(502).json({ error: msg });
   }
 });
