@@ -24,6 +24,15 @@ async function saveNomeFantasia(clientId: number, nomeFantasia: string): Promise
   );
 }
 
+// Salva segmento direto na tabela clients
+async function saveSegmento(clientId: number, segmento: string): Promise<void> {
+  if (!segmento?.trim()) return;
+  await pool.query(
+    `UPDATE clients SET segmento = $1 WHERE client_id = $2`,
+    [segmento.trim(), clientId]
+  );
+}
+
 // Busca ou cria cliente na tabela clients, retorna client_id (bigint)
 async function resolveClientId(
   clientName: string,
@@ -31,6 +40,7 @@ async function resolveClientId(
   cnpj?: string | null,
   contacts?: any[] | null,
   nomeFantasia?: string | null,
+  segmento?: string | null,
 ): Promise<number | null> {
   const cleanCnpj = cnpj?.replace(/\D/g, '') || null;
 
@@ -45,6 +55,7 @@ async function resolveClientId(
         );
       }
       if (nomeFantasia) await saveNomeFantasia(num, nomeFantasia);
+      if (segmento) await saveSegmento(num, segmento);
       if (contacts && contacts.length > 0) await saveContacts(num, contacts);
       return num;
     }
@@ -67,6 +78,7 @@ async function resolveClientId(
       );
     }
     if (nomeFantasia) await saveNomeFantasia(id, nomeFantasia);
+    if (segmento) await saveSegmento(id, segmento);
     if (contacts && contacts.length > 0) await saveContacts(id, contacts);
     return id;
   }
@@ -74,8 +86,8 @@ async function resolveClientId(
   // Cria novo cliente com código gerado
   const code = 'CLI' + crypto.randomBytes(4).toString('hex').toUpperCase();
   const created = await pool.query(
-    `INSERT INTO clients (client_name, client_code, cnpj) VALUES ($1, $2, $3) RETURNING client_id`,
-    [name, code, cleanCnpj]
+    `INSERT INTO clients (client_name, client_code, cnpj, segmento) VALUES ($1, $2, $3, $4) RETURNING client_id`,
+    [name, code, cleanCnpj, segmento?.trim() || null]
   );
   const newId = Number(created.rows[0].client_id);
   if (nomeFantasia) await saveNomeFantasia(newId, nomeFantasia);
@@ -218,7 +230,7 @@ router.post('/cards', async (req: AuthRequest, res: Response): Promise<void> => 
     scoreFinancial = 3, scoreOpportunities = 3,
     scoreConversion = 3, scoreUrgency = 3, scoreData = 3, scoreComplexity = 3,
     nextStep = '', notes = '', lastContactAt = null,
-    cnpj = null, contacts = null, nomeFantasia = null,
+    cnpj = null, contacts = null, nomeFantasia = null, segmento = null,
     fastAssessmentResponsible = '',
     clienteTCloud = false, codigoT = '',
     probableSaleDate = null,
@@ -230,7 +242,7 @@ router.post('/cards', async (req: AuthRequest, res: Response): Promise<void> => 
   }
 
   // Resolve (ou cria) o cliente na tabela clients
-  const resolvedClientId = await resolveClientId(clientName, clientId, cnpj, contacts, nomeFantasia);
+  const resolvedClientId = await resolveClientId(clientName, clientId, cnpj, contacts, nomeFantasia, segmento);
 
   // position = max + 1 na coluna
   const posResult = await pool.query(
@@ -268,7 +280,7 @@ router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> 
     currentStatus, blocked, blockedReason, estimatedValue,
     scoreFinancial, scoreOpportunities, scoreConversion, scoreUrgency, scoreData,
     scoreComplexity, nextStep, notes, lastContactAt,
-    cnpj = null, contacts = null, nomeFantasia = null,
+    cnpj = null, contacts = null, nomeFantasia = null, segmento = null,
     fastAssessmentResponsible,
     clienteTCloud, codigoT,
     probableSaleDate,
@@ -285,7 +297,7 @@ router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> 
   // Resolve (ou cria) cliente se o nome mudou ou clientId não veio
   const nameToResolve = (clientName ?? r.client_name)?.trim();
   const resolvedClientId = nameToResolve
-    ? await resolveClientId(nameToResolve, clientId !== undefined ? clientId : String(r.client_id), cnpj, contacts, nomeFantasia)
+    ? await resolveClientId(nameToResolve, clientId !== undefined ? clientId : String(r.client_id), cnpj, contacts, nomeFantasia, segmento)
     : r.client_id;
 
   const result = await pool.query(

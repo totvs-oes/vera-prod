@@ -13,7 +13,8 @@ import {
 } from '@/types/pipeline';
 import {
   apiGetPipelineHistory, apiAddPipelineHistory, apiDeletePipelineHistory,
-  apiSearchClients, apiLookupCNPJ, apiGetClient, apiGetClientEstimates, ClientContact,
+  apiSearchClients, apiLookupCNPJ, apiGetClient, apiGetClientEstimates, apiGetLookup,
+  ClientContact, LookupItem,
 } from '@/lib/api';
 import { calculateRPA } from '@/lib/rpa-calculator';
 import { calculateAI } from '@/lib/ai-calculator';
@@ -264,6 +265,8 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
   const [cnpj, setCnpj] = useState('');
   const [cnpjLoading, setCnpjLoading] = useState(false);
   const [nomeFantasia, setNomeFantasia] = useState('');
+  const [segmento, setSegmento] = useState('');
+  const [segmentoOptions, setSegmentoOptions] = useState<LookupItem[]>([]);
 
   // Contacts
   const [contacts, setContacts] = useState<ClientContact[]>([]);
@@ -272,6 +275,10 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
   // Viability dialog
   const [viabilityDialog, setViabilityDialog] = useState(false);
   const [savedInfo, setSavedInfo] = useState<{ name: string; technology: Technology } | null>(null);
+
+  useEffect(() => {
+    apiGetLookup('segmento').then(setSegmentoOptions).catch(() => {});
+  }, []);
 
   useEffect(() => {
     const base = card ?? emptyCard(defaultColumnId ?? columns[0]?.id ?? '');
@@ -284,6 +291,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
     setPendingHistory([]);
     setCnpj('');
     setNomeFantasia(card?.nomeFantasia ?? '');
+    setSegmento('');
     setContacts([]);
     setContactForm({ nome: '', email: '', area: '' });
     setExistingCardId(null);
@@ -299,6 +307,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
             setNomeFantasia(c.nomeFantasia);
             setOriginalNomeFantasia(c.nomeFantasia);
           }
+          if (c.segmento) setSegmento(c.segmento);
         })
         .catch(() => {});
     }
@@ -398,6 +407,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
         ...form,
         cnpj: cnpjDigits,
         nomeFantasia: nomeFantasia.trim() || undefined,
+        segmento: segmento.trim() || undefined,
         contacts: contacts.length > 0 ? contacts : undefined,
       };
       if (isNew && existingCardId) {
@@ -581,6 +591,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                             }
                             apiGetClient(id).then(c => {
                               if (c.nomeFantasia) setNomeFantasia(c.nomeFantasia);
+                              if (c.segmento) setSegmento(c.segmento);
                               setContacts(c.contacts ?? []);
                             }).catch(() => {});
                           } else {
@@ -611,6 +622,20 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                     onChange={e => setNomeFantasia(e.target.value)}
                     placeholder="Nome fantasia (opcional)"
                   />
+                </Field>
+
+                {/* Segmento */}
+                <Field label="Segmento">
+                  <select
+                    className={cn(inputCls, 'bg-background')}
+                    value={segmento}
+                    onChange={e => setSegmento(e.target.value)}
+                  >
+                    <option value="">— Selecionar —</option>
+                    {segmentoOptions.map(s => (
+                      <option key={s.id} value={s.label}>{s.label}</option>
+                    ))}
+                  </select>
                 </Field>
 
                 {/* Responsável */}

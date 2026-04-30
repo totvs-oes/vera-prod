@@ -6,9 +6,10 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import {
-  ClientAdmin,
+  ClientAdmin, LookupItem,
   apiGetAllClients, apiGetClient,
   apiCreateClient, apiUpdateClient, apiDeleteClient,
+  apiGetLookup,
 } from '@/lib/api';
 
 // ── helpers ───────────────────────────────────────────────────────────────────
@@ -34,10 +35,11 @@ interface FormState {
   name: string;
   cnpj: string;
   nomeFantasia: string;
+  segmento: string;
   contacts: Contact[];
 }
 
-const emptyForm = (): FormState => ({ name: '', cnpj: '', nomeFantasia: '', contacts: [] });
+const emptyForm = (): FormState => ({ name: '', cnpj: '', nomeFantasia: '', segmento: '', contacts: [] });
 
 // ── ClientModal ───────────────────────────────────────────────────────────────
 
@@ -55,6 +57,11 @@ function ClientModal({
   const [contactForm, setContactForm] = useState<Contact>({ nome: '', email: '', area: '' });
   const [saving, setSaving] = useState(false);
   const [loadingContacts, setLoadingContacts] = useState(false);
+  const [segmentos, setSegmentos] = useState<LookupItem[]>([]);
+
+  useEffect(() => {
+    apiGetLookup('segmento').then(setSegmentos).catch(() => {});
+  }, []);
 
   // Load contacts when editing
   useEffect(() => {
@@ -63,11 +70,12 @@ function ClientModal({
       name: client.name,
       cnpj: client.cnpj ? formatCNPJ(client.cnpj) : '',
       nomeFantasia: client.nomeFantasia ?? '',
+      segmento: client.segmento ?? '',
       contacts: [],
     });
     setLoadingContacts(true);
     apiGetClient(client.id)
-      .then(c => setForm(prev => ({ ...prev, contacts: c.contacts ?? [] })))
+      .then(c => setForm(prev => ({ ...prev, contacts: c.contacts ?? [], segmento: c.segmento ?? prev.segmento })))
       .catch(() => {})
       .finally(() => setLoadingContacts(false));
   }, [client]);
@@ -91,6 +99,7 @@ function ClientModal({
         name: form.name.trim(),
         cnpj: form.cnpj || undefined,
         nomeFantasia: form.nomeFantasia || undefined,
+        segmento: form.segmento || undefined,
         contacts: form.contacts,
       };
       if (isNew) {
@@ -146,6 +155,25 @@ function ClientModal({
               <label className="block text-[11px] font-medium text-muted-foreground mb-1 uppercase tracking-wide">Nome Fantasia</label>
               <input className={inputCls} value={form.nomeFantasia} onChange={e => set('nomeFantasia', e.target.value)} placeholder="Opcional" />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-muted-foreground mb-1 uppercase tracking-wide">Segmento</label>
+            <select
+              className="w-full h-8 rounded-md border border-border bg-background px-2.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              value={form.segmento}
+              onChange={e => set('segmento', e.target.value)}
+            >
+              <option value="">— Selecionar —</option>
+              {segmentos.map(s => (
+                <option key={s.id} value={s.label}>{s.label}</option>
+              ))}
+            </select>
+            {segmentos.length === 0 && (
+              <p className="text-[10px] text-muted-foreground mt-1">
+                Nenhum segmento cadastrado. Adicione em <strong>Cadastros → Calculadora → Segmento</strong>.
+              </p>
+            )}
           </div>
 
           {/* Contatos */}
@@ -370,6 +398,7 @@ export default function ClientsPanel() {
                 <tr className="border-b border-border bg-muted/30">
                   <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Nome</th>
                   <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide hidden sm:table-cell">Nome Fantasia</th>
+                  <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide hidden lg:table-cell">Segmento</th>
                   <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide hidden md:table-cell">CNPJ</th>
                   <th className="text-center px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide hidden md:table-cell">Contatos</th>
                   <th className="text-center px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Status</th>
@@ -387,6 +416,13 @@ export default function ClientsPanel() {
                     </td>
                     <td className="px-4 py-3 hidden sm:table-cell">
                       <p className="text-xs text-muted-foreground truncate max-w-[140px]">{client.nomeFantasia || '—'}</p>
+                    </td>
+                    <td className="px-4 py-3 hidden lg:table-cell">
+                      {client.segmento ? (
+                        <Badge variant="secondary" className="text-[10px]">{client.segmento}</Badge>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 hidden md:table-cell">
                       <p className="text-xs text-muted-foreground font-mono">{maskCNPJ(client.cnpj)}</p>

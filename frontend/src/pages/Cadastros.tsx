@@ -31,8 +31,9 @@ import {
 // ── Lookup Section ─────────────────────────────────────────────────────────────
 
 const LOOKUP_TABS = [
-  { key: "area",    label: "Área / Departamento" },
-  { key: "sistema", label: "Sistemas Utilizados" },
+  { key: "area",     label: "Área / Departamento" },
+  { key: "sistema",  label: "Sistemas Utilizados" },
+  { key: "segmento", label: "Segmento" },
 ];
 
 function LookupSection({ type }: { type: string }) {

@@ -194,6 +194,7 @@ export interface ClientAdmin {
   name: string;
   cnpj: string | null;
   nomeFantasia: string | null;
+  segmento: string | null;
   isActive: boolean;
   createdAt: string;
   contactsCount: number;
@@ -207,7 +208,7 @@ export async function apiGetAllClients(q = ''): Promise<ClientAdmin[]> {
   return res.json();
 }
 
-export async function apiCreateClient(data: { name: string; cnpj?: string; nomeFantasia?: string; contacts?: { nome: string; email: string; area: string }[] }): Promise<{ id: string; name: string }> {
+export async function apiCreateClient(data: { name: string; cnpj?: string; nomeFantasia?: string; segmento?: string; contacts?: { nome: string; email: string; area: string }[] }): Promise<{ id: string; name: string }> {
   const res = await fetch(apiUrl('/api/clients'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
@@ -218,7 +219,7 @@ export async function apiCreateClient(data: { name: string; cnpj?: string; nomeF
   return json;
 }
 
-export async function apiUpdateClient(id: string, data: { name: string; cnpj?: string; nomeFantasia?: string; contacts?: { nome: string; email: string; area: string }[] }): Promise<void> {
+export async function apiUpdateClient(id: string, data: { name: string; cnpj?: string; nomeFantasia?: string; segmento?: string; contacts?: { nome: string; email: string; area: string }[] }): Promise<void> {
   const res = await fetch(apiUrl(`/api/clients/${id}`), {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
@@ -359,7 +360,7 @@ export async function apiSearchClients(q: string): Promise<any[]> {
   return res.json();
 }
 
-export async function apiGetClient(id: string): Promise<{ id: string; name: string; cnpj: string | null; nomeFantasia: string | null; contacts: ClientContact[] }> {
+export async function apiGetClient(id: string): Promise<{ id: string; name: string; cnpj: string | null; nomeFantasia: string | null; segmento: string | null; contacts: ClientContact[] }> {
   const res = await fetch(apiUrl(`/api/clients/${encodeURIComponent(id)}`), {
     headers: { Authorization: `Bearer ${getToken()}` },
   });

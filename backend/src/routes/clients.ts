@@ -33,6 +33,7 @@ router.get('/all', requireAdmin, async (req: AuthRequest, res: Response): Promis
   const result = await pool.query(
     `SELECT c.client_id AS id, c.client_name AS name, c.cnpj,
             COALESCE(c.nome_fantasia, '') AS nome_fantasia,
+            COALESCE(c.segmento, '') AS segmento,
             c.is_active,
             c.created_at,
             COUNT(cc.id) AS contacts_count
@@ -49,6 +50,7 @@ router.get('/all', requireAdmin, async (req: AuthRequest, res: Response): Promis
     name: r.name,
     cnpj: r.cnpj ? r.cnpj.trim() : null,
     nomeFantasia: r.nome_fantasia || null,
+    segmento: r.segmento || null,
     isActive: r.is_active,
     createdAt: r.created_at,
     contactsCount: Number(r.contacts_count),
@@ -57,12 +59,13 @@ router.get('/all', requireAdmin, async (req: AuthRequest, res: Response): Promis
 
 // POST /api/clients — cria novo cliente
 router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
-  const { name, cnpj, nomeFantasia, contacts } = req.body;
+  const { name, cnpj, nomeFantasia, segmento, contacts } = req.body;
   const cleanName = name?.trim();
   if (!cleanName) { res.status(400).json({ error: 'Nome é obrigatório.' }); return; }
 
   const cleanCnpj = cnpj?.replace(/\D/g, '') || null;
   const cleanNomeFantasia = nomeFantasia?.trim() || '';
+  const cleanSegmento = segmento?.trim() || null;
 
   // Verifica se já existe
   const existing = await pool.query(
@@ -80,8 +83,8 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
   const crypto = await import('crypto');
   const code = 'CLI' + crypto.randomBytes(4).toString('hex').toUpperCase();
   const result = await pool.query(
-    'INSERT INTO clients (client_name, client_code, cnpj, nome_fantasia) VALUES ($1, $2, $3, $4) RETURNING client_id AS id, client_name AS name, cnpj, nome_fantasia',
-    [cleanName, code, cleanCnpj, cleanNomeFantasia]
+    'INSERT INTO clients (client_name, client_code, cnpj, nome_fantasia, segmento) VALUES ($1, $2, $3, $4, $5) RETURNING client_id AS id, client_name AS name, cnpj, nome_fantasia',
+    [cleanName, code, cleanCnpj, cleanNomeFantasia, cleanSegmento]
   );
   const r = result.rows[0];
   const newId = Number(r.id);
@@ -161,7 +164,7 @@ router.get('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
   if (isNaN(id)) { res.status(400).json({ error: 'ID inválido.' }); return; }
   const [clientRes, contactsRes] = await Promise.all([
     pool.query(
-      `SELECT client_id AS id, client_name AS name, cnpj, COALESCE(nome_fantasia, '') AS nome_fantasia
+      `SELECT client_id AS id, client_name AS name, cnpj, COALESCE(nome_fantasia, '') AS nome_fantasia, COALESCE(segmento, '') AS segmento
        FROM clients WHERE client_id = $1`, [id]
     ),
     pool.query('SELECT nome, email, area FROM client_contacts WHERE client_id = $1 ORDER BY created_at ASC', [id]),
@@ -173,6 +176,7 @@ router.get('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
     name: r.name,
     cnpj: r.cnpj ? r.cnpj.trim() : null,
     nomeFantasia: r.nome_fantasia || null,
+    segmento: r.segmento || null,
     contacts: contactsRes.rows,
   });
 });
@@ -182,16 +186,17 @@ router.put('/:id', requireAdmin, async (req: AuthRequest, res: Response): Promis
   const id = Number(req.params.id);
   if (isNaN(id)) { res.status(400).json({ error: 'ID inválido.' }); return; }
 
-  const { name, cnpj, nomeFantasia, contacts } = req.body;
+  const { name, cnpj, nomeFantasia, segmento, contacts } = req.body;
   const cleanName = name?.trim();
   if (!cleanName) { res.status(400).json({ error: 'Nome é obrigatório.' }); return; }
 
   const cleanCnpj = cnpj?.replace(/\D/g, '') || null;
   const cleanFantasia = nomeFantasia?.trim() || '';
+  const cleanSegmento = segmento?.trim() || null;
 
   await pool.query(
-    `UPDATE clients SET client_name = $1, cnpj = $2, nome_fantasia = $3 WHERE client_id = $4`,
-    [cleanName, cleanCnpj, cleanFantasia, id]
+    `UPDATE clients SET client_name = $1, cnpj = $2, nome_fantasia = $3, segmento = $4 WHERE client_id = $5`,
+    [cleanName, cleanCnpj, cleanFantasia, cleanSegmento, id]
   );
 
   if (Array.isArray(contacts)) {
