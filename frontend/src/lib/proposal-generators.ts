@@ -17,6 +17,7 @@ export interface ProposalData {
   validadeDias: number;
   introducao: string;
   condicoesComerciais: string;
+  premissasAdicionais: string;
   estimates: EstimateItem[];
   dataGeracao: string;
   premises: string[];
@@ -428,6 +429,7 @@ async function buildTemplateData(data: ProposalData) {
     validadeDias: String(data.validadeDias),
     introducao: data.introducao,
     condicoesComerciais: data.condicoesComerciais,
+    premissasAdicionais: data.premissasAdicionais,
     totalProcessos: String(data.estimates.length),
     totalHoras: `${totalHoras.toFixed(0)}h`,
     totalROI: fmtBRL(totalROI),
@@ -561,6 +563,11 @@ export async function generateWord(data: ProposalData) {
       }));
     }
     sections.push(new Paragraph({ text: '', spacing: { after: 120 } }));
+  }
+
+  // Premissas Adicionais
+  if (data.premissasAdicionais.trim()) {
+    sections.push(heading('Premissas Adicionais'), body(data.premissasAdicionais));
   }
 
   // Condições Comerciais
@@ -942,6 +949,18 @@ export async function generatePPT(data: ProposalData) {
 
   // ── Slides por processo ──
   addPerProcessSlides(pptx, data.estimates);
+
+  // ── Slide: Premissas Adicionais ──
+  if (data.premissasAdicionais.trim()) {
+    const paSlide = pptx.addSlide();
+    paSlide.background = { color: WHITE };
+    paSlide.addText('Premissas Adicionais', { x: 0.5, y: 0.2, w: '90%', h: 0.7, fontSize: 24, bold: true, color: PRIMARY });
+    paSlide.addShape('line' as any, { x: 0.5, y: 0.9, w: 12, h: 0, line: { color: PRIMARY, width: 2 } });
+    paSlide.addText(data.premissasAdicionais, {
+      x: 0.5, y: 1.1, w: 12.3, h: 5.5,
+      fontSize: 13, color: '1E293B', valign: 'top', wrap: true,
+    });
+  }
 
   // ── Slide: Condições Comerciais ──
   if (data.condicoesComerciais.trim()) {

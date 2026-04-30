@@ -743,6 +743,7 @@ const TEMPLATE_VARIABLES = [
     { key: '{{validadeDias}}', desc: 'Validade em dias' },
     { key: '{{introducao}}', desc: 'Texto de introdução / apresentação' },
     { key: '{{condicoesComerciais}}', desc: 'Condições comerciais da proposta (forma de pagamento, prazo, SLA, etc.)' },
+    { key: '{{premissasAdicionais}}', desc: 'Premissas adicionais específicas desta proposta (texto livre informado na tela de Propostas)' },
   ]},
   { group: 'Totais', vars: [
     { key: '{{totalProcessos}}', desc: 'Nº de processos selecionados' },
