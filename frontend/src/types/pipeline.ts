@@ -71,6 +71,15 @@ export function isStale(card: PipelineCard, days = 7): boolean {
   return diff > days * 24 * 60 * 60 * 1000;
 }
 
+export function isSaleOverdue(card: PipelineCard): boolean {
+  if (!card.probableSaleDate) return false;
+  const saleDate = new Date(card.probableSaleDate.slice(0, 10) + 'T00:00:00');
+  const now = new Date();
+  const saleYM = saleDate.getFullYear() * 12 + saleDate.getMonth();
+  const nowYM = now.getFullYear() * 12 + now.getMonth();
+  return saleYM < nowYM;
+}
+
 export const TEMP_LABELS: Record<Temperature, string> = {
   quente: 'Quente',
   morno: 'Morno',

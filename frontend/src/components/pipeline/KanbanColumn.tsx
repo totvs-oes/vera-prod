@@ -46,7 +46,7 @@ export function KanbanColumn({ column, cards, onAddCard, onCardClick }: Props) {
           style={{ maxHeight: 'calc(100vh - 260px)' }}
         >
           {cards.map(card => (
-            <KanbanCard key={card.id} card={card} onClick={() => onCardClick(card)} />
+            <KanbanCard key={card.id} card={card} onClick={() => onCardClick(card)} isFinalizados={column.name.toLowerCase() === 'finalizados'} />
           ))}
           {cards.length === 0 && (
             <div className={cn(

@@ -1,7 +1,7 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/utils';
-import { PipelineCard, calcScore, isStale, Priority, Temperature, Technology } from '@/types/pipeline';
+import { PipelineCard, calcScore, isStale, isSaleOverdue, Priority, Temperature, Technology } from '@/types/pipeline';
 import { AlertTriangle, Lock, Clock } from 'lucide-react';
 
 const TEMP_DOT: Record<Temperature, string> = {
@@ -27,9 +27,10 @@ interface Props {
   card: PipelineCard;
   onClick: () => void;
   overlay?: boolean;
+  isFinalizados?: boolean;
 }
 
-export function KanbanCard({ card, onClick, overlay = false }: Props) {
+export function KanbanCard({ card, onClick, overlay = false, isFinalizados = false }: Props) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: card.id,
     disabled: overlay,
@@ -37,6 +38,7 @@ export function KanbanCard({ card, onClick, overlay = false }: Props) {
 
   const score = calcScore(card);
   const stale = isStale(card);
+  const overdue = isSaleOverdue(card) && !isFinalizados;
 
   const scoreColor =
     score >= 70 ? 'bg-emerald-500' : score >= 40 ? 'bg-amber-400' : 'bg-rose-400';
@@ -87,6 +89,11 @@ export function KanbanCard({ card, onClick, overlay = false }: Props) {
             <Clock className="w-2.5 h-2.5" /> Parado
           </span>
         )}
+        {overdue && (
+          <span className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded font-medium text-red-700 bg-red-100">
+            <AlertTriangle className="w-2.5 h-2.5" /> Prev. Vencida
+          </span>
+        )}
       </div>
 
       {/* Fast Assessment Responsible + Probable Sale Date */}
@@ -98,8 +105,8 @@ export function KanbanCard({ card, onClick, overlay = false }: Props) {
             </p>
           )}
           {card.probableSaleDate && (
-            <p className="text-[11px] text-muted-foreground">
-              <span className="font-medium text-foreground/60">Dt. Est. Venda:</span>{' '}
+            <p className={cn('text-[11px]', overdue ? 'text-red-600 font-semibold' : 'text-muted-foreground')}>
+              <span className={cn('font-medium', overdue ? 'text-red-600' : 'text-foreground/60')}>Dt. Est. Venda:</span>{' '}
               {new Date(card.probableSaleDate.slice(0, 10) + 'T00:00:00').toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric' })}
             </p>
           )}
