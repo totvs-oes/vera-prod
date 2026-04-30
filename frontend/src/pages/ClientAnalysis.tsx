@@ -353,7 +353,8 @@ const ClientAnalysis = () => {
     const avgPctSustentacao = items.length > 0 ? items.reduce((s, e) => s + e.inputs.percentualSustentacao, 0) / items.length : 0;
     const avgMargem = items.length > 0 ? items.reduce((s, e) => s + e.inputs.margemPercentual, 0) / items.length : 0;
     const totalImplantacao = items.reduce((s, e) => s + e.custoImplantacao, 0);
-    return { totalHoras, totalInvestment, totalAnual, totalMensal, totalFteAsIs, totalFteToBe, totalRetrabalho, roiTotal, avgPayback, totalSustentacao, avgPctSustentacao, avgMargem, totalImplantacao, count: items.length };
+    const totalRecorrente = items.reduce((s, e) => s + e.custoRecorrente, 0);
+    return { totalHoras, totalInvestment, totalAnual, totalMensal, totalFteAsIs, totalFteToBe, totalRetrabalho, roiTotal, avgPayback, totalSustentacao, avgPctSustentacao, avgMargem, totalImplantacao, totalRecorrente, count: items.length };
   }, [enriched, selected]);
 
   // scatter chart data
@@ -858,7 +859,7 @@ const ClientAnalysis = () => {
                           <td className="py-2 pr-4 text-right">{fmt(agg.totalSustentacao)}h</td>
                           <td className="py-2 pr-4 text-right text-muted-foreground">{agg.avgPctSustentacao.toFixed(1)}% <span className="text-[10px] font-normal">(média)</span></td>
                           <td className="py-2 pr-4 text-right text-muted-foreground">{agg.avgMargem.toFixed(1)}% <span className="text-[10px] font-normal">(média)</span></td>
-                          <td className="py-2 pr-4 text-right text-muted-foreground">—</td>
+                          <td className="py-2 pr-4 text-right">{fmtR(agg.totalRecorrente)}</td>
                           <td className="py-2 pr-4 text-right">{fmtR(agg.totalInvestment)}</td>
                           <td className="py-2 pr-4 text-right text-green-400">{fmtR(agg.totalAnual)}</td>
                           <td className="py-2 pr-4 text-right" style={{ color: paybackColor(agg.avgPayback) }}>{fmtPct(agg.roiTotal)}</td>
