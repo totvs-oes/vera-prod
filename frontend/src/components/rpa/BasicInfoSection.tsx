@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Building2, FolderOpen, Bot, ListChecks, Monitor, User, X } from "lucide-react";
+import { Building2, FolderOpen, Bot, ListChecks, Monitor, User, X, Plug } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { ClientComboboxField } from "@/components/ClientComboboxField";
 import { Textarea } from "@/components/ui/textarea";
@@ -189,6 +189,15 @@ const BasicInfoSection = ({ inputs, update }: Props) => {
             </div>
           )}
         </div>
+      </ParameterCard>
+
+      <ParameterCard icon={<Plug className="w-4 h-4" />} title="Cliente Já Possui As APIs? Se Sim, Quais?">
+        <Textarea
+          value={inputs.clienteJaPossuiApis}
+          onChange={(e) => update("clienteJaPossuiApis", e.target.value)}
+          placeholder="Ex: Sim — API REST do SAP e API do Salesforce já disponíveis..."
+          className="bg-muted border-border min-h-[72px]"
+        />
       </ParameterCard>
 
       <div className="sm:col-span-2">

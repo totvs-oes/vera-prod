@@ -32,6 +32,7 @@ function dbRowToInputs(row: any): any {
     area: row.area ?? "",
     responsavel: row.responsavel ?? "",
     sistemasUtilizados: row.sistemas_utilizados ?? "",
+    clienteJaPossuiApis: row.cliente_ja_possui_apis ?? "",
     passoAPasso: row.passo_a_passo ?? "",
     linkEspecificacao: row.link_especificacao ?? "",
     entradaDados: row.entrada_dados ?? "",

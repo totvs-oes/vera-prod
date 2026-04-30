@@ -9,6 +9,7 @@ export interface RPAInputs {
   nomeAutomacao: string;
   passoAPasso: string;
   sistemasUtilizados: string;
+  clienteJaPossuiApis: string;
 
   // Viability
   linkEspecificacao: string;
@@ -540,6 +541,7 @@ export const DEFAULT_RPA_INPUTS: RPAInputs = {
   nomeAutomacao: "",
   passoAPasso: "",
   sistemasUtilizados: "",
+  clienteJaPossuiApis: "",
   linkEspecificacao: "",
   decisaoRegras: "",
   entradaDados: "",

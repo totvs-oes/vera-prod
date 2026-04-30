@@ -57,11 +57,12 @@ interface Col {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const ID_COLS: Col[] = [
-  { section: 'Identificação', key: 'nome',               label: 'Nome',                type: 'text',   width: 200 },
-  { section: 'Identificação', key: 'area',               label: 'Área',                type: 'text',   width: 160 },
-  { section: 'Identificação', key: 'sistemasUtilizados', label: 'Sistemas Utilizados', type: 'text',   width: 180 },
-  { section: 'Identificação', key: 'passoAPasso',        label: 'Passo a Passo',       type: 'text',   width: 200 },
-  { section: 'Identificação', key: 'linkEspecificacao',  label: 'Link Especificação',  type: 'text',   width: 160 },
+  { section: 'Identificação', key: 'nome',                  label: 'Nome',                          type: 'text',   width: 200 },
+  { section: 'Identificação', key: 'area',                  label: 'Área',                          type: 'text',   width: 160 },
+  { section: 'Identificação', key: 'sistemasUtilizados',    label: 'Sistemas Utilizados',           type: 'text',   width: 180 },
+  { section: 'Identificação', key: 'clienteJaPossuiApis',   label: 'Cliente Já Possui As APIs?',    type: 'text',   width: 220 },
+  { section: 'Identificação', key: 'passoAPasso',           label: 'Passo a Passo',                 type: 'text',   width: 200 },
+  { section: 'Identificação', key: 'linkEspecificacao',     label: 'Link Especificação',            type: 'text',   width: 160 },
 ];
 
 const METRICS_COLS: Col[] = [
@@ -150,6 +151,7 @@ const DB_MAP: Record<string, string> = {
   nome:                    'nome',
   area:                    'area',
   sistemasUtilizados:      'sistemas_utilizados',
+  clienteJaPossuiApis:     'cliente_ja_possui_apis',
   passoAPasso:             'passo_a_passo',
   linkEspecificacao:       'link_especificacao',
   // RPA viability
@@ -221,6 +223,7 @@ function dbRowToApiBody(row: any): Record<string, unknown> {
     area:                      row.area ?? '',
     responsavel:               row.responsavel ?? '',
     sistemasUtilizados:        row.sistemas_utilizados ?? '',
+    clienteJaPossuiApis:       row.cliente_ja_possui_apis ?? '',
     passoAPasso:               row.passo_a_passo ?? '',
     linkEspecificacao:         row.link_especificacao ?? '',
     entradaDados:              row.entrada_dados ?? '',

@@ -56,7 +56,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
     const result = await pool.query(
       `INSERT INTO estimates (
         type, nome, cliente, client_id, area, responsavel,
-        sistemas_utilizados, passo_a_passo, link_especificacao, entrada_dados,
+        sistemas_utilizados, cliente_ja_possui_apis, passo_a_passo, link_especificacao, entrada_dados,
         decisao_regras, mudanca_processo, mudanca_sistema, captcha,
         padrao_erp, nivel_raciocinio, estabilidade_processo, estabilidade_sistemas, autenticacao_avancada,
         frequencia, volume_transacoes, tempo_medio_transacao, qtd_colaboradores,
@@ -70,18 +70,18 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
         created_by
       ) VALUES (
         $1, $2, $3, $4, $5, $6,
-        $7, $8, $9, $10,
-        $11, $12, $13, $14,
-        $15, $16, $17, $18, $19,
-        $20, $21, $22, $23,
-        $24, $25, $26, $27,
-        $28, $29, $30, $31,
-        $32, $33,
-        $34, $35, $36, $37,
-        $38, $39, $40,
-        $41, $42, $43, $44,
-        $45, $46, $47, $48, $49,
-        $50
+        $7, $8, $9, $10, $11,
+        $12, $13, $14, $15,
+        $16, $17, $18, $19, $20,
+        $21, $22, $23, $24,
+        $25, $26, $27, $28,
+        $29, $30, $31, $32,
+        $33, $34,
+        $35, $36, $37, $38,
+        $39, $40, $41,
+        $42, $43, $44, $45,
+        $46, $47, $48, $49, $50,
+        $51
       )
       RETURNING *`,
       [
@@ -92,6 +92,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
         d.area ?? '',
         (d.responsavel ?? '').toLowerCase(),
         d.sistemasUtilizados ?? '',
+        d.clienteJaPossuiApis ?? '',
         d.passoAPasso ?? '',
         d.linkEspecificacao ?? '',
         d.entradaDados ?? '',
@@ -188,19 +189,19 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
     const result = await pool.query(
       `UPDATE estimates SET
         type = $1, nome = $2, cliente = $3, client_id = $4, area = $5, responsavel = $6,
-        sistemas_utilizados = $7, passo_a_passo = $8, link_especificacao = $9, entrada_dados = $10,
-        decisao_regras = $11, mudanca_processo = $12, mudanca_sistema = $13, captcha = $14,
-        padrao_erp = $15, nivel_raciocinio = $16, estabilidade_processo = $17, estabilidade_sistemas = $18, autenticacao_avancada = $19,
-        frequencia = $20, volume_transacoes = $21, tempo_medio_transacao = $22, qtd_colaboradores = $23,
-        custo_total_mensal = $24, carga_horaria_diaria = $25, media_dias_mes = $26, media_erros_humanos = $27,
-        qtd_etapas = $28, dificuldade_decisoes = $29, media_casos_incompletos = $30, qtd_aplicacoes = $31,
-        percentual_digital = $32, dados_escaneados = $33,
-        picos_processo = $34, citrix_vdi = $35, tipos_acoes = $36, percentual_estruturado = $37,
-        aprendizado_continuo = $38, apis_integrados = $39, percentual_nao_estruturado = $40,
-        documentacao = $41, homologacao = $42, operacao_assistida = $43, acrescimo_horas = $44,
-        margem_percentual = $45, percentual_sustentacao = $46, custo_medio_rpa = $47, custo_implantacao = $48, comentarios = $49,
+        sistemas_utilizados = $7, cliente_ja_possui_apis = $8, passo_a_passo = $9, link_especificacao = $10, entrada_dados = $11,
+        decisao_regras = $12, mudanca_processo = $13, mudanca_sistema = $14, captcha = $15,
+        padrao_erp = $16, nivel_raciocinio = $17, estabilidade_processo = $18, estabilidade_sistemas = $19, autenticacao_avancada = $20,
+        frequencia = $21, volume_transacoes = $22, tempo_medio_transacao = $23, qtd_colaboradores = $24,
+        custo_total_mensal = $25, carga_horaria_diaria = $26, media_dias_mes = $27, media_erros_humanos = $28,
+        qtd_etapas = $29, dificuldade_decisoes = $30, media_casos_incompletos = $31, qtd_aplicacoes = $32,
+        percentual_digital = $33, dados_escaneados = $34,
+        picos_processo = $35, citrix_vdi = $36, tipos_acoes = $37, percentual_estruturado = $38,
+        aprendizado_continuo = $39, apis_integrados = $40, percentual_nao_estruturado = $41,
+        documentacao = $42, homologacao = $43, operacao_assistida = $44, acrescimo_horas = $45,
+        margem_percentual = $46, percentual_sustentacao = $47, custo_medio_rpa = $48, custo_implantacao = $49, comentarios = $50,
         updated_at = NOW()
-      WHERE id = $50
+      WHERE id = $51
       RETURNING *`,
       [
         d.type,
@@ -210,6 +211,7 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
         d.area ?? '',
         (d.responsavel ?? '').toLowerCase(),
         d.sistemasUtilizados ?? '',
+        d.clienteJaPossuiApis ?? '',
         d.passoAPasso ?? '',
         d.linkEspecificacao ?? '',
         d.entradaDados ?? '',

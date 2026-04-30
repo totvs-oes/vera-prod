@@ -22,6 +22,7 @@ export interface AIInputs {
   responsavel: string;
   nomeAgente: string;
   sistemasUtilizados: string;
+  clienteJaPossuiApis: string;
   passoAPasso: string;
   padraoERP: string;
 
@@ -411,6 +412,7 @@ export const DEFAULT_AI_INPUTS: AIInputs = {
   responsavel: "",
   nomeAgente: "",
   sistemasUtilizados: "",
+  clienteJaPossuiApis: "",
   passoAPasso: "",
   padraoERP: "",
   linkEspecificacao: "",

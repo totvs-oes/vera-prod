@@ -699,6 +699,8 @@ const ClientAnalysis = () => {
                             { key: "nome",          label: "Nome",               align: "left"  },
                             { key: "tipo",          label: "Tipo",               align: "left"  },
                             { key: "frequencia",    label: "Frequência",         align: "left"  },
+                            { key: "volume",        label: "Volume de Transações", align: "right" },
+                            { key: "tempoMedio",    label: "Tempo Médio/Transação (min)", align: "right" },
                             { key: "horas",         label: "Horas",              align: "right" },
                             { key: "sustentacao",   label: "Hrs Sustentação",    align: "right" },
                             { key: "pctsustentacao",label: "% Sustentação",      align: "right" },
@@ -750,6 +752,8 @@ const ClientAnalysis = () => {
                               <td className="py-2 pr-4 whitespace-nowrap">
                                 {FREQUENCIA_OPTIONS.find(f => f.value === inputs.frequencia)?.label || inputs.frequencia || "—"}
                               </td>
+                              <td className="py-2 pr-4 text-right">{inputs.volumeTransacoes > 0 ? inputs.volumeTransacoes.toLocaleString("pt-BR") : "—"}</td>
+                              <td className="py-2 pr-4 text-right">{inputs.tempoMedioTransacao > 0 ? `${inputs.tempoMedioTransacao} min` : "—"}</td>
                               <td className="py-2 pr-4 text-right">{fmt(horas)}h</td>
                               <td className="py-2 pr-4 text-right">
                                 {typeof results.horasSustentacao === "number" ? `${results.horasSustentacao}h` : "—"}
@@ -848,6 +852,8 @@ const ClientAnalysis = () => {
                           <td className="py-2 pr-4 sticky left-0 z-10 bg-card border-r border-border whitespace-nowrap">Total selecionados</td>
                           <td className="py-2 pr-4"></td>
                           <td className="py-2 pr-4 text-muted-foreground">—</td>
+                          <td className="py-2 pr-4 text-right text-muted-foreground">—</td>
+                          <td className="py-2 pr-4 text-right text-muted-foreground">—</td>
                           <td className="py-2 pr-4 text-right">{fmt(agg.totalHoras)}h</td>
                           <td className="py-2 pr-4 text-right">{fmt(agg.totalSustentacao)}h</td>
                           <td className="py-2 pr-4 text-right text-muted-foreground">{agg.avgPctSustentacao.toFixed(1)}% <span className="text-[10px] font-normal">(média)</span></td>
