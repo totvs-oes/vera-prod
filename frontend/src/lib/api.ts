@@ -554,3 +554,17 @@ export async function apiDeleteClientComment(commentId: string): Promise<void> {
     throw new Error(err.error ?? 'Erro ao excluir comentário');
   }
 }
+
+export interface PlatformUser {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export async function apiGetUsers(): Promise<PlatformUser[]> {
+  const res = await fetch(apiUrl('/api/users'), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao buscar usuários');
+  return res.json();
+}

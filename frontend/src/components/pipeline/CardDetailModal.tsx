@@ -13,8 +13,8 @@ import {
 } from '@/types/pipeline';
 import {
   apiGetPipelineHistory, apiAddPipelineHistory, apiDeletePipelineHistory,
-  apiSearchClients, apiLookupCNPJ, apiGetClient, apiGetClientEstimates, apiGetLookup,
-  ClientContact, LookupItem,
+  apiSearchClients, apiLookupCNPJ, apiGetClient, apiGetClientEstimates, apiGetLookup, apiGetUsers,
+  ClientContact, LookupItem, PlatformUser,
 } from '@/lib/api';
 import { calculateRPA } from '@/lib/rpa-calculator';
 import { calculateAI } from '@/lib/ai-calculator';
@@ -267,6 +267,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
   const [nomeFantasia, setNomeFantasia] = useState('');
   const [segmento, setSegmento] = useState('');
   const [segmentoOptions, setSegmentoOptions] = useState<LookupItem[]>([]);
+  const [platformUsers, setPlatformUsers] = useState<PlatformUser[]>([]);
 
   // Contacts
   const [contacts, setContacts] = useState<ClientContact[]>([]);
@@ -278,6 +279,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
 
   useEffect(() => {
     apiGetLookup('segmento').then(setSegmentoOptions).catch(() => {});
+    apiGetUsers().then(setPlatformUsers).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -650,13 +652,16 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
 
                 {/* Responsável Fast Assessment */}
                 <Field label="Responsável Fast Assessment">
-                  <input
-                    type="email"
-                    className={cn(inputCls, isChanged('fastAssessmentResponsible') && 'text-red-500')}
+                  <select
+                    className={cn(inputCls, 'bg-background', isChanged('fastAssessmentResponsible') && 'text-red-500')}
                     value={form.fastAssessmentResponsible}
                     onChange={e => set('fastAssessmentResponsible', e.target.value)}
-                    placeholder="email@empresa.com"
-                  />
+                  >
+                    <option value="">— Selecionar —</option>
+                    {platformUsers.map(u => (
+                      <option key={u.id} value={u.email}>{u.name} ({u.email})</option>
+                    ))}
+                  </select>
                 </Field>
 
                 {/* T-Cloud */}
