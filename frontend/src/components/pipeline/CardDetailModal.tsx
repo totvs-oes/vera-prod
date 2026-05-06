@@ -870,6 +870,34 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                     )}
                   </div>
                 </div>
+
+                {/* Motivo da Vitória */}
+                <Field label="Motivo da vitória">
+                  <textarea
+                    rows={2}
+                    className={cn(
+                      'w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none',
+                      isChanged('winReason') ? 'text-red-500' : 'text-foreground'
+                    )}
+                    value={form.winReason}
+                    onChange={e => set('winReason', e.target.value)}
+                    placeholder="O que foi decisivo para fechar este negócio..."
+                  />
+                </Field>
+
+                {/* Motivo da Perda */}
+                <Field label="Motivo da perda">
+                  <textarea
+                    rows={2}
+                    className={cn(
+                      'w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none',
+                      isChanged('lossReason') ? 'text-red-500' : 'text-foreground'
+                    )}
+                    value={form.lossReason}
+                    onChange={e => set('lossReason', e.target.value)}
+                    placeholder="Por que este negócio não foi fechado..."
+                  />
+                </Field>
               </>
             )}
 

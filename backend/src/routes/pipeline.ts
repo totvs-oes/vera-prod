@@ -125,6 +125,8 @@ function rowToCard(r: any) {
     currentStatus: r.current_status,
     blocked: r.blocked,
     blockedReason: r.blocked_reason,
+    winReason: r.win_reason ?? '',
+    lossReason: r.loss_reason ?? '',
     estimatedValue: Number(r.estimated_value),
     scoreFinancial: r.score_financial,
     scoreOpportunities: r.score_opportunities,
@@ -226,7 +228,7 @@ router.post('/cards', async (req: AuthRequest, res: Response): Promise<void> => 
   const {
     columnId, clientId = null, clientName, responsible = '', temperature = 'morno',
     priority = 'media', technology = 'RPA', currentStatus = '',
-    blocked = false, blockedReason = '', estimatedValue = 0,
+    blocked = false, blockedReason = '', winReason = '', lossReason = '', estimatedValue = 0,
     scoreFinancial = 3, scoreOpportunities = 3,
     scoreConversion = 3, scoreUrgency = 3, scoreData = 3, scoreComplexity = 3,
     nextStep = '', notes = '', lastContactAt = null,
@@ -254,15 +256,15 @@ router.post('/cards', async (req: AuthRequest, res: Response): Promise<void> => 
   const result = await pool.query(
     `INSERT INTO pipeline_cards
       (column_id, position, client_id, client_name, responsible, temperature, priority, technology,
-       current_status, blocked, blocked_reason, estimated_value,
+       current_status, blocked, blocked_reason, win_reason, loss_reason, estimated_value,
        score_financial, score_opportunities, score_conversion, score_urgency, score_data,
        score_complexity, next_step, notes, last_contact_at, fast_assessment_responsible,
        cliente_t_cloud, codigo_t, probable_sale_date, created_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)
      RETURNING *`,
     [
       columnId, position, resolvedClientId, clientName.trim(), responsible, temperature, priority, technology,
-      currentStatus, blocked, blockedReason, estimatedValue,
+      currentStatus, blocked, blockedReason, winReason, lossReason, estimatedValue,
       scoreFinancial, scoreOpportunities, scoreConversion, scoreUrgency, scoreData,
       scoreComplexity, nextStep, notes, lastContactAt || null, fastAssessmentResponsible,
       clienteTCloud, codigoT, probableSaleDate || null, req.user?.id,
@@ -277,7 +279,7 @@ router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> 
   const { id } = req.params;
   const {
     columnId, position, clientId, clientName, responsible, temperature, priority, technology,
-    currentStatus, blocked, blockedReason, estimatedValue,
+    currentStatus, blocked, blockedReason, winReason, lossReason, estimatedValue,
     scoreFinancial, scoreOpportunities, scoreConversion, scoreUrgency, scoreData,
     scoreComplexity, nextStep, notes, lastContactAt,
     cnpj = null, contacts = null, nomeFantasia = null, segmento = null,
@@ -304,14 +306,14 @@ router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> 
     `UPDATE pipeline_cards SET
       column_id = $1, position = $2, client_id = $3, client_name = $4, responsible = $5,
       temperature = $6, priority = $7, technology = $8, current_status = $9,
-      blocked = $10, blocked_reason = $11, estimated_value = $12,
-      score_financial = $13, score_opportunities = $14, score_conversion = $15,
-      score_urgency = $16, score_data = $17, score_complexity = $18,
-      next_step = $19, notes = $20, last_contact_at = $21,
-      fast_assessment_responsible = $22, cliente_t_cloud = $23, codigo_t = $24,
-      probable_sale_date = $25,
+      blocked = $10, blocked_reason = $11, win_reason = $12, loss_reason = $13, estimated_value = $14,
+      score_financial = $15, score_opportunities = $16, score_conversion = $17,
+      score_urgency = $18, score_data = $19, score_complexity = $20,
+      next_step = $21, notes = $22, last_contact_at = $23,
+      fast_assessment_responsible = $24, cliente_t_cloud = $25, codigo_t = $26,
+      probable_sale_date = $27,
       updated_at = NOW()
-     WHERE id = $26 RETURNING *`,
+     WHERE id = $28 RETURNING *`,
     [
       columnId ?? r.column_id,
       position ?? r.position,
@@ -324,6 +326,8 @@ router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> 
       currentStatus ?? r.current_status,
       blocked ?? r.blocked,
       blockedReason ?? r.blocked_reason,
+      winReason !== undefined ? winReason : (r.win_reason ?? ''),
+      lossReason !== undefined ? lossReason : (r.loss_reason ?? ''),
       estimatedValue ?? r.estimated_value,
       scoreFinancial ?? r.score_financial,
       scoreOpportunities ?? r.score_opportunities,
@@ -354,6 +358,8 @@ router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> 
     { col: 'estimated_value',           label: 'Valor Estimado', format: v => `R$ ${Number(v).toLocaleString('pt-BR')}` },
     { col: 'blocked',                   label: 'Travado', format: v => v ? 'Sim' : 'Não' },
     { col: 'blocked_reason',            label: 'Motivo Bloqueio' },
+    { col: 'win_reason',               label: 'Motivo da Vitória' },
+    { col: 'loss_reason',              label: 'Motivo da Perda' },
     { col: 'next_step',                 label: 'Próximo Passo' },
     { col: 'last_contact_at',           label: 'Data Próxima Reunião', format: v => v ? new Date(v).toLocaleDateString('pt-BR') : '—' },
     { col: 'cliente_t_cloud',           label: 'Cliente no T-Cloud', format: v => v ? 'Sim' : 'Não' },

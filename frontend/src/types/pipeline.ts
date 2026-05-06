@@ -31,6 +31,8 @@ export interface PipelineCard {
   currentStatus: string;
   blocked: boolean;
   blockedReason: string;
+  winReason: string;
+  lossReason: string;
   estimatedValue: number;
   scoreFinancial: number;
   scoreOpportunities: number;
@@ -113,6 +115,8 @@ export const emptyCard = (columnId: string): Omit<PipelineCard, 'id' | 'createdA
   currentStatus: '',
   blocked: false,
   blockedReason: '',
+  winReason: '',
+  lossReason: '',
   estimatedValue: 0,
   scoreFinancial: 3,
   scoreOpportunities: 3,
