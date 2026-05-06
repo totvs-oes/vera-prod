@@ -34,9 +34,7 @@ function PipelineContent() {
 
   const responsibles = useMemo(
     () => [
-      ...new Set(
-        cards.flatMap(c => [c.responsible, c.fastAssessmentResponsible].filter(Boolean))
-      ),
+      ...new Set(cards.map(c => c.fastAssessmentResponsible).filter(Boolean)),
     ].sort(),
     [cards]
   );
@@ -53,7 +51,7 @@ function PipelineContent() {
       if (filters.temperature && card.temperature !== filters.temperature) return false;
       if (filters.priority && card.priority !== filters.priority) return false;
       if (filters.technology && card.technology !== filters.technology) return false;
-      if (filters.responsible && card.responsible !== filters.responsible && card.fastAssessmentResponsible !== filters.responsible) return false;
+      if (filters.responsible && card.fastAssessmentResponsible !== filters.responsible) return false;
       if (filters.saleMonth) {
         if (!card.probableSaleDate) return false;
         const cardMonth = card.probableSaleDate.slice(0, 7); // 'YYYY-MM'
