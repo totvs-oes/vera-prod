@@ -353,8 +353,8 @@ export function calculateRPA(inputs: RPAInputs): RPAResults {
   // AF: Custo por FTE = V / U
   const custoPorFTE = custoMedioEnvolvidos;
 
-  // W: Custo de Retrabalho = (Média de Erros Humanos * Volume de Transações) * Custo da Transação
-  const custoRetrabalho = (inputs.mediaErrosHumanos / 100) * inputs.volumeTransacoes * custoTransacao;
+  // W: Custo de Retrabalho = Taxa de Erro * FTE Investido * Custo Médio por Pessoa
+  const custoRetrabalho = (inputs.mediaErrosHumanos / 100) * fteInvestido * custoMedioEnvolvidos;
 
   // === COMPLEXITY SCORES ===
   const resultado5 = PICOS_SCORE[inputs.picosProcesso] ?? "N/A";

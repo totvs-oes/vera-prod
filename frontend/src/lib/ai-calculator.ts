@@ -277,7 +277,7 @@ export function calculateAI(inputs: AIInputs): AIResults {
   const custoTransacao = inputs.volumeTransacoes > 0 ? inputs.custoTotalMensal / inputs.volumeTransacoes : 0;
   const transacoesPorFTE = inputs.qtdColaboradores > 0 ? inputs.volumeTransacoes / inputs.qtdColaboradores : 0;
   const custoPorFTE = custoMedioEnvolvidos;
-  const custoRetrabalho = (inputs.mediaErrosHumanos / 100) * inputs.volumeTransacoes * custoTransacao;
+  const custoRetrabalho = (inputs.mediaErrosHumanos / 100) * fteInvestido * custoMedioEnvolvidos;
 
   // === COMPLEXITY SCORES ===
   const aprendizadoPeso = getPeso(AI_APRENDIZADO_OPTIONS, inputs.aprendizadoContinuo);
