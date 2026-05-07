@@ -37,15 +37,15 @@ function getFreqDivisor(frequency: string, avgWorkDays: number): number {
 
 export function calcAutomation(a: Automation): AutomationCalc {
   const avgCostPerEmployee = a.employeeCount > 0 ? a.totalMonthlyCost / a.employeeCount : 0;
-  const reworkCost = a.humanErrorRate * a.totalMonthlyCost;
   const timeInvested = (a.transactionVolume * a.avgTimePerTransaction) / 60;
   const freqDivisor = getFreqDivisor(a.frequency, a.avgWorkDays);
   const monthlyCapacity = a.dailyHours * freqDivisor;
   const fte = monthlyCapacity > 0 ? Math.round((timeInvested / monthlyCapacity) * 1e6) / 1e6 : 0;
-  // activityCost = Custo por Transação (matches calculator field "Custo da Transação")
-  const activityCost = a.transactionVolume > 0 ? Math.round((a.totalMonthlyCost / a.transactionVolume) * 1e6) / 1e6 : 0;
+  // AD: Custo da Atividade = (Custo Total Mensal * FTE Investido) / Volume de Transações
+  const activityCost = a.transactionVolume > 0 ? (a.totalMonthlyCost * fte) / a.transactionVolume : 0;
+  // W: Custo de Retrabalho = Taxa de Erro * Custo Total Mensal * FTE Investido
+  const reworkCost = a.humanErrorRate * a.totalMonthlyCost * fte;
   const ftePostAutomation = Math.round(fte * (1 - a.automationCompression) * 1e6) / 1e6;
-  // costSavings = Retorno Mensal (matches calculator formula: custoMedioEnvolvidos * %automação * fte + retrabalho)
   const costSavings = Math.round(((avgCostPerEmployee * a.automationCompression * fte) + reworkCost) * 1e6) / 1e6;
   const annualCostSavings = costSavings * 12;
   return { ...a, avgCostPerEmployee, reworkCost, timeInvested, fte, activityCost, ftePostAutomation, costSavings, annualCostSavings };
