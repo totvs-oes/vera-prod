@@ -274,10 +274,11 @@ export function calculateAI(inputs: AIInputs): AIResults {
   const fteDivisor = getFteDivisor(inputs.frequencia, inputs.mediaDiasMes);
   const fteDenominator = inputs.cargaHorariaDiaria * fteDivisor;
   const fteInvestido = fteDenominator > 0 ? horasInvestidas / fteDenominator : 0;
-  const custoTransacao = inputs.volumeTransacoes > 0 ? inputs.custoTotalMensal / inputs.volumeTransacoes : 0;
+  // AD: Custo da Transação = Custo Total Mensal * FTE Investido
+  const custoTransacao = inputs.custoTotalMensal * fteInvestido;
   const transacoesPorFTE = inputs.qtdColaboradores > 0 ? inputs.volumeTransacoes / inputs.qtdColaboradores : 0;
   const custoPorFTE = custoMedioEnvolvidos;
-  const custoRetrabalho = (inputs.mediaErrosHumanos / 100) * fteInvestido * custoMedioEnvolvidos;
+  const custoRetrabalho = (inputs.mediaErrosHumanos / 100) * inputs.volumeTransacoes * custoTransacao;
 
   // === COMPLEXITY SCORES ===
   const aprendizadoPeso = getPeso(AI_APRENDIZADO_OPTIONS, inputs.aprendizadoContinuo);

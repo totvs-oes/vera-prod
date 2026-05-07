@@ -342,9 +342,8 @@ export function calculateRPA(inputs: RPAInputs): RPAResults {
   const fteDenominator = inputs.cargaHorariaDiaria * fteDivisor;
   const fteInvestido = fteDenominator > 0 ? horasInvestidas / fteDenominator : 0;
 
-  // AD: Custo da Transação = V / S
-  const custoTransacao =
-    inputs.volumeTransacoes > 0 ? inputs.custoTotalMensal / inputs.volumeTransacoes : 0;
+  // AD: Custo da Transação = Custo Total Mensal * FTE Investido
+  const custoTransacao = inputs.custoTotalMensal * fteInvestido;
 
   // AE: Transações por FTE = S / U
   const transacoesPorFTE =
@@ -353,8 +352,8 @@ export function calculateRPA(inputs: RPAInputs): RPAResults {
   // AF: Custo por FTE = V / U
   const custoPorFTE = custoMedioEnvolvidos;
 
-  // W: Custo de Retrabalho = Taxa de Erro * FTE Investido * Custo Médio por Pessoa
-  const custoRetrabalho = (inputs.mediaErrosHumanos / 100) * fteInvestido * custoMedioEnvolvidos;
+  // W: Custo de Retrabalho = (Taxa de Erro * Volume de Transações) * Custo da Transação
+  const custoRetrabalho = (inputs.mediaErrosHumanos / 100) * inputs.volumeTransacoes * custoTransacao;
 
   // === COMPLEXITY SCORES ===
   const resultado5 = PICOS_SCORE[inputs.picosProcesso] ?? "N/A";
