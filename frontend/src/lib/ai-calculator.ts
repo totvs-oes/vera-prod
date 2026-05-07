@@ -274,8 +274,8 @@ export function calculateAI(inputs: AIInputs): AIResults {
   const fteDivisor = getFteDivisor(inputs.frequencia, inputs.mediaDiasMes);
   const fteDenominator = inputs.cargaHorariaDiaria * fteDivisor;
   const fteInvestido = fteDenominator > 0 ? horasInvestidas / fteDenominator : 0;
-  // AD: Custo da Transação = Custo Total Mensal * FTE Investido
-  const custoTransacao = inputs.custoTotalMensal * fteInvestido;
+  // AD: Custo da Transação = (Custo Total Mensal * FTE Investido) / Volume de Transações
+  const custoTransacao = inputs.volumeTransacoes > 0 ? (inputs.custoTotalMensal * fteInvestido) / inputs.volumeTransacoes : 0;
   const transacoesPorFTE = inputs.qtdColaboradores > 0 ? inputs.volumeTransacoes / inputs.qtdColaboradores : 0;
   const custoPorFTE = custoMedioEnvolvidos;
   const custoRetrabalho = (inputs.mediaErrosHumanos / 100) * inputs.volumeTransacoes * custoTransacao;

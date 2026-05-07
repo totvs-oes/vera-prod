@@ -342,8 +342,8 @@ export function calculateRPA(inputs: RPAInputs): RPAResults {
   const fteDenominator = inputs.cargaHorariaDiaria * fteDivisor;
   const fteInvestido = fteDenominator > 0 ? horasInvestidas / fteDenominator : 0;
 
-  // AD: Custo da Transação = Custo Total Mensal * FTE Investido
-  const custoTransacao = inputs.custoTotalMensal * fteInvestido;
+  // AD: Custo da Transação = (Custo Total Mensal * FTE Investido) / Volume de Transações
+  const custoTransacao = inputs.volumeTransacoes > 0 ? (inputs.custoTotalMensal * fteInvestido) / inputs.volumeTransacoes : 0;
 
   // AE: Transações por FTE = S / U
   const transacoesPorFTE =
