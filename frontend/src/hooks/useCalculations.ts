@@ -166,6 +166,25 @@ export function useCalculations(
       processByName[proc].push(ac);
     });
 
+    // Pre-compute termination cost per month key grouped by process (same logic as OutrosCustosTab)
+    const terminationByMonthKey: Record<string, number> = {};
+    {
+      const threshold = premises.terminationFteThreshold > 0 ? premises.terminationFteThreshold : 1;
+      const byProcess: Record<string, { totalReduction: number; latestGoLive: string }> = {};
+      automationCalcs.forEach(ac => {
+        const reduction = ac.fte - ac.ftePostAutomation;
+        if (reduction <= 0 || !ac.goLiveDate) return;
+        const proc = ac.process || 'Sem Processo';
+        if (!byProcess[proc]) byProcess[proc] = { totalReduction: 0, latestGoLive: ac.goLiveDate };
+        byProcess[proc].totalReduction += reduction;
+        if (ac.goLiveDate > byProcess[proc].latestGoLive) byProcess[proc].latestGoLive = ac.goLiveDate;
+      });
+      Object.values(byProcess).forEach(({ totalReduction, latestGoLive }) => {
+        const units = Math.floor((totalReduction + 1e-9) / threshold);
+        if (units > 0) terminationByMonthKey[latestGoLive] = (terminationByMonthKey[latestGoLive] || 0) + units * premises.terminationCost;
+      });
+    }
+
     const data = months.map((month, mi) => {
       let totalFteAsIs = 0;
       let totalFteToBe = 0;
@@ -214,18 +233,8 @@ export function useCalculations(
         }
       });
 
-      let terminationCost = 0;
-      const threshold = premises.terminationFteThreshold > 0 ? premises.terminationFteThreshold : 1;
-      automationCalcs.forEach(ac => {
-        const goLive = parseYearMonth(ac.goLiveDate);
-        if (goLive && month.date.getFullYear() === goLive.getFullYear() && month.date.getMonth() === goLive.getMonth()) {
-          const fteReduction = ac.fte - ac.ftePostAutomation;
-          if (fteReduction > 0) {
-            const units = Math.floor((fteReduction + 1e-9) / threshold);
-            if (units > 0) terminationCost += units * premises.terminationCost;
-          }
-        }
-      });
+      const monthKey = `${month.date.getFullYear()}-${String(month.date.getMonth() + 1).padStart(2, '0')}`;
+      const terminationCost = terminationByMonthKey[monthKey] || 0;
 
       let consultingCost = 0;
       premises.consultingProjects.forEach(cp => {
