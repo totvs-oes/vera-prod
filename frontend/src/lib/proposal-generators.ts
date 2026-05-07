@@ -654,6 +654,7 @@ function addPerProcessSlides(pptx: PptxGenJS, estimates: EstimateItem[]) {
   const WHITE = 'FFFFFF';
   const LIGHT = 'F5F7FF';
   const GRAY = '64748B';
+  const DARK = '1E293B';
 
   for (const est of estimates) {
     const rawPasso = est.row?.passo_a_passo || '';
@@ -664,17 +665,17 @@ function addPerProcessSlides(pptx: PptxGenJS, estimates: EstimateItem[]) {
 
     if (passos.length > 0) {
       const ppSlide = pptx.addSlide();
-      ppSlide.background = { color: WHITE };
-      ppSlide.addShape('rect' as any, { x: 0, y: 0, w: '100%', h: 1.1, fill: { color: PRIMARY } });
+      ppSlide.addShape('rect' as any, { x: 0, y: 0, w: '100%', h: 1.1 });
       ppSlide.addText(est.nome, { x: 0.5, y: 0.1, w: '75%', h: 0.55, fontSize: 20, bold: true, color: WHITE });
       ppSlide.addText('Passo a Passo do Processo', { x: 0.5, y: 0.65, w: '75%', h: 0.35, fontSize: 12, color: 'C7D2FE' });
 
-      const PER_ROW = Math.min(passos.length, 4);
+      const PER_ROW = Math.min(passos.length, 10);
       const ROWS = Math.ceil(passos.length / PER_ROW);
-      const MARGIN_X = 0.35, START_Y = 1.25, ARROW_W = 0.28;
-      const AVAIL_W = 13.33 - MARGIN_X * 2;
-      const BOX_W = (AVAIL_W - ARROW_W * (PER_ROW - 1)) / PER_ROW;
-      const BOX_H = ROWS === 1 ? 2.4 : ROWS === 2 ? 1.85 : 1.5;
+      const MARGIN_X = 1.5, START_Y = 1.25, ARROW_W = 0.28;
+      const AVAIL_W = 26 - MARGIN_X * 2;
+      const rawBOX_W = (AVAIL_W - ARROW_W * (PER_ROW - 1)) / PER_ROW;
+      const BOX_W = passos.length === 1 ? Math.min(rawBOX_W, 4.0) : rawBOX_W;
+      const BOX_H = ROWS === 1 ? 1.2 : ROWS === 2 ? 1.6 : 2.5;
       const BADGE_R = 0.22, GAP_Y = 0.28;
 
       passos.forEach((texto: string, idx: number) => {
@@ -685,19 +686,19 @@ function addPerProcessSlides(pptx: PptxGenJS, estimates: EstimateItem[]) {
 
         ppSlide.addShape('roundRect' as any, {
           x, y: y + BADGE_R, w: BOX_W, h: BOX_H,
-          fill: { color: LIGHT }, line: { color: PRIMARY, width: 1.2 }, rectRadius: 0.08,
+          fill: { color: LIGHT }, line: {  width: 1.2 }, rectRadius: 0.08,
         });
         ppSlide.addShape('ellipse' as any, {
           x: x + BOX_W / 2 - BADGE_R, y, w: BADGE_R * 2, h: BADGE_R * 2,
-          fill: { color: PRIMARY }, line: { color: WHITE, width: 1 },
+          fill: { color: WHITE }, line: { color: DARK, width: 1 },
         });
         ppSlide.addText(String(idx + 1), {
           x: x + BOX_W / 2 - BADGE_R, y, w: BADGE_R * 2, h: BADGE_R * 2,
-          fontSize: 9, bold: true, color: WHITE, align: 'center', valign: 'middle',
+          fontSize: 9, bold: true, color: DARK, align: 'center', valign: 'middle',
         });
         ppSlide.addText(texto, {
           x: x + 0.1, y: y + BADGE_R + 0.1, w: BOX_W - 0.2, h: BOX_H - 0.18,
-          fontSize: 9.5, color: '1E293B', align: 'center', valign: 'middle', wrap: true,
+          fontSize: 11, color: '1E293B', align: 'center', valign: 'middle', wrap: true,
         });
         const isLastInRow = col === PER_ROW - 1 || idx === passos.length - 1;
         if (!isLastInRow) {
@@ -809,6 +810,7 @@ async function mergePptxAtMarker(rawZip: PizZip, renderedBuffer: ArrayBuffer, dy
 }
 
 async function generatePPTFromTemplate(data: ProposalData, template: { name: string; base64: string }) {
+  debugger
   const binaryStr = atob(template.base64);
   const bytes = new Uint8Array(binaryStr.length);
   for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
@@ -871,7 +873,6 @@ export async function generatePPT(data: ProposalData) {
 
   // ── Slide 1: Capa ──
   const capa = pptx.addSlide();
-  capa.background = { color: PRIMARY };
   addTitle(capa, data.titulo, { y: 1.8, fontSize: 34, align: 'center', w: '100%', x: 0 });
   capa.addText(data.clientName, { x: 0, y: 2.8, w: '100%', h: 0.6, fontSize: 20, color: 'C7D2FE', align: 'center' });
   capa.addText(`Gerado em ${data.dataGeracao}  |  Válido por ${data.validadeDias} dias`, {
@@ -884,7 +885,6 @@ export async function generatePPT(data: ProposalData) {
   // ── Slide 2: Agenda ──
   if (data.estimates.length > 0) {
     const agenda = pptx.addSlide();
-    agenda.background = { color: LIGHT };
     agenda.addText('Agenda', { x: 0.5, y: 0.3, w: '90%', h: 0.7, fontSize: 26, bold: true, color: PRIMARY });
     agenda.addShape('line' as any, { x: 0.5, y: 1.0, w: 12, h: 0, line: { color: PRIMARY, width: 2 } });
 
@@ -902,7 +902,6 @@ export async function generatePPT(data: ProposalData) {
     const totalCusto = data.estimates.reduce((s, e) => s + e.results.custoPropostaTotal, 0);
 
     const sumSlide = pptx.addSlide();
-    sumSlide.background = { color: WHITE };
     sumSlide.addText('Sumário Executivo', { x: 0.5, y: 0.2, w: '90%', h: 0.7, fontSize: 24, bold: true, color: PRIMARY });
     sumSlide.addShape('line' as any, { x: 0.5, y: 0.9, w: 12, h: 0, line: { color: PRIMARY, width: 2 } });
 
@@ -953,7 +952,6 @@ export async function generatePPT(data: ProposalData) {
   // ── Slide: Premissas Adicionais ──
   if (data.premissasAdicionais.trim()) {
     const paSlide = pptx.addSlide();
-    paSlide.background = { color: WHITE };
     paSlide.addText('Premissas Adicionais', { x: 0.5, y: 0.2, w: '90%', h: 0.7, fontSize: 24, bold: true, color: PRIMARY });
     paSlide.addShape('line' as any, { x: 0.5, y: 0.9, w: 12, h: 0, line: { color: PRIMARY, width: 2 } });
     paSlide.addText(data.premissasAdicionais, {
@@ -965,7 +963,6 @@ export async function generatePPT(data: ProposalData) {
   // ── Slide: Condições Comerciais ──
   if (data.condicoesComerciais.trim()) {
     const ccSlide = pptx.addSlide();
-    ccSlide.background = { color: WHITE };
     ccSlide.addText('Condições Comerciais', { x: 0.5, y: 0.2, w: '90%', h: 0.7, fontSize: 24, bold: true, color: PRIMARY });
     ccSlide.addShape('line' as any, { x: 0.5, y: 0.9, w: 12, h: 0, line: { color: PRIMARY, width: 2 } });
     ccSlide.addText(data.condicoesComerciais, {
@@ -976,7 +973,6 @@ export async function generatePPT(data: ProposalData) {
 
   // ── Slide final: Próximos passos ──
   const final = pptx.addSlide();
-  final.background = { color: PRIMARY };
   final.addText('Próximos Passos', { x: 0, y: 1.5, w: '100%', h: 0.9, fontSize: 30, bold: true, color: WHITE, align: 'center' });
   final.addText('Entre em contato para avançar com a proposta', { x: 0, y: 2.6, w: '100%', h: 0.5, fontSize: 16, color: 'C7D2FE', align: 'center' });
   final.addText(data.responsavel, { x: 0, y: 3.3, w: '100%', h: 0.5, fontSize: 14, color: 'C7D2FE', align: 'center' });
