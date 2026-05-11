@@ -472,4 +472,38 @@ router.delete('/history/:id', async (req: AuthRequest, res: Response): Promise<v
   res.json({ ok: true });
 });
 
+// ── all meeting history (for calendar) ────────────────────────────────────────
+router.get('/history/meetings', async (req: AuthRequest, res: Response): Promise<void> => {
+  const result = await pool.query(
+    `SELECT h.id, h.card_id, h.detail, h.created_at,
+            c.client_name, COALESCE(cl.nome_fantasia, '') AS nome_fantasia,
+            c.temperature, c.technology,
+            c.responsible, c.next_step, c.notes, c.fast_assessment_responsible
+     FROM pipeline_history h
+     JOIN pipeline_cards c ON c.id = h.card_id
+     LEFT JOIN clients cl ON cl.client_id = c.client_id
+     WHERE h.action = 'meeting'
+     ORDER BY h.created_at DESC`
+  );
+  res.json(result.rows.map(r => {
+    const dateMatch = (r.detail ?? '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    const date = dateMatch
+      ? `${dateMatch[3]}-${dateMatch[2]}-${dateMatch[1]}`
+      : (r.created_at as Date).toISOString().slice(0, 10);
+    return {
+      id: r.id,
+      cardId: r.card_id,
+      date,
+      clientName: r.client_name,
+      nomeFantasia: r.nome_fantasia,
+      temperature: r.temperature,
+      technology: r.technology,
+      responsible: r.responsible,
+      nextStep: r.next_step,
+      notes: r.notes,
+      fastAssessmentResponsible: r.fast_assessment_responsible,
+    };
+  }));
+});
+
 export default router;

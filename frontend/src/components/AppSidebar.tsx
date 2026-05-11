@@ -1,6 +1,7 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   Bot,
+  Home,
   LayoutDashboard,
   Building2,
   Briefcase,
@@ -12,16 +13,12 @@ import {
   Kanban,
   FileOutput,
   UsersRound,
+  CalendarDays,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import { useState } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-
-const navItems = [
-  { label: "Calculadora de Viabilidade", icon: LayoutDashboard, to: "/", exact: true },
-  { label: "Painel Executivo", icon: Building2, to: "/client-analysis" },
-];
 
 function NavItem({
   to,
@@ -95,40 +92,18 @@ const AppSidebar = () => {
 
       {/* Nav items */}
       <nav className="flex-1 py-3 px-2 space-y-0.5 overflow-y-auto">
-        <>
-          <NavItem to="/pipeline" icon={Kanban} label="Pipeline" collapsed={collapsed} />
-        </>
-        {navItems.map((item) => (
-          <NavItem key={item.to} {...item} collapsed={collapsed} />
-        ))}
-
-        <NavItem
-          to="/business-case"
-          icon={Briefcase}
-          label="Business Case"
-          collapsed={collapsed}
-        />
+        <NavItem to="/admin-home" icon={Home} label="Home" collapsed={collapsed} />
+        <NavItem to="/pipeline" icon={Kanban} label="Pipeline" collapsed={collapsed} />
+        <NavItem to="/reunioes" icon={CalendarDays} label="Reuniões" collapsed={collapsed} />
+        <NavItem to="/" icon={LayoutDashboard} label="Calculadora de Viabilidade" exact collapsed={collapsed} />
+        <NavItem to="/client-analysis" icon={Building2} label="Painel Executivo" collapsed={collapsed} />
+        <NavItem to="/business-case" icon={Briefcase} label="Business Case" collapsed={collapsed} />
         <NavItem to="/propostas" icon={FileOutput} label="Propostas" collapsed={collapsed} />
-        <NavItem
-          to="/clients"
-          icon={UsersRound}
-          label="Clientes"
-          collapsed={collapsed}
-        />
+        <NavItem to="/clients" icon={UsersRound} label="Clientes" collapsed={collapsed} />
         {user?.role === "admin" && (
           <>
-            <NavItem
-              to="/cadastros"
-              icon={ClipboardList}
-              label="Cadastros"
-              collapsed={collapsed}
-            />
-            <NavItem
-              to="/admin"
-              icon={Shield}
-              label="Admin"
-              collapsed={collapsed}
-            />
+            <NavItem to="/cadastros" icon={ClipboardList} label="Cadastros" collapsed={collapsed} />
+            <NavItem to="/admin" icon={Shield} label="Admin" collapsed={collapsed} />
           </>
         )}
       </nav>

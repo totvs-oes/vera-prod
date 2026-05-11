@@ -67,6 +67,15 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
+function Section({ label }: { label: string }) {
+  return (
+    <div className="flex items-center gap-2 pt-1">
+      <span className="text-[10px] font-bold uppercase tracking-widest text-foreground whitespace-nowrap">{label}</span>
+      <div className="flex-1 h-px bg-border" />
+    </div>
+  );
+}
+
 // Combobox para status (colunas do kanban)
 function StatusCombobox({ value, onChange, columns }: {
   value: string; onChange: (v: string) => void; columns: PipelineColumn[];
@@ -318,14 +327,14 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
   }, [card]);
 
   useEffect(() => {
-    if (tab === 'history' && card) {
+    if (card) {
       setHistLoading(true);
       apiGetPipelineHistory(card.id)
         .then(setHistory)
         .catch(() => toast.error('Erro ao carregar histórico'))
         .finally(() => setHistLoading(false));
     }
-  }, [tab, card]);
+  }, [card]);
 
   useEffect(() => {
     if (tab === 'dimensionamentos' && card?.clientId) {
@@ -437,10 +446,22 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
       } else {
         const updated = await updateCard(card.id, payload);
         if (updated) {
-          // salva histórico pendente
-          for (const note of pendingHistory) {
-            await apiAddPipelineHistory(card.id, { action: 'contact', detail: note });
+          const historyEntries: { action: string; detail: string }[] = [];
+
+          // Auto-log quando a data da reunião muda (preserva histórico de agendamentos)
+          if (form.lastContactAt && form.lastContactAt !== originalForm.lastContactAt) {
+            const newDate = format(parseISO(form.lastContactAt.slice(0, 10)), 'dd/MM/yyyy');
+            historyEntries.push({ action: 'meeting', detail: `Reunião agendada em ${newDate}` });
           }
+
+          for (const note of pendingHistory) {
+            historyEntries.push({ action: 'contact', detail: note });
+          }
+
+          for (const entry of historyEntries) {
+            await apiAddPipelineHistory(card.id, entry);
+          }
+
           toast.success('Card atualizado');
           onClose();
         }
@@ -546,6 +567,8 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
             {/* ── aba informações ── */}
             {tab === 'info' && (
               <>
+                <Section label="Dados do Cliente" />
+
                 {/* CNPJ lookup — apenas no cadastro */}
                 {isNew && (
                   <Field label="CNPJ (opcional)">
@@ -642,6 +665,32 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                   </select>
                 </Field>
 
+                {/* T-Cloud */}
+                <div className="grid grid-cols-2 gap-3 items-end">
+                  <div className="flex items-center gap-3 h-8">
+                    <input
+                      type="checkbox"
+                      id="clienteTCloud"
+                      checked={form.clienteTCloud}
+                      onChange={e => set('clienteTCloud', e.target.checked)}
+                      className="w-4 h-4 accent-primary"
+                    />
+                    <label htmlFor="clienteTCloud" className="text-sm font-medium text-foreground cursor-pointer select-none">
+                      Cliente no T-Cloud
+                    </label>
+                  </div>
+                  <Field label="Código T">
+                    <input
+                      className={cn(inputCls, isChanged('codigoT') && 'text-red-500')}
+                      value={form.codigoT}
+                      onChange={e => set('codigoT', e.target.value)}
+                      placeholder="Ex: T-1234"
+                    />
+                  </Field>
+                </div>
+
+                <Section label="Equipe" />
+
                 {/* Responsável */}
                 <Field label="Responsável">
                   <input
@@ -666,29 +715,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                   </select>
                 </Field>
 
-                {/* T-Cloud */}
-                <div className="grid grid-cols-2 gap-3 items-end">
-                  <div className="flex items-center gap-3 h-8">
-                    <input
-                      type="checkbox"
-                      id="clienteTCloud"
-                      checked={form.clienteTCloud}
-                      onChange={e => set('clienteTCloud', e.target.checked)}
-                      className="w-4 h-4 accent-primary"
-                    />
-                    <label htmlFor="clienteTCloud" className="text-sm font-medium text-foreground cursor-pointer select-none">
-                      Cliente no T-Cloud
-                    </label>
-                  </div>
-                  <Field label="Código T">
-                    <input
-                      className={cn(inputCls, isChanged('codigoT') && 'text-red-500')}
-                      value={form.codigoT}
-                      onChange={e => set('codigoT', e.target.value)}
-                      placeholder="Ex: T-1234"
-                    />
-                  </Field>
-                </div>
+                <Section label="Comercial" />
 
                 {/* Status */}
                 <Field label="Status atual">
@@ -776,37 +803,6 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                   </Field>
                 </div>
 
-                {/* Último contato */}
-                <Field label="Data da Próxima Reunião">
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <button
-                        type="button"
-                        className={cn(
-                          inputCls,
-                          'flex items-center gap-2 text-left',
-                          !form.lastContactAt && 'text-muted-foreground',
-                          isChanged('lastContactAt') && 'text-red-500'
-                        )}
-                      >
-                        <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
-                        {form.lastContactAt
-                          ? format(parseISO(form.lastContactAt.slice(0, 10)), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })
-                          : 'Selecionar data'}
-                      </button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar
-                        mode="single"
-                        locale={ptBR}
-                        selected={form.lastContactAt ? parseISO(form.lastContactAt.slice(0, 10)) : undefined}
-                        onSelect={date => set('lastContactAt', date ? format(date, 'yyyy-MM-dd') : null)}
-                        initialFocus
-                      />
-                    </PopoverContent>
-                  </Popover>
-                </Field>
-
                 {/* Data provável de venda */}
                 <Field label="Data provável de venda">
                   <MonthPicker
@@ -815,6 +811,82 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                     triggerClassName={isChanged('probableSaleDate') ? 'text-red-500' : undefined}
                   />
                 </Field>
+
+                <Section label="Acompanhamento" />
+
+                {/* Último contato */}
+                <Field label="Data da Próxima Reunião">
+                  <div className="flex gap-2">
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          className={cn(
+                            inputCls,
+                            'flex items-center gap-2 text-left flex-1',
+                            !form.lastContactAt && 'text-muted-foreground',
+                            isChanged('lastContactAt') && 'text-red-500'
+                          )}
+                        >
+                          <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
+                          {form.lastContactAt
+                            ? format(parseISO(form.lastContactAt.slice(0, 10)), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })
+                            : 'Selecionar data'}
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          locale={ptBR}
+                          selected={form.lastContactAt ? parseISO(form.lastContactAt.slice(0, 10)) : undefined}
+                          onSelect={date => set('lastContactAt', date ? format(date, 'yyyy-MM-dd') : null)}
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                    {form.lastContactAt && (
+                      <button
+                        type="button"
+                        onClick={() => set('lastContactAt', null)}
+                        title="Limpar data"
+                        className="flex items-center justify-center w-8 h-8 rounded-md border border-border text-muted-foreground hover:text-rose-500 hover:border-rose-200 transition-colors shrink-0"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </Field>
+
+                {/* Histórico de reuniões agendadas */}
+                {history.filter(h => h.action === 'meeting').length > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">Reuniões registradas</p>
+                    <div className="rounded-md border border-border divide-y divide-border">
+                      {history.filter(h => h.action === 'meeting').map(h => {
+                        const dateMatch = h.detail?.match(/(\d{2}\/\d{2}\/\d{4})/);
+                        const label = dateMatch
+                          ? `Reunião agendada em ${dateMatch[1]}`
+                          : `Reunião registrada em ${format(parseISO(h.createdAt.slice(0, 10)), 'dd/MM/yyyy')}`;
+                        return (
+                          <div key={h.id} className="flex items-center justify-between px-3 py-1.5 group">
+                            <div className="flex items-center gap-2">
+                              <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                              <span className="text-xs text-foreground">{label}</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteHistory(h.id)}
+                              className="opacity-0 group-hover:opacity-100 p-1 rounded text-muted-foreground hover:text-rose-500 transition-all"
+                              title="Remover"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Próximo passo */}
                 <Field label="Próximo passo">
@@ -872,6 +944,8 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                     )}
                   </div>
                 </div>
+
+                <Section label="Resultado" />
 
                 {/* Motivo de Vitória / Perda */}
                 <Field label="Motivo de Vitória / Perda">
@@ -1204,8 +1278,9 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                         <div key={h.id} className="flex gap-3 py-3 group">
                           <div className={cn(
                             'w-1.5 h-1.5 rounded-full mt-1.5 shrink-0',
-                            h.action === 'moved' ? 'bg-amber-400' :
-                            h.action === 'updated' ? 'bg-blue-400' : 'bg-primary'
+                            h.action === 'moved'    ? 'bg-amber-400' :
+                            h.action === 'updated'  ? 'bg-blue-400'  :
+                            h.action === 'meeting'  ? 'bg-emerald-400' : 'bg-primary'
                           )} />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-start justify-between gap-2">

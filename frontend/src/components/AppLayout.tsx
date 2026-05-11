@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import AppSidebar from "./AppSidebar";
 import { AIChatModal } from "./AIChatModal";
+import { NotificationBell } from "./NotificationBell";
 import { Bot } from "lucide-react";
 
 interface AppLayoutProps {
@@ -13,9 +14,18 @@ const AppLayout = ({ children }: AppLayoutProps) => {
   return (
     <div className="flex flex-row min-h-screen grid-bg">
       <AppSidebar />
-      <main className="flex-1 overflow-y-auto">
-        {children}
-      </main>
+
+      <div className="flex-1 flex flex-col overflow-hidden">
+        {/* Header */}
+        <header className="h-11 shrink-0 border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-30 flex items-center justify-end px-4 gap-2">
+          <NotificationBell />
+        </header>
+
+        {/* Conteúdo */}
+        <main className="flex-1 overflow-y-auto">
+          {children}
+        </main>
+      </div>
 
       {/* Botão flutuante IA */}
       <button

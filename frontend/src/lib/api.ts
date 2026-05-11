@@ -483,6 +483,28 @@ export async function apiGetPipelineHistory(cardId: string): Promise<any[]> {
   return res.json();
 }
 
+export interface MeetingEvent {
+  id: string;
+  cardId: string;
+  date: string; // yyyy-MM-dd
+  clientName: string;
+  nomeFantasia?: string | null;
+  temperature: string;
+  technology: string;
+  responsible?: string | null;
+  nextStep?: string | null;
+  notes?: string | null;
+  fastAssessmentResponsible?: string | null;
+}
+
+export async function apiGetAllMeetingHistory(): Promise<MeetingEvent[]> {
+  const res = await fetch(apiUrl('/api/pipeline/history/meetings'), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao buscar reuniões');
+  return res.json();
+}
+
 export async function apiDeletePipelineHistory(historyId: string): Promise<void> {
   const res = await fetch(apiUrl(`/api/pipeline/history/${historyId}`), {
     method: 'DELETE',

@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/context/AuthContext";
 import { PipelineProvider } from "@/context/PipelineContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
@@ -21,6 +21,7 @@ import BusinessCase from "./pages/BusinessCase";
 import Pipeline from "./pages/Pipeline";
 import Propostas from "./pages/Propostas";
 import ClientsPanel from "./pages/ClientsPanel";
+import Reunioes from "./pages/Reunioes";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -54,7 +55,7 @@ const App = () => (
             <Route
               path="/admin-home"
               element={
-                <ProtectedRoute adminOnly>
+                <ProtectedRoute>
                   <AdminHome />
                 </ProtectedRoute>
               }
@@ -118,6 +119,15 @@ const App = () => (
               element={
                 <ProtectedRoute>
                   <ClientsPanel />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/reunioes"
+              element={
+                <ProtectedRoute>
+                  <Reunioes />
                 </ProtectedRoute>
               }
             />
