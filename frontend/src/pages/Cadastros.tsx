@@ -1230,6 +1230,7 @@ const Cadastros = () => (
           <TabsTrigger value="bc" className="font-display text-xs">Business Case</TabsTrigger>
           <TabsTrigger value="ia" className="font-display text-xs">Assistente IA</TabsTrigger>
           <TabsTrigger value="propostas" className="font-display text-xs">Propostas</TabsTrigger>
+          <TabsTrigger value="pipeline" className="font-display text-xs">Pipeline</TabsTrigger>
         </TabsList>
 
         <TabsContent value="viabilidade">
@@ -1283,6 +1284,23 @@ const Cadastros = () => (
               </TabsContent>
               <TabsContent value="template-pptx">
                 <PPTXTemplateSection />
+              </TabsContent>
+            </Tabs>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="pipeline">
+          <div className="glass-card p-6">
+            <Tabs defaultValue="motivo_vitoria">
+              <TabsList className="mb-6">
+                <TabsTrigger value="motivo_vitoria" className="font-display text-xs">Motivo de Vitória</TabsTrigger>
+                <TabsTrigger value="motivo_perda" className="font-display text-xs">Motivo de Perda</TabsTrigger>
+              </TabsList>
+              <TabsContent value="motivo_vitoria">
+                <LookupSection type="motivo_vitoria" />
+              </TabsContent>
+              <TabsContent value="motivo_perda">
+                <LookupSection type="motivo_perda" />
               </TabsContent>
             </Tabs>
           </div>
