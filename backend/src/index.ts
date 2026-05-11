@@ -12,6 +12,8 @@ import pipelineRoutes from './routes/pipeline';
 import clientsRoutes from './routes/clients';
 import clientCommentsRoutes from './routes/clientComments';
 import usersRoutes from './routes/users';
+import rolesRoutes from './routes/roles';
+import { runMigrations } from './migrate';
 dotenv.config();
 
 const app = express();
@@ -37,17 +39,17 @@ app.use('/api/pipeline', pipelineRoutes);
 app.use('/api/clients', clientsRoutes);
 app.use('/api/client-comments', clientCommentsRoutes);
 app.use('/api/users', usersRoutes);
+app.use('/api/roles', rolesRoutes);
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-
 // Sobe servidor local apenas fora do Vercel
 if (process.env.VERCEL !== '1') {
   const PORT = process.env.PORT || 3001;
-  app.listen(PORT, () => {
-    console.log(`Servidor rodando na porta ${PORT}`);
-  });
+  runMigrations()
+    .then(() => app.listen(PORT, () => console.log(`Servidor rodando na porta ${PORT}`)))
+    .catch(err => { console.error('Migration failed:', err); process.exit(1); });
 }
 
 export default app;

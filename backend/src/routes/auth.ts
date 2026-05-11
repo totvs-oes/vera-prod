@@ -88,6 +88,15 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
       { expiresIn: '7d' }
     );
 
+    let permissions: any[] = [];
+    if (user.role !== 'admin' && user.role_id) {
+      const permsRes = await pool.query('SELECT * FROM role_permissions WHERE role_id=$1', [user.role_id]);
+      permissions = permsRes.rows.map(p => ({
+        screen: p.screen, canRead: p.can_read, canWrite: p.can_write,
+        canEdit: p.can_edit, canDelete: p.can_delete,
+      }));
+    }
+
     res.json({
       token,
       user: {
@@ -96,7 +105,9 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
         email: user.email,
         status: user.status,
         role: user.role,
+        role_id: user.role_id ?? null,
         must_change_password: user.must_change_password ?? false,
+        permissions,
       },
     });
   } catch (err) {
@@ -166,7 +177,7 @@ router.post('/change-password', authenticate, async (req: AuthRequest, res: Resp
 router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const result = await pool.query(
-      'SELECT id, name, email, status, role, created_at FROM users WHERE id = $1',
+      'SELECT id, name, email, status, role, role_id, created_at FROM users WHERE id = $1',
       [req.user!.id]
     );
 
@@ -175,7 +186,17 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise
       return;
     }
 
-    res.json(result.rows[0]);
+    const u = result.rows[0];
+    let permissions: any[] = [];
+    if (u.role !== 'admin' && u.role_id) {
+      const permsRes = await pool.query('SELECT * FROM role_permissions WHERE role_id=$1', [u.role_id]);
+      permissions = permsRes.rows.map(p => ({
+        screen: p.screen, canRead: p.can_read, canWrite: p.can_write,
+        canEdit: p.can_edit, canDelete: p.can_delete,
+      }));
+    }
+
+    res.json({ ...u, permissions });
   } catch (err) {
     console.error('[me]', err);
     res.status(500).json({ error: 'Erro interno do servidor' });

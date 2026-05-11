@@ -1,19 +1,8 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import {
-  Bot,
-  Home,
-  LayoutDashboard,
-  Building2,
-  Briefcase,
-  ClipboardList,
-  Shield,
-  LogOut,
-  ChevronLeft,
-  ChevronRight,
-  Kanban,
-  FileOutput,
-  UsersRound,
-  CalendarDays,
+  Bot, Home, LayoutDashboard, Building2, Briefcase, ClipboardList,
+  Shield, LogOut, ChevronLeft, ChevronRight, Kanban, FileOutput,
+  UsersRound, CalendarDays,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
@@ -21,17 +10,9 @@ import { useState } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 function NavItem({
-  to,
-  exact,
-  icon: Icon,
-  label,
-  collapsed,
+  to, exact, icon: Icon, label, collapsed,
 }: {
-  to: string;
-  exact?: boolean;
-  icon: React.ElementType;
-  label: string;
-  collapsed: boolean;
+  to: string; exact?: boolean; icon: React.ElementType; label: string; collapsed: boolean;
 }) {
   const link = (
     <NavLink
@@ -55,25 +36,20 @@ function NavItem({
 
   return (
     <Tooltip delayDuration={0}>
-      <TooltipTrigger asChild>
-        <span>{link}</span>
-      </TooltipTrigger>
-      <TooltipContent side="right" className="text-xs">
-        {label}
-      </TooltipContent>
+      <TooltipTrigger asChild><span>{link}</span></TooltipTrigger>
+      <TooltipContent side="right" className="text-xs">{label}</TooltipContent>
     </Tooltip>
   );
 }
 
 const AppSidebar = () => {
-  const { user, logout } = useAuth();
+  const { user, can, logout } = useAuth();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
 
-  const handleLogout = () => {
-    logout();
-    navigate("/login");
-  };
+  const handleLogout = () => { logout(); navigate("/login"); };
+
+  const isAdmin = user?.role === 'admin';
 
   return (
     <aside
@@ -92,40 +68,31 @@ const AppSidebar = () => {
 
       {/* Nav items */}
       <nav className="flex-1 py-3 px-2 space-y-0.5 overflow-y-auto">
-        <NavItem to="/admin-home" icon={Home} label="Home" collapsed={collapsed} />
-        <NavItem to="/pipeline" icon={Kanban} label="Pipeline" collapsed={collapsed} />
-        <NavItem to="/reunioes" icon={CalendarDays} label="Reuniões" collapsed={collapsed} />
-        <NavItem to="/" icon={LayoutDashboard} label="Calculadora de Viabilidade" exact collapsed={collapsed} />
-        <NavItem to="/client-analysis" icon={Building2} label="Painel Executivo" collapsed={collapsed} />
-        <NavItem to="/business-case" icon={Briefcase} label="Business Case" collapsed={collapsed} />
-        <NavItem to="/propostas" icon={FileOutput} label="Propostas" collapsed={collapsed} />
-        <NavItem to="/clients" icon={UsersRound} label="Clientes" collapsed={collapsed} />
-        {user?.role === "admin" && (
-          <>
-            <NavItem to="/cadastros" icon={ClipboardList} label="Cadastros" collapsed={collapsed} />
-            <NavItem to="/admin" icon={Shield} label="Admin" collapsed={collapsed} />
-          </>
-        )}
+        {(isAdmin || can('home'))             && <NavItem to="/admin-home"      icon={Home}          label="Home"                        collapsed={collapsed} />}
+        {(isAdmin || can('pipeline'))         && <NavItem to="/pipeline"        icon={Kanban}        label="Pipeline"                    collapsed={collapsed} />}
+        {(isAdmin || can('reunioes'))         && <NavItem to="/reunioes"        icon={CalendarDays}  label="Reuniões"                    collapsed={collapsed} />}
+        {(isAdmin || can('calculadora'))      && <NavItem to="/"                icon={LayoutDashboard} label="Calculadora de Viabilidade" exact collapsed={collapsed} />}
+        {(isAdmin || can('painel_executivo')) && <NavItem to="/client-analysis" icon={Building2}     label="Painel Executivo"            collapsed={collapsed} />}
+        {(isAdmin || can('business_case'))    && <NavItem to="/business-case"   icon={Briefcase}     label="Business Case"               collapsed={collapsed} />}
+        {(isAdmin || can('propostas'))        && <NavItem to="/propostas"       icon={FileOutput}    label="Propostas"                   collapsed={collapsed} />}
+        {(isAdmin || can('clientes'))         && <NavItem to="/clients"         icon={UsersRound}    label="Clientes"                    collapsed={collapsed} />}
+        {isAdmin && <NavItem to="/cadastros"  icon={ClipboardList} label="Cadastros" collapsed={collapsed} />}
+        {isAdmin && <NavItem to="/admin"      icon={Shield}        label="Admin"     collapsed={collapsed} />}
       </nav>
 
       {/* Bottom */}
       <div className="border-t border-border px-2 py-3 space-y-1 shrink-0">
-        {/* Collapse toggle */}
         <button
-          onClick={() => setCollapsed((c) => !c)}
+          onClick={() => setCollapsed(c => !c)}
           className="flex flex-row items-center gap-2.5 px-2.5 py-2 rounded-md text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors w-full"
         >
           {collapsed ? (
             <ChevronRight className="w-4 h-4 shrink-0" />
           ) : (
-            <>
-              <ChevronLeft className="w-4 h-4 shrink-0" />
-              <span>Recolher</span>
-            </>
+            <><ChevronLeft className="w-4 h-4 shrink-0" /><span>Recolher</span></>
           )}
         </button>
 
-        {/* User info */}
         {!collapsed && (
           <div className="px-2.5 py-1">
             <p className="text-xs font-medium text-foreground truncate">{user?.name}</p>
@@ -133,7 +100,6 @@ const AppSidebar = () => {
           </div>
         )}
 
-        {/* Logout */}
         <button
           onClick={handleLogout}
           className="flex flex-row items-center gap-2.5 px-2.5 py-2 rounded-md text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors w-full"

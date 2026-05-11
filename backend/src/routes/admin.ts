@@ -11,11 +11,12 @@ router.use(authenticate, requireAdmin);
 router.get('/users', async (_req: AuthRequest, res: Response): Promise<void> => {
   try {
     const result = await pool.query(
-      `SELECT id, name, email, status, role, created_at
-       FROM users
+      `SELECT u.id, u.name, u.email, u.status, u.role, u.role_id, r.name AS role_name, u.created_at
+       FROM users u
+       LEFT JOIN roles r ON r.id = u.role_id
        ORDER BY
-         CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,
-         created_at DESC`
+         CASE u.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,
+         u.created_at DESC`
     );
     res.json(result.rows);
   } catch (err) {
@@ -114,6 +115,18 @@ router.patch('/users/:id/reset-password', async (req: AuthRequest, res: Response
   } catch (err) {
     console.error('[admin/reset-password]', err);
     res.status(500).json({ error: 'Erro interno do servidor' });
+  }
+});
+
+// Atribuir papel (role_id) ao usuário
+router.patch('/users/:id/role-assignment', async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { roleId } = req.body;
+    await pool.query('UPDATE users SET role_id=$1 WHERE id=$2', [roleId || null, req.params.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[admin/role-assignment]', err);
+    res.status(500).json({ error: 'Erro ao atribuir papel' });
   }
 });
 

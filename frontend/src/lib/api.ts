@@ -590,3 +590,60 @@ export async function apiGetUsers(): Promise<PlatformUser[]> {
   if (!res.ok) throw new Error('Erro ao buscar usuários');
   return res.json();
 }
+
+// ── Roles (RBAC) ──────────────────────────────────────────────────────────────
+
+import type { Role, ScreenPermission } from '@/types/permissions';
+export type { Role, ScreenPermission };
+
+export async function apiGetRoles(): Promise<Role[]> {
+  const res = await fetch(apiUrl('/api/roles'), { headers: { Authorization: `Bearer ${getToken()}` } });
+  if (!res.ok) throw new Error('Erro ao buscar papéis');
+  return res.json();
+}
+
+export async function apiCreateRole(data: { name: string; description?: string }): Promise<Role> {
+  const res = await fetch(apiUrl('/api/roles'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(data),
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error ?? 'Erro ao criar papel');
+  return json;
+}
+
+export async function apiUpdateRole(id: string, data: { name: string; description?: string }): Promise<void> {
+  const res = await fetch(apiUrl(`/api/roles/${id}`), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error('Erro ao atualizar papel');
+}
+
+export async function apiDeleteRole(id: string): Promise<void> {
+  const res = await fetch(apiUrl(`/api/roles/${id}`), {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao excluir papel');
+}
+
+export async function apiSaveRolePermissions(roleId: string, permissions: ScreenPermission[]): Promise<void> {
+  const res = await fetch(apiUrl(`/api/roles/${roleId}/permissions`), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify({ permissions }),
+  });
+  if (!res.ok) throw new Error('Erro ao salvar permissões');
+}
+
+export async function apiAssignUserRole(userId: string, roleId: string | null): Promise<void> {
+  const res = await fetch(apiUrl(`/api/admin/users/${userId}/role-assignment`), {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify({ roleId }),
+  });
+  if (!res.ok) throw new Error('Erro ao atribuir papel');
+}
