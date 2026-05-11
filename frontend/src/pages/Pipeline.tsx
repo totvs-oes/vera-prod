@@ -9,7 +9,7 @@ import { ColumnManagerModal } from '@/components/pipeline/ColumnManagerModal';
 import { PipelineCard, PipelineColumn, TEMP_LABELS, PRIORITY_LABELS, calcScore } from '@/types/pipeline';
 import { Loader2, Plus, Columns, Download } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { apiGetEstimates } from '@/lib/api';
+import { apiGetEstimates, apiGetClient } from '@/lib/api';
 import * as XLSX from 'xlsx';
 
 function PipelineContent() {
@@ -87,35 +87,46 @@ function PipelineContent() {
       const pipelineRows = sortedCards.map(card => ({
         'Coluna':                    colMap.get(card.columnId)?.name ?? '',
         'Cliente':                   card.clientName,
+        'Nome Fantasia':             card.nomeFantasia,
         'Responsável':               card.responsible,
         'Resp. Fast Assessment':     card.fastAssessmentResponsible,
         'Tecnologia':                card.technology,
         'Temperatura':               TEMP_LABELS[card.temperature] ?? card.temperature,
         'Prioridade':                PRIORITY_LABELS[card.priority] ?? card.priority,
-        'Score (%)':                 calcScore(card),
+        'Score Total (%)':           calcScore(card),
+        'Score Potencial Financeiro': card.scoreFinancial,
+        'Score Prob. Conversão':     card.scoreConversion,
+        'Score Urgência':            card.scoreUrgency,
         'Valor Estimado (R$)':       card.estimatedValue,
         'Status Atual':              card.currentStatus,
         'Próximo Passo':             card.nextStep,
-        'Bloqueado':                 card.blocked ? 'Sim' : 'Não',
-        'Motivo Bloqueio':           card.blockedReason,
+        'Data Provável de Venda':    card.probableSaleDate
+          ? new Date(card.probableSaleDate.slice(0, 7) + '-01').toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric' })
+          : '',
         'Data da Próxima Reunião':   card.lastContactAt
           ? new Date(card.lastContactAt).toLocaleDateString('pt-BR')
           : '',
+        'Bloqueado':                 card.blocked ? 'Sim' : 'Não',
+        'Motivo Bloqueio':           card.blockedReason,
+        'Motivo de Vitória / Perda': card.winReason,
+        'Cliente T-Cloud':           card.clienteTCloud ? 'Sim' : 'Não',
+        'Código T':                  card.codigoT,
+        'Notas':                     card.notes,
         'Criado em':                 new Date(card.createdAt).toLocaleDateString('pt-BR'),
         'Atualizado em':             new Date(card.updatedAt).toLocaleDateString('pt-BR'),
-        'Notas':                     card.notes,
       }));
 
       const wsPipeline = XLSX.utils.json_to_sheet(pipelineRows);
       wsPipeline['!cols'] = [
-        { wch: 20 }, { wch: 30 }, { wch: 20 }, { wch: 10 }, { wch: 12 },
-        { wch: 12 }, { wch: 10 }, { wch: 18 }, { wch: 30 }, { wch: 30 },
-        { wch: 10 }, { wch: 30 }, { wch: 15 }, { wch: 14 }, { wch: 14 },
-        { wch: 40 },
+        { wch: 20 }, { wch: 30 }, { wch: 25 }, { wch: 22 }, { wch: 25 },
+        { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 14 }, { wch: 22 },
+        { wch: 20 }, { wch: 16 }, { wch: 18 }, { wch: 30 }, { wch: 30 },
+        { wch: 20 }, { wch: 20 }, { wch: 10 }, { wch: 30 }, { wch: 28 },
+        { wch: 14 }, { wch: 12 }, { wch: 40 }, { wch: 14 }, { wch: 14 },
       ];
 
       // ── Sheet 2: Especificações Funcionais ─────────────────────────────────
-      const clientIds = new Set(sortedCards.map(c => c.clientId).filter(Boolean));
+      const clientIds = new Set(sortedCards.map(c => c.clientId).filter(Boolean) as string[]);
       const clientNames = new Set(sortedCards.map(c => c.clientName.toLowerCase()));
 
       const allEstimates = await apiGetEstimates();
@@ -147,9 +158,56 @@ function PipelineContent() {
         { wch: 14 }, { wch: 40 },
       ];
 
+      // ── Sheet 3: Contatos ──────────────────────────────────────────────────
+      const clientDataList = await Promise.all(
+        [...clientIds].map(id => apiGetClient(id).catch(() => null))
+      );
+
+      // Map clientId → client data for quick lookup
+      const clientDataMap = new Map(
+        clientDataList
+          .filter((d): d is NonNullable<typeof d> => d !== null)
+          .map(d => [d.id, d])
+      );
+
+      const contactRows: Record<string, string>[] = [];
+      for (const card of sortedCards) {
+        const colName = colMap.get(card.columnId)?.name ?? '';
+        const clientData = card.clientId ? clientDataMap.get(card.clientId) : null;
+        const contacts = clientData?.contacts ?? [];
+
+        if (contacts.length === 0) {
+          contactRows.push({
+            'Coluna':        colName,
+            'Empresa':       card.clientName,
+            'Nome Fantasia': card.nomeFantasia ?? '',
+            'Nome':          '',
+            'E-mail':        '',
+            'Área':          '',
+          });
+        } else {
+          for (const c of contacts) {
+            contactRows.push({
+              'Coluna':        colName,
+              'Empresa':       card.clientName,
+              'Nome Fantasia': card.nomeFantasia ?? '',
+              'Nome':          c.nome,
+              'E-mail':        c.email,
+              'Área':          c.area,
+            });
+          }
+        }
+      }
+
+      const wsContacts = XLSX.utils.json_to_sheet(contactRows.length > 0 ? contactRows : [{}]);
+      wsContacts['!cols'] = [
+        { wch: 20 }, { wch: 30 }, { wch: 25 }, { wch: 30 }, { wch: 35 }, { wch: 20 },
+      ];
+
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, wsPipeline, 'Pipeline');
       XLSX.utils.book_append_sheet(wb, wsSpec, 'Especificações');
+      XLSX.utils.book_append_sheet(wb, wsContacts, 'Contatos');
 
       const date = new Date().toISOString().slice(0, 10);
       XLSX.writeFile(wb, `pipeline_${date}.xlsx`);
