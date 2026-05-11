@@ -1291,18 +1291,10 @@ const Cadastros = () => (
 
         <TabsContent value="pipeline">
           <div className="glass-card p-6">
-            <Tabs defaultValue="motivo_vitoria">
-              <TabsList className="mb-6">
-                <TabsTrigger value="motivo_vitoria" className="font-display text-xs">Motivo de Vitória</TabsTrigger>
-                <TabsTrigger value="motivo_perda" className="font-display text-xs">Motivo de Perda</TabsTrigger>
-              </TabsList>
-              <TabsContent value="motivo_vitoria">
-                <LookupSection type="motivo_vitoria" />
-              </TabsContent>
-              <TabsContent value="motivo_perda">
-                <LookupSection type="motivo_perda" />
-              </TabsContent>
-            </Tabs>
+            <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground border-b border-border pb-2 mb-5">
+              Motivo de Vitória / Perda
+            </h3>
+            <LookupSection type="motivo_resultado" />
           </div>
         </TabsContent>
       </Tabs>

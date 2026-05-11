@@ -267,6 +267,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
   const [nomeFantasia, setNomeFantasia] = useState('');
   const [segmento, setSegmento] = useState('');
   const [segmentoOptions, setSegmentoOptions] = useState<LookupItem[]>([]);
+  const [motivoOptions, setMotivoOptions] = useState<LookupItem[]>([]);
   const [platformUsers, setPlatformUsers] = useState<PlatformUser[]>([]);
 
   // Contacts
@@ -279,6 +280,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
 
   useEffect(() => {
     apiGetLookup('segmento').then(setSegmentoOptions).catch(() => {});
+    apiGetLookup('motivo_resultado').then(setMotivoOptions).catch(() => {});
     apiGetUsers().then(setPlatformUsers).catch(() => {});
   }, []);
 
@@ -871,32 +873,18 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                   </div>
                 </div>
 
-                {/* Motivo da Vitória */}
-                <Field label="Motivo da vitória">
-                  <textarea
-                    rows={2}
-                    className={cn(
-                      'w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none',
-                      isChanged('winReason') ? 'text-red-500' : 'text-foreground'
-                    )}
+                {/* Motivo de Vitória / Perda */}
+                <Field label="Motivo de Vitória / Perda">
+                  <select
+                    className={cn(inputCls, 'bg-background', isChanged('winReason') && 'text-red-500')}
                     value={form.winReason}
                     onChange={e => set('winReason', e.target.value)}
-                    placeholder="O que foi decisivo para fechar este negócio..."
-                  />
-                </Field>
-
-                {/* Motivo da Perda */}
-                <Field label="Motivo da perda">
-                  <textarea
-                    rows={2}
-                    className={cn(
-                      'w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none',
-                      isChanged('lossReason') ? 'text-red-500' : 'text-foreground'
-                    )}
-                    value={form.lossReason}
-                    onChange={e => set('lossReason', e.target.value)}
-                    placeholder="Por que este negócio não foi fechado..."
-                  />
+                  >
+                    <option value="">— Selecionar —</option>
+                    {motivoOptions.map(o => (
+                      <option key={o.id} value={o.label}>{o.label}</option>
+                    ))}
+                  </select>
                 </Field>
               </>
             )}
