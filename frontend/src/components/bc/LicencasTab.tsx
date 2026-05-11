@@ -6,7 +6,7 @@ import { ToastAction } from '@/components/ui/toast';
 import { toast } from '@/hooks/use-toast';
 
 export function LicencasTab() {
-  const { recurringCosts, addRecurringCost, updateRecurringCost, removeRecurringCost } = useBusinessCase();
+  const { recurringCosts, addRecurringCost, updateRecurringCost, removeRecurringCost, isReadOnly } = useBusinessCase();
 
   // Track the last value that prompted a replication offer to avoid repeated toasts
   const lastPromptedValue = useRef<number | null>(null);
@@ -40,6 +40,7 @@ export function LicencasTab() {
   };
 
   return (
+    <fieldset disabled={isReadOnly} className="border-0 p-0 m-0 w-full disabled:opacity-60">
     <div className="space-y-4 max-w-5xl">
       <div className="flex justify-between items-center">
         <h3 className="bc-section-title">Licenças e Custos Recorrentes</h3>
@@ -113,5 +114,6 @@ export function LicencasTab() {
         </table>
       </div>
     </div>
+    </fieldset>
   );
 }

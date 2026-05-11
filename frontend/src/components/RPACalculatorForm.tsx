@@ -24,7 +24,9 @@ interface Props {
 }
 
 const RPACalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
-  const { user } = useAuth();
+  const { user, can } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const canWrite = isAdmin || can('calculadora', 'write');
   const { settings } = useSettings();
 
   const fillNum = (key: string, fallback: number): number | undefined => {
@@ -189,10 +191,12 @@ const RPACalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
           <Download className="w-3.5 h-3.5 mr-1.5" />
           Exportar CSV
         </Button>
-        <Button size="sm" onClick={handleSave} disabled={saving} className="font-display text-xs">
-          {saving ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Save className="w-3.5 h-3.5 mr-1.5" />}
-          {editingId ? "Salvar Alterações" : "Salvar Estimativa"}
-        </Button>
+        {canWrite && (
+          <Button size="sm" onClick={handleSave} disabled={saving} className="font-display text-xs">
+            {saving ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Save className="w-3.5 h-3.5 mr-1.5" />}
+            {editingId ? "Salvar Alterações" : "Salvar Estimativa"}
+          </Button>
+        )}
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">

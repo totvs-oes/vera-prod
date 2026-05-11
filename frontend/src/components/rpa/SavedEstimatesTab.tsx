@@ -225,12 +225,16 @@ function ClientGroup({ clienteName, rows, user, onEdit, onDelete, onBulkEdit }: 
                   <div className="flex items-center gap-2 shrink-0">
                     {isOwner && (
                       <>
-                        <Button variant="outline" size="sm" onClick={() => onEdit(est)} className="font-display text-xs">
-                          <Pencil className="w-3.5 h-3.5 mr-1" />Editar
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={() => onDelete(est.id)} className="text-destructive hover:text-destructive">
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
+                        {canEdit && (
+                          <Button variant="outline" size="sm" onClick={() => onEdit(est)} className="font-display text-xs">
+                            <Pencil className="w-3.5 h-3.5 mr-1" />Editar
+                          </Button>
+                        )}
+                        {canDelete && (
+                          <Button variant="ghost" size="sm" onClick={() => onDelete(est.id)} className="text-destructive hover:text-destructive">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        )}
                       </>
                     )}
                   </div>
@@ -252,7 +256,10 @@ interface Props {
 }
 
 const SavedEstimatesTab = ({ onEdit, initialCliente }: Props) => {
-  const { user } = useAuth();
+  const { user, can } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const canEdit = isAdmin || can('calculadora', 'edit');
+  const canDelete = isAdmin || can('calculadora', 'delete');
   const [estimates, setEstimates] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleteId, setDeleteId] = useState<string | null>(null);

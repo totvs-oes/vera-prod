@@ -4,7 +4,7 @@ import { useCalculations, calcAutomation } from '@/hooks/useCalculations';
 import { formatCurrency, formatNumber } from '@/utils/bc-formatters';
 
 export function FolhaPagamentosTab() {
-  const { premises, automations, recurringCosts, perpetuityGrowth } = useBusinessCase();
+  const { premises, automations, recurringCosts, perpetuityGrowth, isReadOnly } = useBusinessCase();
   const { months } = useCalculations(premises, automations, recurringCosts, perpetuityGrowth);
   const [showMonthly, setShowMonthly] = useState(false);
 
@@ -32,7 +32,7 @@ export function FolhaPagamentosTab() {
   };
 
   const getPayroll = (processAutomations: typeof automationCalcs, monthDate: Date): number => {
-    const baselineCost = processAutomations.reduce((s, a) => s + a.totalMonthlyCost, 0);
+    const baselineCost = processAutomations.reduce((s, a) => s + (a.activityCost * a.transactionVolume + a.reworkCost), 0);
     const baselineFte = processAutomations.reduce((s, a) => s + a.fte, 0);
     const currentFte = getFteForProcess(processAutomations, monthDate);
     if (baselineFte <= 0) return baselineCost;
@@ -40,11 +40,12 @@ export function FolhaPagamentosTab() {
   };
 
   const getBaseline = (processAutomations: typeof automationCalcs): number =>
-    processAutomations.reduce((s, a) => s + a.totalMonthlyCost, 0);
+    processAutomations.reduce((s, a) => s + (a.activityCost * a.transactionVolume + a.reworkCost), 0);
 
   const years = Array.from({ length: 7 }, (_, i) => i);
 
   return (
+    <fieldset disabled={isReadOnly} className="border-0 p-0 m-0 w-full disabled:opacity-60">
     <div className="space-y-4">
       <h3 className="bc-section-title">Folha de Pagamentos por Processo</h3>
 
@@ -127,5 +128,6 @@ export function FolhaPagamentosTab() {
         </div>
       )}
     </div>
+    </fieldset>
   );
 }

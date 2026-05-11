@@ -8,7 +8,7 @@ import { apiGetEstimates } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 
 export function PremissasTab() {
-  const { premises, updatePremises, loadAutomationsFromEstimates } = useBusinessCase();
+  const { premises, updatePremises, loadAutomationsFromEstimates, isReadOnly } = useBusinessCase();
   const { user } = useAuth();
   const years = Array.from({ length: 7 }, (_, i) => i);
   const [clients, setClients] = useState<string[]>([]);
@@ -50,6 +50,7 @@ export function PremissasTab() {
   };
 
   return (
+    <fieldset disabled={isReadOnly} className="border-0 p-0 m-0 w-full disabled:opacity-60">
     <div className="space-y-6 max-w-6xl">
       <div className="bc-card">
         <h3 className="bc-section-title">Informações Gerais</h3>
@@ -244,5 +245,6 @@ export function PremissasTab() {
         </button>
       </div>
     </div>
+    </fieldset>
   );
 }

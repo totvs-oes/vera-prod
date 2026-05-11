@@ -11,6 +11,7 @@ interface BusinessCaseState {
   recurringCosts: RecurringCost[];
   perpetuityGrowth: number;
   savedCases: SavedBusinessCase[];
+  isReadOnly: boolean;
   setPremises: (p: Premises) => void;
   updatePremises: (partial: Partial<Premises>) => void;
   setAutomations: (a: Automation[]) => void;
@@ -77,7 +78,7 @@ function parseBCSettings(rows: { key: string; value: string }[]): Partial<Premis
   return result;
 }
 
-export function BusinessCaseProvider({ children }: { children: ReactNode }) {
+export function BusinessCaseProvider({ children, isReadOnly = false }: { children: ReactNode; isReadOnly?: boolean }) {
   const [premises, setPremises] = useState<Premises>({ ...DEFAULT_PREMISES });
   const [automations, setAutomations] = useState<Automation[]>([]);
   const [recurringCosts, setRecurringCosts] = useState<RecurringCost[]>(() => createInitialLicenses(DEFAULT_PREMISES.startYear, DEFAULT_PREMISES.startMonth));
@@ -308,7 +309,7 @@ export function BusinessCaseProvider({ children }: { children: ReactNode }) {
 
   return (
     <BusinessCaseContext.Provider value={{
-      premises, automations, recurringCosts, perpetuityGrowth, savedCases,
+      premises, automations, recurringCosts, perpetuityGrowth, savedCases, isReadOnly,
       setPremises, updatePremises, setAutomations, addAutomation, updateAutomation, removeAutomation, loadAutomationsFromEstimates,
       setRecurringCosts, addRecurringCost, updateRecurringCost, removeRecurringCost,
       setPerpetuityGrowth, saveCase, loadCase, deleteCase, resetAll,

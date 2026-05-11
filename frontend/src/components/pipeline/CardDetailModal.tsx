@@ -56,7 +56,7 @@ const SCORE_DIMS: { key: keyof PipelineCard; label: string }[] = [
   { key: 'scoreUrgency', label: 'Urgência' },
 ];
 
-const inputCls = 'w-full h-8 rounded-md border border-border bg-background px-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring';
+const inputCls = 'w-full h-8 rounded-md border border-border bg-background px-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-muted/50';
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -77,8 +77,8 @@ function Section({ label }: { label: string }) {
 }
 
 // Combobox para status (colunas do kanban)
-function StatusCombobox({ value, onChange, columns }: {
-  value: string; onChange: (v: string) => void; columns: PipelineColumn[];
+function StatusCombobox({ value, onChange, columns, disabled }: {
+  value: string; onChange: (v: string) => void; columns: PipelineColumn[]; disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -101,7 +101,8 @@ function StatusCombobox({ value, onChange, columns }: {
           className={cn(inputCls, 'pr-8')}
           value={open ? query : value}
           placeholder="Selecionar ou digitar..."
-          onFocus={() => { setOpen(true); setQuery(''); }}
+          disabled={disabled}
+          onFocus={() => { if (!disabled) { setOpen(true); setQuery(''); } }}
           onChange={e => setQuery(e.target.value)}
           onKeyDown={e => {
             if (e.key === 'Enter' && query.trim()) {
@@ -240,9 +241,12 @@ function CurrencyInput({ value, onChange }: { value: number; onChange: (v: numbe
 
 export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: Props) {
   const { columns, cards, createCard, updateCard, deleteCard } = usePipeline();
-  const { user } = useAuth();
+  const { user, can } = useAuth();
   const navigate = useNavigate();
   const isNew = !card;
+  const isAdmin = user?.role === 'admin';
+  const canEdit = isNew || isAdmin || can('pipeline', 'edit');
+  const isReadOnly = !canEdit;
 
   const defaultResponsible = user?.email?.toLowerCase() ?? '';
 
@@ -648,6 +652,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                     value={nomeFantasia}
                     onChange={e => setNomeFantasia(e.target.value)}
                     placeholder="Nome fantasia (opcional)"
+                    disabled={isReadOnly}
                   />
                 </Field>
 
@@ -657,6 +662,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                     className={cn(inputCls, 'bg-background')}
                     value={segmento}
                     onChange={e => setSegmento(e.target.value)}
+                    disabled={isReadOnly}
                   >
                     <option value="">— Selecionar —</option>
                     {segmentoOptions.map(s => (
@@ -673,7 +679,8 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                       id="clienteTCloud"
                       checked={form.clienteTCloud}
                       onChange={e => set('clienteTCloud', e.target.checked)}
-                      className="w-4 h-4 accent-primary"
+                      className="w-4 h-4 accent-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                      disabled={isReadOnly}
                     />
                     <label htmlFor="clienteTCloud" className="text-sm font-medium text-foreground cursor-pointer select-none">
                       Cliente no T-Cloud
@@ -685,6 +692,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                       value={form.codigoT}
                       onChange={e => set('codigoT', e.target.value)}
                       placeholder="Ex: T-1234"
+                      disabled={isReadOnly}
                     />
                   </Field>
                 </div>
@@ -707,6 +715,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                     className={cn(inputCls, 'bg-background', isChanged('fastAssessmentResponsible') && 'text-red-500')}
                     value={form.fastAssessmentResponsible}
                     onChange={e => set('fastAssessmentResponsible', e.target.value)}
+                    disabled={isReadOnly}
                   >
                     <option value="">— Selecionar —</option>
                     {platformUsers.map(u => (
@@ -720,6 +729,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                 {/* Status */}
                 <Field label="Status atual">
                   <StatusCombobox
+                    disabled={isReadOnly}
                     value={form.currentStatus}
                     onChange={v => {
                       const matchedCol = columns.find(c => c.name === v);
@@ -740,6 +750,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                       <button
                         key={opt.value}
                         type="button"
+                        disabled={isReadOnly}
                         onClick={() => set('temperature', opt.value)}
                         className={cn(
                           'flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium transition-colors',
@@ -765,6 +776,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                         <button
                           key={opt.value}
                           type="button"
+                          disabled={isReadOnly}
                           onClick={() => set('priority', opt.value)}
                           className={cn(
                             'flex-1 py-1.5 rounded-md border text-xs font-medium transition-all',
@@ -786,6 +798,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                         <button
                           key={opt.value}
                           type="button"
+                          disabled={isReadOnly}
                           onClick={() => set('technology', opt.value)}
                           className={cn(
                             'flex-1 py-1.5 rounded-md border text-xs font-medium transition-all',
@@ -809,6 +822,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                     value={form.probableSaleDate ? form.probableSaleDate.slice(0, 7) : null}
                     onChange={v => set('probableSaleDate', v ? `${v}-01` : null)}
                     triggerClassName={isChanged('probableSaleDate') ? 'text-red-500' : undefined}
+                    disabled={isReadOnly}
                   />
                 </Field>
 
@@ -821,6 +835,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                       <PopoverTrigger asChild>
                         <button
                           type="button"
+                          disabled={isReadOnly}
                           className={cn(
                             inputCls,
                             'flex items-center gap-2 text-left flex-1',
@@ -844,7 +859,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                         />
                       </PopoverContent>
                     </Popover>
-                    {form.lastContactAt && (
+                    {form.lastContactAt && !isReadOnly && (
                       <button
                         type="button"
                         onClick={() => set('lastContactAt', null)}
@@ -873,14 +888,16 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                               <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
                               <span className="text-xs text-foreground">{label}</span>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteHistory(h.id)}
-                              className="opacity-0 group-hover:opacity-100 p-1 rounded text-muted-foreground hover:text-rose-500 transition-all"
-                              title="Remover"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
+                            {!isReadOnly && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteHistory(h.id)}
+                                className="opacity-0 group-hover:opacity-100 p-1 rounded text-muted-foreground hover:text-rose-500 transition-all"
+                                title="Remover"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            )}
                           </div>
                         );
                       })}
@@ -893,12 +910,13 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                   <textarea
                     rows={2}
                     className={cn(
-                      'w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none',
+                      'w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-muted/50',
                       isChanged('nextStep') ? 'text-red-500' : 'text-foreground'
                     )}
                     value={form.nextStep}
                     onChange={e => set('nextStep', e.target.value)}
                     placeholder="O que precisa acontecer a seguir..."
+                    disabled={isReadOnly}
                   />
                 </Field>
 
@@ -907,12 +925,13 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                   <textarea
                     rows={3}
                     className={cn(
-                      'w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none',
+                      'w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-muted/50',
                       isChanged('notes') ? 'text-red-500' : 'text-foreground'
                     )}
                     value={form.notes}
                     onChange={e => set('notes', e.target.value)}
                     placeholder="Informações internas, contexto, observações..."
+                    disabled={isReadOnly}
                   />
                 </Field>
 
@@ -923,7 +942,8 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                     id="blocked"
                     checked={form.blocked}
                     onChange={e => set('blocked', e.target.checked)}
-                    className="mt-0.5 w-4 h-4 accent-rose-500"
+                    className="mt-0.5 w-4 h-4 accent-rose-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                    disabled={isReadOnly}
                   />
                   <div className="flex-1">
                     <label htmlFor="blocked" className="flex items-center gap-1.5 text-sm font-medium text-foreground cursor-pointer">
@@ -934,12 +954,13 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                       <textarea
                         rows={2}
                         className={cn(
-                          'mt-2 w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none',
+                          'mt-2 w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-muted/50',
                           isChanged('blockedReason') ? 'text-red-500' : 'text-foreground'
                         )}
                         value={form.blockedReason}
                         onChange={e => set('blockedReason', e.target.value)}
                         placeholder="Descreva o bloqueio..."
+                        disabled={isReadOnly}
                       />
                     )}
                   </div>
@@ -953,6 +974,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                     className={cn(inputCls, 'bg-background', isChanged('winReason') && 'text-red-500')}
                     value={form.winReason}
                     onChange={e => set('winReason', e.target.value)}
+                    disabled={isReadOnly}
                   >
                     <option value="">— Selecionar —</option>
                     {motivoOptions.map(o => (
@@ -1000,6 +1022,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                             <button
                               key={n}
                               type="button"
+                              disabled={isReadOnly}
                               onClick={() => set(dim.key as keyof typeof form, n as any)}
                               className={cn(
                                 'flex-1 h-8 rounded-md border text-xs font-bold transition-colors',
@@ -1021,7 +1044,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
             {tab === 'contatos' && (
               <>
                 {/* Form para adicionar contato */}
-                <div className="space-y-3 p-4 rounded-lg border border-border bg-muted/20">
+                {!isReadOnly && <div className="space-y-3 p-4 rounded-lg border border-border bg-muted/20">
                   <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Adicionar contato</p>
                   <div className="grid grid-cols-3 gap-2">
                     <div>
@@ -1062,7 +1085,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                     <Plus className="w-3.5 h-3.5" />
                     Adicionar contato
                   </button>
-                </div>
+                </div>}
 
                 {/* Lista de contatos */}
                 {contacts.length === 0 ? (
@@ -1085,13 +1108,15 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                             {[c.email, c.area].filter(Boolean).join(' · ')}
                           </p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveContact(i)}
-                          className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-rose-500 transition-all"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
+                        {!isReadOnly && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveContact(i)}
+                            className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-rose-500 transition-all"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -1322,7 +1347,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
 
           {/* Footer */}
           <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-border shrink-0">
-            {!isNew ? (
+            {!isNew && !isReadOnly ? (
               <button
                 type="button"
                 onClick={handleDelete}
@@ -1339,17 +1364,19 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                 onClick={onClose}
                 className="px-3 py-1.5 rounded-md border border-border text-xs text-muted-foreground hover:bg-muted transition-colors"
               >
-                Cancelar
+                {isReadOnly ? 'Fechar' : 'Cancelar'}
               </button>
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={saving}
-                className="flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors"
-              >
-                {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                {isNew ? 'Adicionar' : 'Salvar'}
-              </button>
+              {!isReadOnly && (
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={saving}
+                  className="flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors"
+                >
+                  {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                  {isNew ? 'Adicionar' : 'Salvar'}
+                </button>
+              )}
             </div>
           </div>
         </DialogContent>

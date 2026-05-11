@@ -63,9 +63,11 @@ function ComboboxFilter({ icon: Icon, placeholder, value, onChange, options, all
 
 interface SavedTabProps {
   onEdit?: () => void;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
-export function SavedTab({ onEdit }: SavedTabProps) {
+export function SavedTab({ onEdit, canEdit = true, canDelete = true }: SavedTabProps) {
   const { savedCases, loadCase, deleteCase } = useBusinessCase();
   const [filterClient, setFilterClient] = useState('');
   const [filterResponsible, setFilterResponsible] = useState('');
@@ -143,19 +145,23 @@ export function SavedTab({ onEdit }: SavedTabProps) {
                 </p>
               </div>
               <div className="flex gap-2">
-                <button
-                  onClick={() => {
-                    loadCase(c);
-                    toast.success(`Business case "${c.clientName}" carregado!`);
-                    onEdit?.();
-                  }}
-                  className="bg-primary text-primary-foreground px-3 py-1.5 rounded text-sm hover:bg-primary/90">
-                  Editar
-                </button>
-                <button onClick={async () => { if (confirm('Deseja realmente excluir?')) await deleteCase(c.id); }}
-                  className="bg-destructive text-destructive-foreground px-3 py-1.5 rounded text-sm hover:bg-destructive/90">
-                  Excluir
-                </button>
+                {canEdit && (
+                  <button
+                    onClick={() => {
+                      loadCase(c);
+                      toast.success(`Business case "${c.clientName}" carregado!`);
+                      onEdit?.();
+                    }}
+                    className="bg-primary text-primary-foreground px-3 py-1.5 rounded text-sm hover:bg-primary/90">
+                    Editar
+                  </button>
+                )}
+                {canDelete && (
+                  <button onClick={async () => { if (confirm('Deseja realmente excluir?')) await deleteCase(c.id); }}
+                    className="bg-destructive text-destructive-foreground px-3 py-1.5 rounded text-sm hover:bg-destructive/90">
+                    Excluir
+                  </button>
+                )}
               </div>
             </div>
           ))}

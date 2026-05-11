@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Search, Plus, Pencil, Trash2, Loader2, X, Users, Check, RefreshCw } from 'lucide-react';
 import AppLayout from '@/components/AppLayout';
+import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -305,6 +306,12 @@ function DeleteConfirm({ client, onClose, onDeleted }: { client: ClientAdmin; on
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function ClientsPanel() {
+  const { can, user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const canWrite  = isAdmin || can('clientes', 'write');
+  const canEdit   = isAdmin || can('clientes', 'edit');
+  const canDelete = isAdmin || can('clientes', 'delete');
+
   const [clients, setClients] = useState<ClientAdmin[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -347,10 +354,12 @@ export default function ClientsPanel() {
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               Atualizar
             </Button>
-            <Button size="sm" onClick={() => setModalClient(null)} className="gap-1.5 text-xs">
-              <Plus className="w-3.5 h-3.5" />
-              Novo cliente
-            </Button>
+            {canWrite && (
+              <Button size="sm" onClick={() => setModalClient(null)} className="gap-1.5 text-xs">
+                <Plus className="w-3.5 h-3.5" />
+                Novo cliente
+              </Button>
+            )}
           </div>
         </div>
 
@@ -444,19 +453,23 @@ export default function ClientsPanel() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">
-                        <button
-                          onClick={() => setModalClient(client)}
-                          className="flex items-center gap-1 px-2 h-7 rounded-md border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                        >
-                          <Pencil className="w-3 h-3" />
-                          Editar
-                        </button>
-                        <button
-                          onClick={() => setDeleteClient(client)}
-                          className="flex items-center gap-1 px-2 h-7 rounded-md border border-red-200 text-xs text-red-500 hover:bg-red-50 transition-colors"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
+                        {canEdit && (
+                          <button
+                            onClick={() => setModalClient(client)}
+                            className="flex items-center gap-1 px-2 h-7 rounded-md border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            Editar
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button
+                            onClick={() => setDeleteClient(client)}
+                            className="flex items-center gap-1 px-2 h-7 rounded-md border border-red-200 text-xs text-red-500 hover:bg-red-50 transition-colors"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

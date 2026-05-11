@@ -138,7 +138,13 @@ function StatCard({ icon, label, value, sub }: { icon: React.ReactNode; label: s
 
 // ── comments panel ────────────────────────────────────────────────────────────
 
-function CommentsPanel({ clientName, currentUserId, isAdmin }: { clientName: string; currentUserId: string; isAdmin: boolean }) {
+function CommentsPanel({ clientName, currentUserId, isAdmin, canWrite, canDelete }: {
+  clientName: string;
+  currentUserId: string;
+  isAdmin: boolean;
+  canWrite: boolean;
+  canDelete: boolean;
+}) {
   const [comments, setComments] = useState<ClientComment[]>([]);
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState('');
@@ -193,28 +199,32 @@ function CommentsPanel({ clientName, currentUserId, isAdmin }: { clientName: str
         )}
       </h2>
 
-      {/* Input */}
-      <div className="flex gap-2 items-end">
-        <textarea
-          ref={textareaRef}
-          rows={2}
-          className="flex-1 rounded-md border border-border bg-muted px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none"
-          placeholder="Adicionar anotação ou observação..."
-          value={text}
-          onChange={e => setText(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSubmit(); }}
-          disabled={submitting}
-        />
-        <button
-          onClick={handleSubmit}
-          disabled={submitting || !text.trim()}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors shrink-0"
-        >
-          {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-          Enviar
-        </button>
-      </div>
-      <p className="text-[10px] text-muted-foreground -mt-2">Ctrl+Enter para enviar</p>
+      {/* Input — only shown when user has write permission */}
+      {canWrite && (
+        <>
+          <div className="flex gap-2 items-end">
+            <textarea
+              ref={textareaRef}
+              rows={2}
+              className="flex-1 rounded-md border border-border bg-muted px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none"
+              placeholder="Adicionar anotação ou observação..."
+              value={text}
+              onChange={e => setText(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSubmit(); }}
+              disabled={submitting}
+            />
+            <button
+              onClick={handleSubmit}
+              disabled={submitting || !text.trim()}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors shrink-0"
+            >
+              {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+              Enviar
+            </button>
+          </div>
+          <p className="text-[10px] text-muted-foreground -mt-2">Ctrl+Enter para enviar</p>
+        </>
+      )}
 
       {/* List */}
       {loading ? (
@@ -228,7 +238,7 @@ function CommentsPanel({ clientName, currentUserId, isAdmin }: { clientName: str
       ) : (
         <div className="space-y-2">
           {comments.map(c => {
-            const canDelete = c.userId === currentUserId || isAdmin;
+            const canDeleteComment = canDelete && (c.userId === currentUserId || isAdmin);
             return (
               <div key={c.id} className="flex gap-3 p-3 rounded-lg bg-muted/40 border border-border/50 group">
                 <div className="flex-1 min-w-0 space-y-1">
@@ -240,7 +250,7 @@ function CommentsPanel({ clientName, currentUserId, isAdmin }: { clientName: str
                   </div>
                   <p className="text-sm text-foreground/90 whitespace-pre-wrap">{c.text}</p>
                 </div>
-                {canDelete && (
+                {canDeleteComment && (
                   <button
                     onClick={() => handleDelete(c.id)}
                     disabled={deletingId === c.id}
@@ -261,7 +271,10 @@ function CommentsPanel({ clientName, currentUserId, isAdmin }: { clientName: str
 // ── page ──────────────────────────────────────────────────────────────────────
 
 const ClientAnalysis = () => {
-  const { user } = useAuth();
+  const { user, can } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const canWrite = isAdmin || can('painel_executivo', 'write');
+  const canDelete = isAdmin || can('painel_executivo', 'delete');
   const [allEstimates, setAllEstimates] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedCliente, setSelectedCliente] = useState("");
@@ -938,7 +951,9 @@ const ClientAnalysis = () => {
                 <CommentsPanel
                   clientName={selectedCliente}
                   currentUserId={user?.id ?? ''}
-                  isAdmin={user?.role === 'admin'}
+                  isAdmin={isAdmin}
+                  canWrite={canWrite}
+                  canDelete={canDelete}
                 />
               </>
             )}

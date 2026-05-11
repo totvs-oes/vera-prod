@@ -1,12 +1,12 @@
 export const SCREENS = [
-  { key: 'home',             label: 'Home' },
-  { key: 'pipeline',         label: 'Pipeline' },
-  { key: 'reunioes',         label: 'Reuniões' },
-  { key: 'calculadora',      label: 'Calculadora de Viabilidade' },
-  { key: 'painel_executivo', label: 'Painel Executivo' },
-  { key: 'business_case',    label: 'Business Case' },
-  { key: 'propostas',        label: 'Propostas' },
-  { key: 'clientes',         label: 'Clientes' },
+  { key: 'home',             label: 'Home',                       readOnly: true  },
+  { key: 'pipeline',         label: 'Pipeline',                   readOnly: false },
+  { key: 'reunioes',         label: 'Reuniões',                   readOnly: true  },
+  { key: 'calculadora',      label: 'Calculadora de Viabilidade', readOnly: false },
+  { key: 'painel_executivo', label: 'Painel Executivo',           readOnly: false },
+  { key: 'business_case',    label: 'Business Case',              readOnly: false },
+  { key: 'propostas',        label: 'Propostas',                  readOnly: true  },
+  { key: 'clientes',         label: 'Clientes',                   readOnly: false },
 ] as const;
 
 export type ScreenKey = typeof SCREENS[number]['key'];

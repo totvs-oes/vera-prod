@@ -12,9 +12,10 @@ function ReadField({ value }: { value: string | number }) {
 }
 
 export function DataRequestTab() {
-  const { automations, updateAutomation, premises } = useBusinessCase();
+  const { automations, updateAutomation, premises, isReadOnly } = useBusinessCase();
 
   return (
+    <fieldset disabled={isReadOnly} className="border-0 p-0 m-0 w-full disabled:opacity-60">
     <div className="space-y-4">
       <div className="flex justify-between items-center">
         <h3 className="bc-section-title">Detalhamento das Iniciativas</h3>
@@ -212,5 +213,6 @@ export function DataRequestTab() {
         </div>
       )}
     </div>
+    </fieldset>
   );
 }

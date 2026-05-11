@@ -5,9 +5,10 @@ export type PercentageInputProps = {
   onChange: (n: number) => void;
   placeholder?: string;
   className?: string;
+  disabled?: boolean;
 };
 
-export function PercentageInput({ value, onChange, placeholder, className }: PercentageInputProps) {
+export function PercentageInput({ value, onChange, placeholder, className, disabled }: PercentageInputProps) {
   const [input, setInput] = useState<string>('');
 
   useEffect(() => {
@@ -49,6 +50,7 @@ export function PercentageInput({ value, onChange, placeholder, className }: Per
       onChange={handleChange}
       onBlur={handleBlur}
       placeholder={placeholder}
+      disabled={disabled}
     />
   );
 }

@@ -15,6 +15,7 @@ import { exportToXLSX } from '@/utils/bc-exportUtils';
 import { toast as sonnerToast } from 'sonner';
 import { toast } from '@/hooks/use-toast';
 import { type Premises, type Automation } from '@/types/businessCase';
+import { useAuth } from '@/context/AuthContext';
 
 function validateBC(premises: Premises, automations: Automation[]): string[] {
   const errors: string[] = [];
@@ -67,6 +68,11 @@ function BusinessCaseContent() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const ctx = useBusinessCase();
   const calc = useCalculations(ctx.premises, ctx.automations, ctx.recurringCosts, ctx.perpetuityGrowth);
+  const { can, user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const canWrite = isAdmin || can('business_case', 'write');
+  const canEdit = isAdmin || can('business_case', 'edit');
+  const canDelete = isAdmin || can('business_case', 'delete');
 
   const handleExport = () => {
     try {
@@ -114,10 +120,12 @@ function BusinessCaseContent() {
           {ctx.premises.clientName || 'Novo projeto'}{ctx.premises.responsibleName ? ` • ${ctx.premises.responsibleName}` : ''}
         </p>
         <div className="flex gap-2">
-<button onClick={handleSave}
-            className="bg-primary text-primary-foreground px-3 py-1.5 rounded-md text-xs font-medium hover:bg-primary/90">
-            Salvar Estimativa
-          </button>
+          {canWrite && (
+            <button onClick={handleSave}
+              className="bg-primary text-primary-foreground px-3 py-1.5 rounded-md text-xs font-medium hover:bg-primary/90">
+              Salvar Estimativa
+            </button>
+          )}
         </div>
       </div>
 
@@ -147,18 +155,24 @@ function BusinessCaseContent() {
         {activeTab === 'folha' && <FolhaPagamentosTab />}
         {activeTab === 'outros' && <OutrosCustosTab />}
         {activeTab === 'fluxo' && <FluxoCaixaTab />}
-        {activeTab === 'salvos' && <SavedTab onEdit={() => setActiveTab('premissas')} />}
+        {activeTab === 'salvos' && <SavedTab onEdit={() => setActiveTab('premissas')} canEdit={canEdit} canDelete={canDelete} />}
       </div>
     </div>
   );
 }
 
-const BusinessCase = () => (
-  <AppLayout>
-    <BusinessCaseProvider>
-      <BusinessCaseContent />
-    </BusinessCaseProvider>
-  </AppLayout>
-);
+const BusinessCase = () => {
+  const { can, user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const canWrite = isAdmin || can('business_case', 'write');
+  const canEdit  = isAdmin || can('business_case', 'edit');
+  return (
+    <AppLayout>
+      <BusinessCaseProvider isReadOnly={!canWrite && !canEdit}>
+        <BusinessCaseContent />
+      </BusinessCaseProvider>
+    </AppLayout>
+  );
+};
 
 export default BusinessCase;

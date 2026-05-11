@@ -5,7 +5,7 @@ import { PercentageInput } from '@/components/ui/percentage-input';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 
 export function DashboardTab() {
-  const { premises, automations, recurringCosts, perpetuityGrowth, setPerpetuityGrowth } = useBusinessCase();
+  const { premises, automations, recurringCosts, perpetuityGrowth, setPerpetuityGrowth, isReadOnly } = useBusinessCase();
   const { annualSummaries, metrics, automationCalcs } = useCalculations(premises, automations, recurringCosts, perpetuityGrowth);
 
   const cfChartData = annualSummaries.map(a => ({
@@ -48,6 +48,7 @@ export function DashboardTab() {
               onChange={v => setPerpetuityGrowth(v)}
               className="bc-input"
               placeholder="0"
+              disabled={isReadOnly}
             />
           </div>
           <div>

@@ -220,15 +220,26 @@ function PapeisTab() {
               <tbody className="divide-y divide-border">
                 {SCREENS.map(s => (
                   <tr key={s.key} className="hover:bg-muted/20 transition-colors">
-                    <td className="px-3 py-2 text-foreground font-medium">{s.label}</td>
+                    <td className="px-3 py-2 text-foreground font-medium">
+                      <div className="flex items-center gap-2">
+                        {s.label}
+                        {s.readOnly && (
+                          <span className="text-[10px] text-muted-foreground border border-border rounded px-1 py-0.5 leading-none">somente leitura</span>
+                        )}
+                      </div>
+                    </td>
                     {ACTIONS.map(a => (
                       <td key={a.key} className="text-center px-3 py-2">
-                        <input
-                          type="checkbox"
-                          checked={perms[s.key]?.[a.key] ?? false}
-                          onChange={() => togglePerm(s.key, a.key)}
-                          className="w-4 h-4 accent-primary cursor-pointer"
-                        />
+                        {a.key === 'canRead' || !s.readOnly ? (
+                          <input
+                            type="checkbox"
+                            checked={perms[s.key]?.[a.key] ?? false}
+                            onChange={() => togglePerm(s.key, a.key)}
+                            className="w-4 h-4 accent-primary cursor-pointer"
+                          />
+                        ) : (
+                          <span className="text-muted-foreground/30">—</span>
+                        )}
                       </td>
                     ))}
                   </tr>

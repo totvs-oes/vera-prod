@@ -22,9 +22,10 @@ interface Props {
   onAddCard: (columnId: string) => void;
   onCardClick: (card: PipelineCard) => void;
   setCards: React.Dispatch<React.SetStateAction<PipelineCard[]>>;
+  canAdd?: boolean;
 }
 
-export function KanbanBoard({ columns, cards, onMove, onAddCard, onCardClick, setCards }: Props) {
+export function KanbanBoard({ columns, cards, onMove, onAddCard, onCardClick, setCards, canAdd = true }: Props) {
   const [activeCard, setActiveCard] = useState<PipelineCard | null>(null);
 
   const sensors = useSensors(
@@ -125,6 +126,7 @@ export function KanbanBoard({ columns, cards, onMove, onAddCard, onCardClick, se
             cards={cardsByColumn[col.id] ?? []}
             onAddCard={() => onAddCard(col.id)}
             onCardClick={onCardClick}
+            canAdd={canAdd}
           />
         ))}
       </div>

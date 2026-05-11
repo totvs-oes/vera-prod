@@ -20,7 +20,9 @@ import { useAuth } from "@/context/AuthContext";
 type PendingEdit = { inputs: any; id: string } | null;
 
 const Index = () => {
-  const { user } = useAuth();
+  const { user, can } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const canWrite = isAdmin || can('calculadora', 'write');
   const location = useLocation();
   const [mainTab, setMainTab] = useState<string>("calc");
   const [automationType, setAutomationType] = useState<string>("");
@@ -111,7 +113,7 @@ const Index = () => {
                     Tipo de Automação
                   </h3>
                 </div>
-                <Select value={automationType} onValueChange={setAutomationType}>
+                <Select value={automationType} onValueChange={setAutomationType} disabled={!canWrite}>
                   <SelectTrigger className="bg-muted border-border">
                     <SelectValue placeholder="Selecione o tipo de automação..." />
                   </SelectTrigger>

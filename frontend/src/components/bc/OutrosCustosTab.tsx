@@ -11,7 +11,7 @@ function parseLocalDate(dateStr: string): Date | null {
 }
 
 export function OutrosCustosTab() {
-  const { premises, automations, recurringCosts, perpetuityGrowth } = useBusinessCase();
+  const { premises, automations, recurringCosts, perpetuityGrowth, isReadOnly } = useBusinessCase();
   const { months } = useCalculations(premises, automations, recurringCosts, perpetuityGrowth);
   const [showMonthly, setShowMonthly] = useState(false);
 
@@ -75,6 +75,7 @@ export function OutrosCustosTab() {
   const years = Array.from({ length: 7 }, (_, i) => i);
 
   return (
+    <fieldset disabled={isReadOnly} className="border-0 p-0 m-0 w-full disabled:opacity-60">
     <div className="space-y-6">
       <h3 className="bc-section-title">Outros Custos</h3>
 
@@ -238,5 +239,6 @@ export function OutrosCustosTab() {
         )}
       </div>
     </div>
+    </fieldset>
   );
 }

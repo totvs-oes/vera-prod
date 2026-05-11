@@ -4,7 +4,7 @@ import { useCalculations, calcAutomation } from '@/hooks/useCalculations';
 import { formatNumber } from '@/utils/bc-formatters';
 
 export function EstruturaOrgTab() {
-  const { premises, automations, recurringCosts, perpetuityGrowth } = useBusinessCase();
+  const { premises, automations, recurringCosts, perpetuityGrowth, isReadOnly } = useBusinessCase();
   const { months } = useCalculations(premises, automations, recurringCosts, perpetuityGrowth);
   const [showMonthly, setShowMonthly] = useState(false);
 
@@ -33,6 +33,7 @@ export function EstruturaOrgTab() {
   const years = Array.from({ length: 7 }, (_, i) => i);
 
   return (
+    <fieldset disabled={isReadOnly} className="border-0 p-0 m-0 w-full disabled:opacity-60">
     <div className="space-y-4">
       <h3 className="bc-section-title">Estrutura Organizacional - FTE por Processo</h3>
 
@@ -112,5 +113,6 @@ export function EstruturaOrgTab() {
         </div>
       )}
     </div>
+    </fieldset>
   );
 }

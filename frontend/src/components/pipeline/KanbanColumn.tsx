@@ -10,9 +10,10 @@ interface Props {
   cards: PipelineCard[];
   onAddCard: () => void;
   onCardClick: (card: PipelineCard) => void;
+  canAdd?: boolean;
 }
 
-export function KanbanColumn({ column, cards, onAddCard, onCardClick }: Props) {
+export function KanbanColumn({ column, cards, onAddCard, onCardClick, canAdd = true }: Props) {
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
 
   return (
@@ -26,13 +27,15 @@ export function KanbanColumn({ column, cards, onAddCard, onCardClick }: Props) {
         <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full font-medium">
           {cards.length}
         </span>
-        <button
-          onClick={onAddCard}
-          className="text-muted-foreground hover:text-foreground transition-colors"
-          title="Adicionar cliente"
-        >
-          <Plus className="w-3.5 h-3.5" />
-        </button>
+        {canAdd && (
+          <button
+            onClick={onAddCard}
+            className="text-muted-foreground hover:text-foreground transition-colors"
+            title="Adicionar cliente"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
 
       {/* Cards area */}

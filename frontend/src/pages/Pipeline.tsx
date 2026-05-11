@@ -10,10 +10,13 @@ import { PipelineCard, PipelineColumn, TEMP_LABELS, PRIORITY_LABELS, calcScore }
 import { Loader2, Plus, Columns, Download } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiGetEstimates, apiGetClient } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
 import * as XLSX from 'xlsx';
 
 function PipelineContent() {
   const { columns, cards, loading, moveCard, setCards } = usePipeline();
+  const { can, user } = useAuth();
+  const canWrite = user?.role === 'admin' || can('pipeline', 'write');
 
   const [filters, setFilters] = useState<FilterState>({
     search: '',
@@ -279,13 +282,15 @@ function PipelineContent() {
               </span>
             )}
           </button>
-          <button
-            onClick={() => handleAddCard(visibleColumns[0]?.id ?? columns[0]?.id ?? '')}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Novo cliente
-          </button>
+          {canWrite && (
+            <button
+              onClick={() => handleAddCard(visibleColumns[0]?.id ?? columns[0]?.id ?? '')}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Novo cliente
+            </button>
+          )}
         </div>
       </div>
 
@@ -313,6 +318,7 @@ function PipelineContent() {
           onAddCard={handleAddCard}
           onCardClick={handleCardClick}
           setCards={setCards}
+          canAdd={canWrite}
         />
       </div>
 

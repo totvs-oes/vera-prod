@@ -20,9 +20,10 @@ interface Props {
   onChange: (v: string | null) => void;
   placeholder?: string;
   triggerClassName?: string;
+  disabled?: boolean;
 }
 
-export function MonthPicker({ value, onChange, placeholder = 'Selecionar mês', triggerClassName }: Props) {
+export function MonthPicker({ value, onChange, placeholder = 'Selecionar mês', triggerClassName, disabled }: Props) {
   const [open, setOpen] = useState(false);
   const currentYear = new Date().getFullYear();
   const [year, setYear] = useState(() => {
@@ -44,12 +45,13 @@ export function MonthPicker({ value, onChange, placeholder = 'Selecionar mês', 
     : null;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={disabled ? false : open} onOpenChange={disabled ? undefined : setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
+          disabled={disabled}
           className={cn(
-            'w-full h-8 rounded-md border border-border bg-background px-2.5 text-sm flex items-center gap-2 text-left focus:outline-none focus:ring-1 focus:ring-ring transition-colors',
+            'w-full h-8 rounded-md border border-border bg-background px-2.5 text-sm flex items-center gap-2 text-left focus:outline-none focus:ring-1 focus:ring-ring transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-muted/50',
             !value && 'text-muted-foreground',
             triggerClassName,
           )}
