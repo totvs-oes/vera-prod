@@ -41,7 +41,7 @@ const ACTIONS = [
 
 // ── Papéis tab ─────────────────────────────────────────────────────────────────
 
-function PapeisTab() {
+export function PapeisTab() {
   const [roles, setRoles] = useState<Role[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Role | null>(null);
@@ -267,11 +267,10 @@ function PapeisTab() {
   );
 }
 
-// ── AdminPanel ──────────────────────────────────────────────────────────────────
+// ── UsuariosTab ─────────────────────────────────────────────────────────────────
 
-const AdminPanel = () => {
+export function UsuariosTab() {
   const { token } = useAuth();
-  const [tab, setTab] = useState<'usuarios' | 'papeis'>('usuarios');
   const [users, setUsers] = useState<UserRow[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [loading, setLoading] = useState(true);
@@ -357,114 +356,95 @@ const AdminPanel = () => {
   const rest = users.filter(u => u.status !== 'pending');
 
   return (
-    <AppLayout>
-      <div className="max-w-5xl mx-auto w-full px-4 py-10 space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <h1 className="text-lg font-bold glow-text">Painel Admin</h1>
-          {tab === 'usuarios' && (
-            <Button variant="outline" size="sm" onClick={fetchUsers} disabled={loading} className="gap-1.5 text-xs">
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Atualizar
-            </Button>
-          )}
-        </div>
-
-        {/* Tabs */}
-        <div className="flex gap-1 border-b border-border">
-          {([
-            { key: 'usuarios', label: 'Usuários' },
-            { key: 'papeis',   label: 'Papéis' },
-          ] as const).map(t => (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={cn(
-                'px-4 py-2 text-xs font-medium border-b-2 -mb-px transition-colors',
-                tab === t.key ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        {tab === 'papeis' ? (
-          <PapeisTab />
-        ) : (
-          <>
-            {/* Stats */}
-            <div className="grid grid-cols-4 gap-3">
-              {loading ? Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className="h-16 rounded-lg" />
-              )) : [
-                { label: 'Pendentes', count: users.filter(u => u.status === 'pending').length,  color: 'text-yellow-400' },
-                { label: 'Aprovados', count: users.filter(u => u.status === 'approved').length, color: 'text-green-400' },
-                { label: 'Negados',   count: users.filter(u => u.status === 'rejected').length, color: 'text-red-400' },
-                { label: 'Inativos',  count: users.filter(u => u.status === 'inactive').length, color: 'text-muted-foreground' },
-              ].map(({ label, count, color }) => (
-                <div key={label} className="glass-card p-4 text-center">
-                  <p className={`text-2xl font-bold ${color}`}>{count}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{label}</p>
-                </div>
-              ))}
-            </div>
-
-            {pending.length > 0 && (
-              <section className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-yellow-400" />
-                  <h2 className="text-sm font-semibold text-foreground/80 uppercase tracking-wide">
-                    Aguardando aprovação ({pending.length})
-                  </h2>
-                </div>
-                <div className="space-y-2">
-                  {pending.map(u => (
-                    <UserCard key={u.id} user={u} roles={roles} updating={updating === u.id}
-                      onApprove={() => updateStatus(u.id, 'approved')}
-                      onReject={() => updateStatus(u.id, 'rejected')}
-                      onDeactivate={() => updateStatus(u.id, 'inactive')}
-                      onPromote={() => updateRole(u.id, 'admin')}
-                      onDemote={() => updateRole(u.id, 'user')}
-                      onResetPassword={() => resetPassword(u.id)}
-                      onAssignRole={roleId => assignRole(u.id, roleId)}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            <section className="space-y-3">
-              <h2 className="text-sm font-semibold text-foreground/80 uppercase tracking-wide">
-                Todos os usuários ({users.length})
-              </h2>
-              {loading ? (
-                <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-16 w-full rounded-lg" />)}</div>
-              ) : users.length === 0 ? (
-                <p className="text-muted-foreground text-sm py-4">Nenhum usuário cadastrado.</p>
-              ) : (
-                <div className="space-y-2">
-                  {[...pending, ...rest].map(u => (
-                    <UserCard key={u.id} user={u} roles={roles} updating={updating === u.id}
-                      onApprove={() => updateStatus(u.id, 'approved')}
-                      onReject={() => updateStatus(u.id, 'rejected')}
-                      onPending={() => updateStatus(u.id, 'pending')}
-                      onDeactivate={() => updateStatus(u.id, 'inactive')}
-                      onPromote={() => updateRole(u.id, 'admin')}
-                      onDemote={() => updateRole(u.id, 'user')}
-                      onResetPassword={() => resetPassword(u.id)}
-                      onAssignRole={roleId => assignRole(u.id, roleId)}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-          </>
-        )}
+    <div className="space-y-6">
+      {/* Actions */}
+      <div className="flex justify-end">
+        <Button variant="outline" size="sm" onClick={fetchUsers} disabled={loading} className="gap-1.5 text-xs">
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          Atualizar
+        </Button>
       </div>
-    </AppLayout>
+
+      {/* Stats */}
+      <div className="grid grid-cols-4 gap-3">
+        {loading ? Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-16 rounded-lg" />
+        )) : [
+          { label: 'Pendentes', count: users.filter(u => u.status === 'pending').length,  color: 'text-yellow-400' },
+          { label: 'Aprovados', count: users.filter(u => u.status === 'approved').length, color: 'text-green-400' },
+          { label: 'Negados',   count: users.filter(u => u.status === 'rejected').length, color: 'text-red-400' },
+          { label: 'Inativos',  count: users.filter(u => u.status === 'inactive').length, color: 'text-muted-foreground' },
+        ].map(({ label, count, color }) => (
+          <div key={label} className="glass-card p-4 text-center">
+            <p className={`text-2xl font-bold ${color}`}>{count}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{label}</p>
+          </div>
+        ))}
+      </div>
+
+      {pending.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Clock className="w-4 h-4 text-yellow-400" />
+            <h2 className="text-sm font-semibold text-foreground/80 uppercase tracking-wide">
+              Aguardando aprovação ({pending.length})
+            </h2>
+          </div>
+          <div className="space-y-2">
+            {pending.map(u => (
+              <UserCard key={u.id} user={u} roles={roles} updating={updating === u.id}
+                onApprove={() => updateStatus(u.id, 'approved')}
+                onReject={() => updateStatus(u.id, 'rejected')}
+                onDeactivate={() => updateStatus(u.id, 'inactive')}
+                onPromote={() => updateRole(u.id, 'admin')}
+                onDemote={() => updateRole(u.id, 'user')}
+                onResetPassword={() => resetPassword(u.id)}
+                onAssignRole={roleId => assignRole(u.id, roleId)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-foreground/80 uppercase tracking-wide">
+          Todos os usuários ({users.length})
+        </h2>
+        {loading ? (
+          <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-16 w-full rounded-lg" />)}</div>
+        ) : users.length === 0 ? (
+          <p className="text-muted-foreground text-sm py-4">Nenhum usuário cadastrado.</p>
+        ) : (
+          <div className="space-y-2">
+            {[...pending, ...rest].map(u => (
+              <UserCard key={u.id} user={u} roles={roles} updating={updating === u.id}
+                onApprove={() => updateStatus(u.id, 'approved')}
+                onReject={() => updateStatus(u.id, 'rejected')}
+                onPending={() => updateStatus(u.id, 'pending')}
+                onDeactivate={() => updateStatus(u.id, 'inactive')}
+                onPromote={() => updateRole(u.id, 'admin')}
+                onDemote={() => updateRole(u.id, 'user')}
+                onResetPassword={() => resetPassword(u.id)}
+                onAssignRole={roleId => assignRole(u.id, roleId)}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
   );
-};
+}
+
+// ── AdminPanel (legacy wrapper) ─────────────────────────────────────────────────
+
+const AdminPanel = () => (
+  <AppLayout>
+    <div className="max-w-5xl mx-auto w-full px-4 py-10 space-y-6">
+      <h1 className="text-lg font-bold glow-text">Painel Admin</h1>
+      <UsuariosTab />
+    </div>
+  </AppLayout>
+);
 
 // ── UserCard ────────────────────────────────────────────────────────────────────
 

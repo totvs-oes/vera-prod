@@ -1213,18 +1213,9 @@ Opção 2 — loop manual:
 
 // ── Page ───────────────────────────────────────────────────────────────────────
 
-const Cadastros = () => (
-  <AppLayout>
-    <div className="max-w-4xl mx-auto px-6 py-12 space-y-8">
-      <header className="space-y-1">
-        <div className="flex items-center gap-2 text-primary">
-          <ClipboardList className="w-5 h-5" />
-          <h1 className="text-2xl font-bold tracking-tight text-foreground font-display">Cadastros</h1>
-        </div>
-        <p className="text-muted-foreground text-sm">Gerencie as opções e configurações dos formulários.</p>
-      </header>
-
-      <Tabs defaultValue="viabilidade">
+export function CadastrosContent() {
+  return (
+    <Tabs defaultValue="viabilidade">
         <TabsList className="mb-6">
           <TabsTrigger value="viabilidade" className="font-display text-xs">Calculadora de Viabilidade</TabsTrigger>
           <TabsTrigger value="bc" className="font-display text-xs">Business Case</TabsTrigger>
@@ -1298,6 +1289,20 @@ const Cadastros = () => (
           </div>
         </TabsContent>
       </Tabs>
+  );
+}
+
+const Cadastros = () => (
+  <AppLayout>
+    <div className="max-w-4xl mx-auto px-6 py-12 space-y-8">
+      <header className="space-y-1">
+        <div className="flex items-center gap-2 text-primary">
+          <ClipboardList className="w-5 h-5" />
+          <h1 className="text-2xl font-bold tracking-tight text-foreground font-display">Cadastros</h1>
+        </div>
+        <p className="text-muted-foreground text-sm">Gerencie as opções e configurações dos formulários.</p>
+      </header>
+      <CadastrosContent />
     </div>
   </AppLayout>
 );

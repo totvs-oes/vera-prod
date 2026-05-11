@@ -1,8 +1,8 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import {
-  Bot, Home, LayoutDashboard, Building2, Briefcase, ClipboardList,
-  Shield, LogOut, ChevronLeft, ChevronRight, Kanban, FileOutput,
-  UsersRound, CalendarDays,
+  Bot, Home, LayoutDashboard, Building2, Briefcase,
+  LogOut, ChevronLeft, ChevronRight, Kanban, FileOutput,
+  UsersRound, CalendarDays, Settings,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
@@ -75,9 +75,7 @@ const AppSidebar = () => {
         {(isAdmin || can('painel_executivo')) && <NavItem to="/client-analysis" icon={Building2}     label="Painel Executivo"            collapsed={collapsed} />}
         {(isAdmin || can('business_case'))    && <NavItem to="/business-case"   icon={Briefcase}     label="Business Case"               collapsed={collapsed} />}
         {(isAdmin || can('propostas'))        && <NavItem to="/propostas"       icon={FileOutput}    label="Propostas"                   collapsed={collapsed} />}
-        {(isAdmin || can('clientes'))         && <NavItem to="/clients"         icon={UsersRound}    label="Clientes"                    collapsed={collapsed} />}
-        {isAdmin && <NavItem to="/cadastros"  icon={ClipboardList} label="Cadastros" collapsed={collapsed} />}
-        {isAdmin && <NavItem to="/admin"      icon={Shield}        label="Admin"     collapsed={collapsed} />}
+        {isAdmin && <NavItem to="/configuracoes" icon={Settings} label="Configurações" collapsed={collapsed} />}
       </nav>
 
       {/* Bottom */}

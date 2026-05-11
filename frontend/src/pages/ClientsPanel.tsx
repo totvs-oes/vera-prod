@@ -305,7 +305,7 @@ function DeleteConfirm({ client, onClose, onDeleted }: { client: ClientAdmin; on
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
-export default function ClientsPanel() {
+export function ClientsPanelContent() {
   const { can, user } = useAuth();
   const isAdmin = user?.role === 'admin';
   const canWrite  = isAdmin || can('clientes', 'write');
@@ -341,8 +341,8 @@ export default function ClientsPanel() {
   const filtered = clients; // server-side search
 
   return (
-    <AppLayout>
-      <div className="max-w-5xl mx-auto w-full px-4 py-10 space-y-6">
+    <>
+    <div className="space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
@@ -498,6 +498,16 @@ export default function ClientsPanel() {
           onDeleted={() => fetchClients(search)}
         />
       )}
+    </>
+  );
+}
+
+export default function ClientsPanel() {
+  return (
+    <AppLayout>
+      <div className="max-w-5xl mx-auto w-full px-4 py-10 space-y-6">
+        <ClientsPanelContent />
+      </div>
     </AppLayout>
   );
 }

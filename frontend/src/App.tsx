@@ -17,6 +17,7 @@ import ForgotPassword from "./pages/ForgotPassword";
 import ChangePassword from "./pages/ChangePassword";
 import ClientAnalysis from "./pages/ClientAnalysis";
 import Cadastros from "./pages/Cadastros";
+import Configuracoes from "./pages/Configuracoes";
 import BusinessCase from "./pages/BusinessCase";
 import Pipeline from "./pages/Pipeline";
 import Propostas from "./pages/Propostas";
@@ -52,6 +53,9 @@ const App = () => (
             } />
             <Route path="/admin" element={
               <ProtectedRoute adminOnly><AdminPanel /></ProtectedRoute>
+            } />
+            <Route path="/configuracoes" element={
+              <ProtectedRoute adminOnly><Configuracoes /></ProtectedRoute>
             } />
             <Route path="/client-analysis" element={
               <ProtectedRoute screen="painel_executivo"><ClientAnalysis /></ProtectedRoute>

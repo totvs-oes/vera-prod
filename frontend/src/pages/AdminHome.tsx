@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, Shield, ArrowRight, Kanban, Briefcase,
+  LayoutDashboard, Settings, ArrowRight, Kanban, Briefcase,
   FileOutput, UsersRound, ClipboardList, Flame, AlertTriangle,
   CalendarX, CalendarDays, TrendingUp, Lightbulb, Target, Clock,
 } from 'lucide-react';
@@ -231,10 +231,9 @@ export default function AdminHome() {
     { label: 'Painel Executivo',           desc: 'Análise consolidada por cliente.',        icon: Building2,       to: '/client-analysis', screen: 'painel_executivo' },
     { label: 'Business Case',             desc: 'Análises financeiras detalhadas.',        icon: Briefcase,       to: '/business-case',  screen: 'business_case' },
     { label: 'Propostas',                 desc: 'Gere documentos Word e PowerPoint.',      icon: FileOutput,      to: '/propostas',      screen: 'propostas' },
-    { label: 'Clientes',                  desc: 'Cadastro e contatos dos clientes.',       icon: UsersRound,      to: '/clients',        screen: 'clientes' },
+    { label: 'Clientes',                  desc: 'Cadastro e contatos dos clientes.',       icon: UsersRound,      to: '/configuracoes',  screen: null },
     ...(isAdmin ? [
-      { label: 'Cadastros',   desc: 'Lookups, templates e parâmetros.', icon: ClipboardList, to: '/cadastros', screen: null },
-      { label: 'Painel Admin', desc: 'Usuários e permissões.',           icon: Shield,        to: '/admin',     screen: null },
+      { label: 'Configurações', desc: 'Usuários, papéis e cadastros.',   icon: Settings,      to: '/configuracoes', screen: null },
     ] : []),
   ];
 
