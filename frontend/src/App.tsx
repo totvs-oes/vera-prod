@@ -44,93 +44,36 @@ const App = () => (
             <Route path="/change-password" element={<ChangePassword />} />
 
             {/* Rotas protegidas */}
-            <Route
-              path="/"
-              element={
-                <ProtectedRoute>
-                  <Index />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin-home"
-              element={
-                <ProtectedRoute>
-                  <AdminHome />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin"
-              element={
-                <ProtectedRoute adminOnly>
-                  <AdminPanel />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/client-analysis"
-              element={
-                <ProtectedRoute>
-                  <ClientAnalysis />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/business-case"
-              element={
-                <ProtectedRoute>
-                  <BusinessCase />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/cadastros"
-              element={
-                <ProtectedRoute adminOnly>
-                  <Cadastros />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/pipeline"
-              element={
-                <ProtectedRoute>
-                  <Pipeline />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/propostas"
-              element={
-                <ProtectedRoute>
-                  <Propostas />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/clients"
-              element={
-                <ProtectedRoute>
-                  <ClientsPanel />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/reunioes"
-              element={
-                <ProtectedRoute>
-                  <Reunioes />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/" element={
+              <ProtectedRoute screen="calculadora"><Index /></ProtectedRoute>
+            } />
+            <Route path="/admin-home" element={
+              <ProtectedRoute><AdminHome /></ProtectedRoute>
+            } />
+            <Route path="/admin" element={
+              <ProtectedRoute adminOnly><AdminPanel /></ProtectedRoute>
+            } />
+            <Route path="/client-analysis" element={
+              <ProtectedRoute screen="painel_executivo"><ClientAnalysis /></ProtectedRoute>
+            } />
+            <Route path="/business-case" element={
+              <ProtectedRoute screen="business_case"><BusinessCase /></ProtectedRoute>
+            } />
+            <Route path="/cadastros" element={
+              <ProtectedRoute adminOnly><Cadastros /></ProtectedRoute>
+            } />
+            <Route path="/pipeline" element={
+              <ProtectedRoute screen="pipeline"><Pipeline /></ProtectedRoute>
+            } />
+            <Route path="/propostas" element={
+              <ProtectedRoute screen="propostas"><Propostas /></ProtectedRoute>
+            } />
+            <Route path="/clients" element={
+              <ProtectedRoute screen="clientes"><ClientsPanel /></ProtectedRoute>
+            } />
+            <Route path="/reunioes" element={
+              <ProtectedRoute screen="reunioes"><Reunioes /></ProtectedRoute>
+            } />
 
             {/* Fallback */}
             <Route path="*" element={<NotFound />} />

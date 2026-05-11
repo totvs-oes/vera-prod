@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 import AppLayout from '@/components/AppLayout';
 import { useAuth } from '@/context/AuthContext';
+import { Building2 } from 'lucide-react';
 import { usePipeline } from '@/context/PipelineContext';
 import { calcScore, isSaleOverdue } from '@/types/pipeline';
 
@@ -79,7 +80,8 @@ function PieLabel({ cx, cy, midAngle, innerRadius, outerRadius, percent }: any) 
 
 export default function AdminHome() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, can } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const { cards, columns, loading } = usePipeline();
 
   // Active columns (exclude finished/cancelled), sorted by position
@@ -222,18 +224,21 @@ export default function AdminHome() {
   }, [activeCards, forecastData, metrics]);
 
   // ── nav cards ──────────────────────────────────────────────────────────────
-  const navCards = [
-    { label: 'Calculadora de Viabilidade', desc: 'Dimensione automações RPA e IA.', icon: LayoutDashboard, to: '/' },
-    { label: 'Pipeline', desc: 'Acompanhe o funil de vendas.', icon: Kanban, to: '/pipeline' },
-    { label: 'Reuniões Agendadas', desc: 'Visualize as reuniões no calendário.', icon: CalendarDays, to: '/reunioes' },
-    { label: 'Business Case', desc: 'Análises financeiras detalhadas.', icon: Briefcase, to: '/business-case' },
-    { label: 'Propostas', desc: 'Gere documentos Word e PowerPoint.', icon: FileOutput, to: '/propostas' },
-    { label: 'Clientes', desc: 'Cadastro e contatos dos clientes.', icon: UsersRound, to: '/clients' },
-    ...(user?.role === 'admin' ? [
-      { label: 'Cadastros', desc: 'Lookups, templates e parâmetros.', icon: ClipboardList, to: '/cadastros' },
-      { label: 'Painel Admin', desc: 'Usuários e permissões.', icon: Shield, to: '/admin' },
+  const allNavCards = [
+    { label: 'Calculadora de Viabilidade', desc: 'Dimensione automações RPA e IA.',        icon: LayoutDashboard, to: '/',               screen: 'calculadora' },
+    { label: 'Pipeline',                   desc: 'Acompanhe o funil de vendas.',            icon: Kanban,          to: '/pipeline',       screen: 'pipeline' },
+    { label: 'Reuniões Agendadas',         desc: 'Visualize as reuniões no calendário.',    icon: CalendarDays,    to: '/reunioes',       screen: 'reunioes' },
+    { label: 'Painel Executivo',           desc: 'Análise consolidada por cliente.',        icon: Building2,       to: '/client-analysis', screen: 'painel_executivo' },
+    { label: 'Business Case',             desc: 'Análises financeiras detalhadas.',        icon: Briefcase,       to: '/business-case',  screen: 'business_case' },
+    { label: 'Propostas',                 desc: 'Gere documentos Word e PowerPoint.',      icon: FileOutput,      to: '/propostas',      screen: 'propostas' },
+    { label: 'Clientes',                  desc: 'Cadastro e contatos dos clientes.',       icon: UsersRound,      to: '/clients',        screen: 'clientes' },
+    ...(isAdmin ? [
+      { label: 'Cadastros',   desc: 'Lookups, templates e parâmetros.', icon: ClipboardList, to: '/cadastros', screen: null },
+      { label: 'Painel Admin', desc: 'Usuários e permissões.',           icon: Shield,        to: '/admin',     screen: null },
     ] : []),
   ];
+
+  const navCards = allNavCards.filter(c => isAdmin || !c.screen || can(c.screen));
 
   const metricCards = [
     { label: 'No Pipeline',       value: metrics.total,        icon: Kanban,        color: 'text-primary',    bg: 'bg-primary/10' },
