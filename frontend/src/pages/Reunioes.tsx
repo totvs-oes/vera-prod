@@ -99,7 +99,7 @@ function MeetingDetail({ ev, onClose }: { ev: MeetingEvent; onClose: () => void 
 
       <div className="px-5 py-3 border-t border-border">
         <button
-          onClick={() => navigate('/pipeline')}
+          onClick={() => navigate('/pipeline', { state: { openCardId: ev.cardId } })}
           className="flex items-center gap-1.5 text-xs text-primary hover:underline underline-offset-2"
         >
           <ArrowUpRight className="w-3.5 h-3.5" />

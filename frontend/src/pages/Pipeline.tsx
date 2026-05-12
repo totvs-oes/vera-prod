@@ -1,12 +1,13 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import AppLayout from '@/components/AppLayout';
+import { useLocation } from 'react-router-dom';
 import { usePipeline } from '@/context/PipelineContext';
 import { KanbanBoard } from '@/components/pipeline/KanbanBoard';
-import { IndicatorsBar } from '@/components/pipeline/IndicatorsBar';
+import { IndicatorsBar, IndicatorFilter } from '@/components/pipeline/IndicatorsBar';
 import { PipelineFilters, FilterState } from '@/components/pipeline/PipelineFilters';
 import { CardDetailModal } from '@/components/pipeline/CardDetailModal';
 import { ColumnManagerModal } from '@/components/pipeline/ColumnManagerModal';
-import { PipelineCard, PipelineColumn, TEMP_LABELS, PRIORITY_LABELS, calcScore } from '@/types/pipeline';
+import { PipelineCard, PipelineColumn, TEMP_LABELS, PRIORITY_LABELS, calcScore, isStale } from '@/types/pipeline';
 import { Loader2, Plus, Columns, Download } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiGetEstimates, apiGetClient } from '@/lib/api';
@@ -17,6 +18,7 @@ function PipelineContent() {
   const { columns, cards, loading, moveCard, setCards } = usePipeline();
   const { can, user } = useAuth();
   const canWrite = user?.role === 'admin' || can('pipeline', 'write');
+  const location = useLocation();
 
   const [filters, setFilters] = useState<FilterState>({
     search: '',
@@ -32,6 +34,19 @@ function PipelineContent() {
   const [newCardColumnId, setNewCardColumnId] = useState<string>('');
   const [columnManager, setColumnManager] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [indicatorFilter, setIndicatorFilter] = useState<IndicatorFilter>(null);
+
+  // Open card when navigating from Reunioes with state.openCardId
+  useEffect(() => {
+    const openCardId = (location.state as { openCardId?: string } | null)?.openCardId;
+    if (!openCardId || loading) return;
+    const card = cards.find(c => c.id === openCardId);
+    if (card) {
+      setSelectedCard(card);
+      // Clear the state so back-navigation doesn't re-open
+      window.history.replaceState({}, '');
+    }
+  }, [location.state, cards, loading]);
 
   const visibleColumns = useMemo(() => columns.filter(c => !c.hidden), [columns]);
 
@@ -44,6 +59,11 @@ function PipelineContent() {
 
   const filteredCards = useMemo(() => {
     return cards.filter(card => {
+      // Indicator filter
+      if (indicatorFilter === 'quentes'  && card.temperature !== 'quente') return false;
+      if (indicatorFilter === 'em_risco' && !card.blocked && !isStale(card)) return false;
+      if (indicatorFilter === 'travados' && !card.blocked) return false;
+
       if (filters.search) {
         const q = filters.search.toLowerCase();
         const matchName = card.clientName.toLowerCase().includes(q);
@@ -62,7 +82,7 @@ function PipelineContent() {
       }
       return true;
     });
-  }, [cards, filters]);
+  }, [cards, filters, indicatorFilter]);
 
   const handleAddCard = (columnId: string) => {
     setNewCardColumnId(columnId);
@@ -296,7 +316,12 @@ function PipelineContent() {
 
       {/* Indicators */}
       <div className="shrink-0">
-        <IndicatorsBar columns={visibleColumns} cards={cards} />
+        <IndicatorsBar
+          columns={visibleColumns}
+          cards={cards}
+          activeFilter={indicatorFilter}
+          onFilter={setIndicatorFilter}
+        />
       </div>
 
       {/* Filters */}
