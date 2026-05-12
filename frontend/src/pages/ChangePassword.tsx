@@ -69,7 +69,7 @@ const ChangePassword = () => {
           <h1 className="text-2xl font-bold tracking-tight glow-text">
             Alterar senha
           </h1>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm">
             Você está usando uma senha temporária. Crie uma senha pessoal para continuar.
           </p>
         </div>

@@ -63,7 +63,7 @@ export function KanbanCard({ card, onClick, overlay = false, isFinalizados = fal
             {card.clientName}
           </p>
           {card.nomeFantasia && (
-            <p className="text-[11px] text-muted-foreground leading-tight truncate mt-0.5">
+            <p className="text-[11px] leading-tight truncate mt-0.5">
               {card.nomeFantasia}
             </p>
           )}
@@ -100,7 +100,7 @@ export function KanbanCard({ card, onClick, overlay = false, isFinalizados = fal
       {(card.fastAssessmentResponsible || card.probableSaleDate) && (
         <div className="mt-1 mb-2 space-y-0.5">
           {card.fastAssessmentResponsible && (
-            <p className="text-[11px] text-muted-foreground truncate">
+            <p className="text-[11px] truncate">
               <span className="font-medium text-foreground/60">Resp. FA:</span> {card.fastAssessmentResponsible}
             </p>
           )}
@@ -119,12 +119,12 @@ export function KanbanCard({ card, onClick, overlay = false, isFinalizados = fal
         <div className="flex-1 h-1 bg-muted rounded-full overflow-hidden">
           <div className={cn('h-full rounded-full transition-all', scoreColor)} style={{ width: `${score}%` }} />
         </div>
-        <span className="text-[10px] font-medium text-muted-foreground w-6 text-right">{score}</span>
+        <span className="text-[10px] font-medium w-6 text-right">{score}</span>
       </div>
 
       {/* Next step preview */}
       {card.nextStep && (
-        <p className="mt-1.5 text-[10px] text-muted-foreground line-clamp-1 flex items-center gap-1">
+        <p className="mt-1.5 text-[10px] line-clamp-1 flex items-center gap-1">
           <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
           {card.nextStep}
         </p>

@@ -58,7 +58,7 @@ const EstimatePanel = ({ inputs, update, results }: Props) => (
     >
       <div className="grid grid-cols-5 gap-4 text-center mb-4">
         <div>
-          <p className="text-xs text-muted-foreground font-display uppercase tracking-widest mb-1">
+          <p className="text-xs font-display uppercase tracking-widest mb-1">
             % Automação
           </p>
           <motion.p
@@ -71,7 +71,7 @@ const EstimatePanel = ({ inputs, update, results }: Props) => (
           </motion.p>
         </div>
         <div>
-          <p className="text-xs text-muted-foreground font-display uppercase tracking-widest mb-1">
+          <p className="text-xs font-display uppercase tracking-widest mb-1">
             % Esforço
           </p>
           <motion.p
@@ -84,7 +84,7 @@ const EstimatePanel = ({ inputs, update, results }: Props) => (
           </motion.p>
         </div>
         <div>
-          <p className="text-xs text-muted-foreground font-display uppercase tracking-widest mb-1">
+          <p className="text-xs font-display uppercase tracking-widest mb-1">
             Proposta Horas
           </p>
           <motion.p
@@ -99,7 +99,7 @@ const EstimatePanel = ({ inputs, update, results }: Props) => (
           </motion.p>
         </div>
         <div>
-          <p className="text-xs text-muted-foreground font-display uppercase tracking-widest mb-1">
+          <p className="text-xs font-display uppercase tracking-widest mb-1">
             Sustentação
           </p>
           <motion.p
@@ -114,7 +114,7 @@ const EstimatePanel = ({ inputs, update, results }: Props) => (
           </motion.p>
         </div>
         <div>
-          <p className="text-xs text-muted-foreground font-display uppercase tracking-widest mb-1">
+          <p className="text-xs font-display uppercase tracking-widest mb-1">
             Esforço
           </p>
           <Badge
@@ -188,7 +188,7 @@ const EstimatePanel = ({ inputs, update, results }: Props) => (
           min={0}
           step={0.1}
         />
-        <p className="text-xs text-muted-foreground mt-1">Recomendado: 4,5%</p>
+        <p className="text-xs mt-1">Recomendado: 4,5%</p>
       </ParameterCard>
 
       <ParameterCard icon={<DollarSign className="w-4 h-4" />} title="Valor Recorrente Da Automação (Mensal)">
@@ -197,7 +197,7 @@ const EstimatePanel = ({ inputs, update, results }: Props) => (
           onChange={(v) => update("custoMedioRPA", v)}
           className="bg-muted border-border"
         />
-        <p className="text-xs text-muted-foreground mt-1">Usado como investimento anual na análise de clientes (× 12)</p>
+        <p className="text-xs mt-1">Usado como investimento anual na análise de clientes (× 12)</p>
       </ParameterCard>
 
       <ParameterCard icon={<DollarSign className="w-4 h-4" />} title="Custo de Implantação / Setup (R$)">

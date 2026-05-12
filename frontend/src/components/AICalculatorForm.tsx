@@ -180,7 +180,7 @@ const AICalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
         </Button>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="outline" size="sm" onClick={() => { setInputs(buildMock(user?.email ?? "")); toast({ title: "Campos preenchidos", description: "Os valores padrão foram aplicados. Revise antes de salvar." }); }} className="font-display text-xs text-muted-foreground border-dashed">
+            <Button variant="outline" size="sm" onClick={() => { setInputs(buildMock(user?.email ?? "")); toast({ title: "Campos preenchidos", description: "Os valores padrão foram aplicados. Revise antes de salvar." }); }} className="font-display text-xs border-dashed">
               <FlaskConical className="w-3.5 h-3.5 mr-1.5" />
               Preencher campos
             </Button>

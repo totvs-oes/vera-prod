@@ -119,7 +119,7 @@ function ClientModal({
     }
   };
 
-  const inputCls = 'w-full h-8 rounded-md border border-border bg-background px-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring';
+  const inputCls = 'w-full h-8 rounded-md border border-border bg-background px-2.5 text-sm text-foreground placeholder:focus:outline-none focus:ring-1 focus:ring-ring';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
@@ -129,7 +129,7 @@ function ClientModal({
           <h2 className="text-sm font-semibold text-foreground">
             {isNew ? 'Novo cliente' : `Editar — ${client.name}`}
           </h2>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
+          <button onClick={onClose} className="hover:text-foreground transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -137,13 +137,13 @@ function ClientModal({
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           <div>
-            <label className="block text-[11px] font-medium text-muted-foreground mb-1 uppercase tracking-wide">Nome *</label>
+            <label className="block text-[11px] font-medium mb-1 uppercase tracking-wide">Nome *</label>
             <input className={inputCls} value={form.name} onChange={e => set('name', e.target.value)} placeholder="Razão social ou nome" />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-medium text-muted-foreground mb-1 uppercase tracking-wide">CNPJ</label>
+              <label className="block text-[11px] font-medium mb-1 uppercase tracking-wide">CNPJ</label>
               <input
                 className={inputCls}
                 value={form.cnpj}
@@ -153,13 +153,13 @@ function ClientModal({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-muted-foreground mb-1 uppercase tracking-wide">Nome Fantasia</label>
+              <label className="block text-[11px] font-medium mb-1 uppercase tracking-wide">Nome Fantasia</label>
               <input className={inputCls} value={form.nomeFantasia} onChange={e => set('nomeFantasia', e.target.value)} placeholder="Opcional" />
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-muted-foreground mb-1 uppercase tracking-wide">Segmento</label>
+            <label className="block text-[11px] font-medium mb-1 uppercase tracking-wide">Segmento</label>
             <select
               className="w-full h-8 rounded-md border border-border bg-background px-2.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
               value={form.segmento}
@@ -171,7 +171,7 @@ function ClientModal({
               ))}
             </select>
             {segmentos.length === 0 && (
-              <p className="text-[10px] text-muted-foreground mt-1">
+              <p className="text-[10px] mt-1">
                 Nenhum segmento cadastrado. Adicione em <strong>Cadastros → Calculadora → Segmento</strong>.
               </p>
             )}
@@ -179,7 +179,7 @@ function ClientModal({
 
           {/* Contatos */}
           <div>
-            <label className="block text-[11px] font-medium text-muted-foreground mb-2 uppercase tracking-wide">Contatos</label>
+            <label className="block text-[11px] font-medium mb-2 uppercase tracking-wide">Contatos</label>
 
             {loadingContacts ? (
               <div className="space-y-1.5">
@@ -196,9 +196,9 @@ function ClientModal({
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-medium text-foreground truncate">{c.nome}</p>
-                          <p className="text-[10px] text-muted-foreground truncate">{[c.email, c.area].filter(Boolean).join(' · ')}</p>
+                          <p className="text-[10px] truncate">{[c.email, c.area].filter(Boolean).join(' · ')}</p>
                         </div>
-                        <button onClick={() => removeContact(i)} className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-red-500 transition-all">
+                        <button onClick={() => removeContact(i)} className="opacity-0 group-hover:opacity-100 hover:text-red-500 transition-all">
                           <X className="w-3 h-3" />
                         </button>
                       </div>
@@ -285,7 +285,7 @@ function DeleteConfirm({ client, onClose, onDeleted }: { client: ClientAdmin; on
           </div>
           <div>
             <p className="text-sm font-semibold text-foreground">Remover cliente</p>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-xs mt-1">
               Tem certeza que deseja remover <span className="font-medium text-foreground">"{client.name}"</span>?
               Os dimensionamentos vinculados não serão excluídos.
             </p>
@@ -347,7 +347,7 @@ export function ClientsPanelContent() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-lg font-bold glow-text">Gerenciar Clientes</h1>
-            <p className="text-xs text-muted-foreground mt-0.5">Cadastro completo de clientes e seus contatos</p>
+            <p className="text-xs mt-0.5">Cadastro completo de clientes e seus contatos</p>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => fetchClients(search)} disabled={loading} className="gap-1.5 text-xs">
@@ -372,16 +372,16 @@ export function ClientsPanelContent() {
           ].map(({ label, count, color }) => (
             <div key={label} className="glass-card p-4 text-center">
               <p className={`text-2xl font-bold ${color}`}>{count}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">{label}</p>
+              <p className="text-xs mt-0.5">{label}</p>
             </div>
           ))}
         </div>
 
         {/* Search */}
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 pointer-events-none" />
           <input
-            className="w-full h-9 rounded-md border border-border bg-muted pl-9 pr-3 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            className="w-full h-9 rounded-md border border-border bg-muted pl-9 pr-3 text-sm placeholder:focus:outline-none focus:ring-1 focus:ring-ring"
             placeholder="Buscar por nome, nome fantasia ou CNPJ..."
             value={search}
             onChange={e => handleSearch(e.target.value)}
@@ -395,7 +395,7 @@ export function ClientsPanelContent() {
           </div>
         ) : filtered.length === 0 ? (
           <div className="glass-card p-12 text-center">
-            <Users className="w-8 h-8 mx-auto mb-2 text-muted-foreground opacity-40" />
+            <Users className="w-8 h-8 mx-auto mb-2 opacity-40" />
             <p className="text-sm text-muted-foreground">
               {search ? 'Nenhum cliente encontrado para esta busca.' : 'Nenhum cliente cadastrado.'}
             </p>
@@ -405,12 +405,12 @@ export function ClientsPanelContent() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/30">
-                  <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Nome</th>
-                  <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide hidden sm:table-cell">Nome Fantasia</th>
-                  <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide hidden lg:table-cell">Segmento</th>
-                  <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide hidden md:table-cell">CNPJ</th>
-                  <th className="text-center px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide hidden md:table-cell">Contatos</th>
-                  <th className="text-center px-4 py-2.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Status</th>
+                  <th className="text-left px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide">Nome</th>
+                  <th className="text-left px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide hidden sm:table-cell">Nome Fantasia</th>
+                  <th className="text-left px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide hidden lg:table-cell">Segmento</th>
+                  <th className="text-left px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide hidden md:table-cell">CNPJ</th>
+                  <th className="text-center px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide hidden md:table-cell">Contatos</th>
+                  <th className="text-center px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide">Status</th>
                   <th className="px-4 py-2.5" />
                 </tr>
               </thead>
@@ -424,7 +424,7 @@ export function ClientsPanelContent() {
                       <p className="font-medium text-foreground text-sm truncate max-w-[180px]">{client.name}</p>
                     </td>
                     <td className="px-4 py-3 hidden sm:table-cell">
-                      <p className="text-xs text-muted-foreground truncate max-w-[140px]">{client.nomeFantasia || '—'}</p>
+                      <p className="text-xs truncate max-w-[140px]">{client.nomeFantasia || '—'}</p>
                     </td>
                     <td className="px-4 py-3 hidden lg:table-cell">
                       {client.segmento ? (
@@ -434,7 +434,7 @@ export function ClientsPanelContent() {
                       )}
                     </td>
                     <td className="px-4 py-3 hidden md:table-cell">
-                      <p className="text-xs text-muted-foreground font-mono">{maskCNPJ(client.cnpj)}</p>
+                      <p className="text-xs font-mono">{maskCNPJ(client.cnpj)}</p>
                     </td>
                     <td className="px-4 py-3 text-center hidden md:table-cell">
                       {client.contactsCount > 0 ? (
@@ -456,7 +456,7 @@ export function ClientsPanelContent() {
                         {canEdit && (
                           <button
                             onClick={() => setModalClient(client)}
-                            className="flex items-center gap-1 px-2 h-7 rounded-md border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                            className="flex items-center gap-1 px-2 h-7 rounded-md border border-border text-xs hover:text-foreground hover:bg-muted transition-colors"
                           >
                             <Pencil className="w-3 h-3" />
                             Editar

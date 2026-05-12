@@ -508,21 +508,21 @@ function GroupTable({ group, defaultExpanded = true }: { group: CalcGroup; defau
         onClick={() => setExpanded(v => !v)}
         className="flex items-center gap-2 w-full px-4 py-2 bg-muted/20 hover:bg-muted/40 transition-colors text-left"
       >
-        <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex-1">
+        <span className="text-[10px] font-bold uppercase tracking-widest flex-1">
           {group.title}
         </span>
-        <ChevronDown className={cn('w-3 h-3 text-muted-foreground transition-transform', !expanded && '-rotate-90')} />
+        <ChevronDown className={cn('w-3 h-3 transition-transform', !expanded && '-rotate-90')} />
       </button>
       {expanded && (
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr className="bg-muted/10 border-b border-border">
-                <th className="text-left px-3 py-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider w-10">Cód.</th>
-                <th className="text-left px-3 py-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider w-44">Variável</th>
-                <th className="text-left px-3 py-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Fórmula</th>
-                <th className="text-left px-3 py-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Valores Substituídos</th>
-                <th className="text-right px-3 py-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider w-36">Resultado</th>
+                <th className="text-left px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider w-10">Cód.</th>
+                <th className="text-left px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider w-44">Variável</th>
+                <th className="text-left px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider">Fórmula</th>
+                <th className="text-left px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider">Valores Substituídos</th>
+                <th className="text-right px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider w-36">Resultado</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/40">
@@ -557,7 +557,7 @@ export function CalcMemory({ groups, standalone = false }: CalcMemoryProps) {
         <div className="flex items-center gap-2 px-4 py-3 border-b border-border bg-muted/20">
           <Calculator className="w-4 h-4 text-muted-foreground" />
           <span className="font-display text-sm font-semibold text-foreground">Memória de Cálculo</span>
-          <span className="text-xs text-muted-foreground ml-auto">Todos os passos intermediários do cálculo com valores atuais</span>
+          <span className="text-xs ml-auto">Todos os passos intermediários do cálculo com valores atuais</span>
         </div>
         <div className="divide-y divide-border">
           {groups.map(g => <GroupTable key={g.title} group={g} defaultExpanded />)}
@@ -575,8 +575,8 @@ export function CalcMemory({ groups, standalone = false }: CalcMemoryProps) {
       >
         <Calculator className="w-4 h-4 text-muted-foreground" />
         <span className="font-display text-sm font-semibold text-foreground flex-1">Memória de Cálculo</span>
-        <span className="text-xs text-muted-foreground mr-2">{open ? 'Ocultar' : 'Expandir'}</span>
-        <ChevronDown className={cn('w-4 h-4 text-muted-foreground transition-transform', !open && '-rotate-90')} />
+        <span className="text-xs mr-2">{open ? 'Ocultar' : 'Expandir'}</span>
+        <ChevronDown className={cn('w-4 h-4 transition-transform', !open && '-rotate-90')} />
       </button>
       {open && (
         <div className="border-t border-border divide-y divide-border">

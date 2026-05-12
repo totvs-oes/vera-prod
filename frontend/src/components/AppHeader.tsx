@@ -31,7 +31,7 @@ const AppHeader = ({ title = 'Calculadora de Viabilidade' }: AppHeaderProps) => 
         {/* Ações */}
         <div className="flex items-center gap-1">
           {/* Nome do usuário */}
-          <span className="text-xs text-muted-foreground hidden sm:block px-2 truncate max-w-[160px]">
+          <span className="text-xs hidden sm:block px-2 truncate max-w-[160px]">
             {user?.name}
           </span>
 
@@ -70,7 +70,7 @@ const AppHeader = ({ title = 'Calculadora de Viabilidade' }: AppHeaderProps) => 
           <Button
             variant="ghost"
             size="sm"
-            className="h-8 px-2.5 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+            className="h-8 px-2.5 gap-1.5 text-xs hover:text-foreground"
             onClick={handleLogout}
           >
             <LogOut className="w-3.5 h-3.5" />

@@ -57,7 +57,7 @@ const AIDashboard = ({ inputs, results }: Props) => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-display font-bold text-foreground flex items-center gap-2"><BarChart3 className="w-5 h-5 text-primary" />Painel Executivo — LYNN IA</h2>
-            <p className="text-sm text-muted-foreground mt-1">{inputs.nomeAgente || "Agente sem nome"} — {inputs.cliente || "Cliente não informado"}</p>
+            <p className="text-sm mt-1">{inputs.nomeAgente || "Agente sem nome"} — {inputs.cliente || "Cliente não informado"}</p>
           </div>
           {results.viabilidade && <Badge variant={results.viabilidade === "Viável" ? "default" : "destructive"} className="text-sm px-4 py-1.5 font-display self-start">{results.viabilidade}</Badge>}
         </div>
@@ -129,7 +129,7 @@ const AIDashboard = ({ inputs, results }: Props) => {
       {inputs.comentarios && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="glass-card p-6">
           <h3 className="font-display text-sm font-semibold tracking-wide uppercase text-foreground/80 mb-2 flex items-center gap-2"><Bot className="w-4 h-4 text-primary" />Comentários</h3>
-          <p className="text-sm text-muted-foreground whitespace-pre-wrap">{inputs.comentarios}</p>
+          <p className="text-sm whitespace-pre-wrap">{inputs.comentarios}</p>
         </motion.div>
       )}
     </div>

@@ -22,8 +22,8 @@ function NavItem({
         cn(
           "flex flex-row items-center gap-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors w-full",
           isActive
-            ? "bg-primary/10 text-primary"
-            : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            ? "bg-sidebar-accent text-sidebar-primary font-semibold"
+            : "text-sidebar-foreground/100 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
         )
       }
     >
@@ -54,15 +54,18 @@ const AppSidebar = () => {
   return (
     <aside
       className={cn(
-        "flex flex-col h-screen sticky top-0 bg-card border-r border-border transition-all duration-200 shrink-0",
+        "flex flex-col h-screen sticky top-0 bg-sidebar border-r border-sidebar-border transition-all duration-200 shrink-0",
         collapsed ? "w-14" : "w-52"
       )}
     >
       {/* Logo */}
-      <div className="flex flex-row items-center gap-2.5 px-3 h-14 border-b border-border shrink-0">
-        <Bot className="w-5 h-5 text-primary shrink-0" />
+      <div className="flex flex-row items-center gap-2.5 px-3 h-14 border-b border-sidebar-border shrink-0">
+        <Bot className="w-5 h-5 text-sidebar-primary shrink-0" />
         {!collapsed && (
-          <span className="font-semibold text-sm text-foreground truncate">Calculadora de Viabilidade</span>
+          <div className="flex flex-col min-w-0">
+            <span className="font-bold text-xs text-sidebar-primary tracking-wide uppercase leading-tight">TOTVS</span>
+            <span className="font-medium text-[10px] text-sidebar-foreground/70 truncate leading-tight">Fast Assessment</span>
+          </div>
         )}
       </div>
 
@@ -79,10 +82,10 @@ const AppSidebar = () => {
       </nav>
 
       {/* Bottom */}
-      <div className="border-t border-border px-2 py-3 space-y-1 shrink-0">
+      <div className="border-t border-sidebar-border px-2 py-3 space-y-1 shrink-0">
         <button
           onClick={() => setCollapsed(c => !c)}
-          className="flex flex-row items-center gap-2.5 px-2.5 py-2 rounded-md text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors w-full"
+          className="flex flex-row items-center gap-2.5 px-2.5 py-2 rounded-md text-xs text-sidebar-foreground/50 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground transition-colors w-full"
         >
           {collapsed ? (
             <ChevronRight className="w-4 h-4 shrink-0" />
@@ -93,14 +96,14 @@ const AppSidebar = () => {
 
         {!collapsed && (
           <div className="px-2.5 py-1">
-            <p className="text-xs font-medium text-foreground truncate">{user?.name}</p>
-            <p className="text-[10px] text-muted-foreground truncate">{user?.email}</p>
+            <p className="text-xs font-medium text-sidebar-foreground truncate">{user?.name}</p>
+            <p className="text-[10px] text-sidebar-foreground/50 truncate">{user?.email}</p>
           </div>
         )}
 
         <button
           onClick={handleLogout}
-          className="flex flex-row items-center gap-2.5 px-2.5 py-2 rounded-md text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors w-full"
+          className="flex flex-row items-center gap-2.5 px-2.5 py-2 rounded-md text-xs text-sidebar-foreground/50 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground transition-colors w-full"
         >
           <LogOut className="w-4 h-4 shrink-0" />
           {!collapsed && <span>Sair</span>}

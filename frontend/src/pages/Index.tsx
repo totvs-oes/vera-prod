@@ -79,14 +79,10 @@ const Index = () => {
     <AppLayout>
       <div className="max-w-6xl mx-auto w-full px-4 py-12 space-y-10">
         <header className="space-y-3 text-center">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-primary/30 bg-primary/5 text-primary text-xs font-display tracking-wider uppercase">
-            <Bot className="w-3.5 h-3.5" />
-            Dimensionamento de Esforço
-          </div>
           <h1 className="text-3xl sm:text-4xl font-display font-bold tracking-tight text-foreground glow-text">
             Calculadora de Viabilidade
           </h1>
-          <p className="text-muted-foreground max-w-lg mx-auto text-sm">
+          <p className="max-w-lg mx-auto text-sm">
             Avalie a viabilidade, complexidade e ROI da automação de processos.
           </p>
         </header>
@@ -150,7 +146,7 @@ const Index = () => {
 
             {!automationType && (
               <div className="text-center py-12">
-                <p className="text-muted-foreground text-sm font-display">
+                <p className="text-sm font-display">
                   Selecione o tipo de automação para começar.
                 </p>
               </div>
@@ -162,7 +158,7 @@ const Index = () => {
           </TabsContent>
         </Tabs>
 
-        <footer className="text-center text-xs text-muted-foreground font-display pt-8 flex items-center justify-center gap-1.5">
+        <footer className="text-center text-xs font-display pt-8 flex items-center justify-center gap-1.5">
           <Code2 className="w-3 h-3" />
           Assessment baseado em metodologia de mensuração de esforço
         </footer>

@@ -90,7 +90,7 @@ export function AIChatModal({ open, onClose }: Props) {
         {/* Mensagens */}
         <div className="flex-1 overflow-y-auto space-y-3 pr-1">
           {messages.length === 0 && (
-            <div className="text-center text-muted-foreground text-sm py-12">
+            <div className="text-center text-sm py-12">
               <Bot className="w-10 h-10 mx-auto mb-3 opacity-30" />
               Como posso ajudar?
             </div>
@@ -140,7 +140,7 @@ export function AIChatModal({ open, onClose }: Props) {
             onKeyDown={handleKeyDown}
             placeholder="Digite sua mensagem... (Enter para enviar)"
             rows={2}
-            className="flex-1 resize-none rounded-md border border-border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            className="flex-1 resize-none rounded-md border border-border bg-background px-3 py-2 text-sm placeholder:focus:outline-none focus:ring-1 focus:ring-ring"
           />
           <button
             onClick={handleSend}

@@ -72,7 +72,7 @@ export const CurrencyInput = ({ value, onChange, className }: CurrencyInputProps
 
   return (
     <div className="relative">
-      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none">R$</span>
+      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-sm pointer-events-none">R$</span>
       <Input
         className={`pl-8 ${className ?? ''}`}
         value={display}

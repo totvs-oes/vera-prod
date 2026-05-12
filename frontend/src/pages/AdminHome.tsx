@@ -255,7 +255,7 @@ export default function AdminHome() {
           <h1 className="text-2xl font-bold tracking-tight text-foreground font-display">
             {loading ? 'Carregando…' : greeting(user?.name ?? 'usuário')}
           </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
+          <p className="text-sm mt-0.5">
             {new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
           </p>
         </div>
@@ -273,7 +273,7 @@ export default function AdminHome() {
                 <p className="text-2xl font-bold text-foreground leading-none">
                   {loading ? '—' : m.value}
                 </p>
-                <p className="text-[11px] text-muted-foreground mt-1 leading-snug">{m.label}</p>
+                <p className="text-[11px] mt-1 leading-snug">{m.label}</p>
               </button>
             );
           })}
@@ -284,7 +284,7 @@ export default function AdminHome() {
 
           {/* Funil por etapa */}
           <div className="glass-card p-5 lg:col-span-2">
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-4">Funil do Pipeline</p>
+            <p className="text-xs font-semibold uppercase tracking-widest mb-4">Funil do Pipeline</p>
             {loading || funnelData.length === 0 ? (
               <div className="flex items-center justify-center h-48 text-sm text-muted-foreground">
                 {loading ? 'Carregando…' : 'Nenhum dado disponível'}
@@ -309,7 +309,7 @@ export default function AdminHome() {
           <div className="flex flex-col gap-4">
             {/* Temperatura */}
             <div className="glass-card p-5 flex-1">
-              <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-2">Temperatura</p>
+              <p className="text-xs font-semibold uppercase tracking-widest mb-2">Temperatura</p>
               {loading || tempData.length === 0 ? (
                 <div className="flex items-center justify-center h-24 text-sm text-muted-foreground">—</div>
               ) : (
@@ -337,7 +337,7 @@ export default function AdminHome() {
 
             {/* Tecnologia */}
             <div className="glass-card p-5 flex-1">
-              <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-2">Tecnologia</p>
+              <p className="text-xs font-semibold uppercase tracking-widest mb-2">Tecnologia</p>
               {loading || techData.length === 0 ? (
                 <div className="flex items-center justify-center h-24 text-sm text-muted-foreground">—</div>
               ) : (
@@ -368,7 +368,7 @@ export default function AdminHome() {
         {/* Gráfico — Previsão de Fechamento */}
         {!loading && forecastData.length > 0 && (
           <div className="glass-card p-5">
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-4">Previsão de Fechamento por Mês</p>
+            <p className="text-xs font-semibold uppercase tracking-widest mb-4">Previsão de Fechamento por Mês</p>
             <ResponsiveContainer width="100%" height={180}>
               <BarChart data={forecastData} margin={{ left: 0, right: 8, top: 4, bottom: 0 }}>
                 <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
@@ -384,7 +384,7 @@ export default function AdminHome() {
         {/* Insights estratégicos */}
         {!loading && insights.length > 0 && (
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3">Insights</p>
+            <p className="text-xs font-semibold uppercase tracking-widest mb-3">Insights</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {insights.map((ins, i) => {
                 const Icon = ins.icon;
@@ -403,7 +403,7 @@ export default function AdminHome() {
 
         {/* Navegação rápida */}
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3">Navegar para</p>
+          <p className="text-xs font-semibold uppercase tracking-widest mb-3">Navegar para</p>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             {navCards.map(card => {
               const Icon = card.icon;
@@ -415,7 +415,7 @@ export default function AdminHome() {
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-foreground">{card.label}</p>
-                    <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">{card.desc}</p>
+                    <p className="text-[11px] mt-0.5 leading-relaxed">{card.desc}</p>
                   </div>
                   <span className="flex items-center gap-1 text-[11px] text-primary opacity-0 group-hover:opacity-100 transition-opacity">
                     Acessar <ArrowRight className="w-3 h-3" />

@@ -6,48 +6,51 @@
 
 @layer base {
   :root {
-    --background: 0 0% 8%;
-    --foreground: 0 0% 92%;
+    /* ── Fundo navy TOTVS ── */
+    --background: 218 50% 8%;          /* #0A1220 — dark navy */
+    --foreground: 0 0% 93%;
 
-    --card: 0 0% 12%;
-    --card-foreground: 0 0% 92%;
+    --card: 218 44% 13%;               /* #111E30 — card navy */
+    --card-foreground: 0 0% 93%;
 
-    --popover: 0 0% 12%;
-    --popover-foreground: 0 0% 92%;
+    --popover: 218 44% 13%;
+    --popover-foreground: 0 0% 93%;
 
-    --primary: 213 90% 55%;
+    /* ── TOTVS Azul Claro — cor interativa principal ── */
+    --primary: 198 100% 45%;           /* #009EE3 */
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 0 0% 18%;
-    --secondary-foreground: 0 0% 75%;
+    --secondary: 218 38% 19%;          /* #182840 */
+    --secondary-foreground: 0 0% 78%;
 
-    --muted: 0 0% 15%;
-    --muted-foreground: 0 0% 55%;
+    --muted: 218 38% 16%;              /* #142035 */
+    --muted-foreground: 0 0% 100%;
 
-    --accent: 213 90% 55%;
+    --accent: 198 100% 45%;            /* #009EE3 */
     --accent-foreground: 0 0% 100%;
 
     --destructive: 0 65% 50%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 0 0% 20%;
-    --input: 0 0% 20%;
-    --ring: 213 90% 55%;
+    --border: 218 40% 22%;             /* #1C3050 */
+    --input: 218 40% 22%;
+    --ring: 198 100% 45%;
 
     --radius: 0.5rem;
 
-    --sidebar-background: 0 0% 10%;
-    --sidebar-foreground: 0 0% 92%;
-    --sidebar-primary: 213 90% 55%;
+    /* ── Sidebar — TOTVS Azul Escuro (#0E2245) ── */
+    --sidebar-background: 218 66% 14%;     /* #0B1C3C — TOTVS dark blue */
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: 198 100% 55%;       /* azul claro vibrante p/ item ativo */
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 0 0% 18%;
-    --sidebar-accent-foreground: 0 0% 75%;
-    --sidebar-border: 0 0% 20%;
-    --sidebar-ring: 213 90% 55%;
+    --sidebar-accent: 218 55% 22%;         /* hover: #173060 */
+    --sidebar-accent-foreground: 0 0% 92%;
+    --sidebar-border: 218 50% 20%;         /* #142A52 */
+    --sidebar-ring: 198 100% 45%;
 
-    --warning: 40 90% 55%;
-    --info: 213 90% 55%;
-    --success: 142 70% 45%;
+    --warning: 38 92% 55%;
+    --info: 198 100% 45%;
+    --success: 142 68% 42%;
 
     --font-body: 'Inter', sans-serif;
   }
@@ -75,11 +78,11 @@
   }
 
   .glow-text {
-    color: hsl(213 90% 55%);
+    color: hsl(198 100% 45%);  /* TOTVS azul claro */
   }
 
   .grid-bg {
-    background-color: hsl(0 0% 8%);
+    background-color: hsl(218 50% 8%);
   }
 }
 
