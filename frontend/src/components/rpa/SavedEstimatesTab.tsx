@@ -145,10 +145,12 @@ function ComboboxFilter({ icon: Icon, placeholder, value, onChange, options, all
 
 // ── Client group ─────────────────────────────────────────────────────────────
 
-function ClientGroup({ clienteName, rows, user, onEdit, onDelete, onBulkEdit }: {
+function ClientGroup({ clienteName, rows, user, canEdit, canDelete, onEdit, onDelete, onBulkEdit }: {
   clienteName: string;
   rows: any[];
   user: any;
+  canEdit: boolean;
+  canDelete: boolean;
   onEdit: (est: any) => void;
   onDelete: (id: string) => void;
   onBulkEdit: (rows: any[]) => void;
@@ -408,6 +410,8 @@ const SavedEstimatesTab = ({ onEdit, initialCliente }: Props) => {
               clienteName={clienteName}
               rows={rows}
               user={user}
+              canEdit={canEdit}
+              canDelete={canDelete}
               onEdit={handleEdit}
               onDelete={(id) => setDeleteId(id)}
               onBulkEdit={(r) => setBulkEdit({ clienteName, rows: r })}
