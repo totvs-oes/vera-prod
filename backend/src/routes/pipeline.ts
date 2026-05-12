@@ -142,6 +142,7 @@ function rowToCard(r: any) {
     clienteTCloud: r.cliente_t_cloud ?? false,
     codigoT: r.codigo_t ?? '',
     probableSaleDate: r.probable_sale_date ?? null,
+    clienteUnidade: r.cliente_unidade ?? null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -236,6 +237,7 @@ router.post('/cards', async (req: AuthRequest, res: Response): Promise<void> => 
     fastAssessmentResponsible = '',
     clienteTCloud = false, codigoT = '',
     probableSaleDate = null,
+    clienteUnidade = null,
   } = req.body;
 
   if (!columnId || !clientName?.trim()) {
@@ -259,15 +261,15 @@ router.post('/cards', async (req: AuthRequest, res: Response): Promise<void> => 
        current_status, blocked, blocked_reason, win_reason, loss_reason, estimated_value,
        score_financial, score_opportunities, score_conversion, score_urgency, score_data,
        score_complexity, next_step, notes, last_contact_at, fast_assessment_responsible,
-       cliente_t_cloud, codigo_t, probable_sale_date, created_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)
+       cliente_t_cloud, codigo_t, probable_sale_date, cliente_unidade, created_by)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29)
      RETURNING *`,
     [
       columnId, position, resolvedClientId, clientName.trim(), responsible, temperature, priority, technology,
       currentStatus, blocked, blockedReason, winReason, lossReason, estimatedValue,
       scoreFinancial, scoreOpportunities, scoreConversion, scoreUrgency, scoreData,
       scoreComplexity, nextStep, notes, lastContactAt || null, fastAssessmentResponsible,
-      clienteTCloud, codigoT, probableSaleDate || null, req.user?.id,
+      clienteTCloud, codigoT, probableSaleDate || null, clienteUnidade, req.user?.id,
     ]
   );
 
@@ -286,6 +288,7 @@ router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> 
     fastAssessmentResponsible,
     clienteTCloud, codigoT,
     probableSaleDate,
+    clienteUnidade,
   } = req.body;
 
   const existing = await pool.query('SELECT * FROM pipeline_cards WHERE id = $1', [id]);
@@ -311,9 +314,9 @@ router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> 
       score_urgency = $18, score_data = $19, score_complexity = $20,
       next_step = $21, notes = $22, last_contact_at = $23,
       fast_assessment_responsible = $24, cliente_t_cloud = $25, codigo_t = $26,
-      probable_sale_date = $27,
+      probable_sale_date = $27, cliente_unidade = $28,
       updated_at = NOW()
-     WHERE id = $28 RETURNING *`,
+     WHERE id = $29 RETURNING *`,
     [
       columnId ?? r.column_id,
       position ?? r.position,
@@ -342,6 +345,7 @@ router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> 
       clienteTCloud !== undefined ? clienteTCloud : (r.cliente_t_cloud ?? false),
       codigoT !== undefined ? codigoT : (r.codigo_t ?? ''),
       probableSaleDate !== undefined ? (probableSaleDate || null) : r.probable_sale_date,
+      clienteUnidade !== undefined ? clienteUnidade : (r.cliente_unidade ?? null),
       id,
     ]
   );

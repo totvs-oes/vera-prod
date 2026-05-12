@@ -48,6 +48,7 @@ export interface PipelineCard {
   clienteTCloud: boolean;
   codigoT: string;
   probableSaleDate: string | null;
+  clienteUnidade: boolean | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -132,4 +133,5 @@ export const emptyCard = (columnId: string): Omit<PipelineCard, 'id' | 'createdA
   clienteTCloud: false,
   codigoT: '',
   probableSaleDate: null,
+  clienteUnidade: null,
 });

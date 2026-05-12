@@ -730,6 +730,19 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                       />
                     </Field>
                   </div>
+
+                  <Field label="Cliente é de unidade?">
+                    <select
+                      className={cn(inputCls, 'bg-background', isChanged('clienteUnidade') && 'text-red-500')}
+                      value={form.clienteUnidade === null ? '' : form.clienteUnidade ? 'sim' : 'nao'}
+                      onChange={e => set('clienteUnidade', e.target.value === '' ? null : e.target.value === 'sim')}
+                      disabled={isReadOnly}
+                    >
+                      <option value="">— Selecionar —</option>
+                      <option value="sim">Sim</option>
+                      <option value="nao">Não</option>
+                    </select>
+                  </Field>
                 </CollapsibleSection>
 
                 <CollapsibleSection label="Equipe">
