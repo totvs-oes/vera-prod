@@ -37,7 +37,7 @@ const Login = () => {
       if (data.user.must_change_password) {
         navigate('/change-password');
       } else {
-        navigate('/admin-home');
+        navigate('/');
       }
     } catch {
       toast.error('Erro de conexão com o servidor');

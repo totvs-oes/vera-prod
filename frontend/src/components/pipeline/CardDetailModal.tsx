@@ -541,7 +541,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
     if (!savedInfo) return;
     setViabilityDialog(false);
     onClose();
-    navigate('/', {
+    navigate('/calculadora', {
       state: {
         prefillClient: {
           name: savedInfo.name,
@@ -1183,7 +1183,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                       type="button"
                       onClick={() => {
                         onClose();
-                        navigate('/', { state: { filterCliente: form.clientName } });
+                        navigate('/calculadora', { state: { filterCliente: form.clientName } });
                       }}
                       className="flex items-center gap-1.5 px-3 h-7 rounded-md border border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                     >
@@ -1205,7 +1205,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                       type="button"
                       onClick={() => {
                         onClose();
-                        navigate('/', { state: { prefillClient: { name: form.clientName, technology: form.technology } } });
+                        navigate('/calculadora', { state: { prefillClient: { name: form.clientName, technology: form.technology } } });
                       }}
                       className="mt-2 text-primary underline underline-offset-2 hover:opacity-80 transition-opacity text-xs"
                     >

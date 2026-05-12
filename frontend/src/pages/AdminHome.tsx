@@ -229,7 +229,7 @@ export default function AdminHome() {
 
   // ── nav cards ──────────────────────────────────────────────────────────────
   const allNavCards = [
-    { label: 'Calculadora de Viabilidade', desc: 'Dimensione automações RPA e IA.',        icon: LayoutDashboard, to: '/',               screen: 'calculadora' },
+    { label: 'Calculadora de Viabilidade', desc: 'Dimensione automações RPA e IA.',        icon: LayoutDashboard, to: '/calculadora',    screen: 'calculadora' },
     { label: 'Pipeline',                   desc: 'Acompanhe o funil de vendas.',            icon: Kanban,          to: '/pipeline',       screen: 'pipeline' },
     { label: 'Reuniões Agendadas',         desc: 'Visualize as reuniões no calendário.',    icon: CalendarDays,    to: '/reunioes',       screen: 'reunioes' },
     { label: 'Painel Executivo',           desc: 'Análise consolidada por cliente.',        icon: Building2,       to: '/client-analysis', screen: 'painel_executivo' },

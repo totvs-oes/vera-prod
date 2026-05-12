@@ -57,9 +57,15 @@ function PipelineContent() {
     [cards]
   );
 
+  const inactiveColIds = useMemo(
+    () => new Set(columns.filter(c => ['CANCELADO', 'FINALIZADO'].includes(c.name.toUpperCase())).map(c => c.id)),
+    [columns]
+  );
+
   const filteredCards = useMemo(() => {
     return cards.filter(card => {
-      // Indicator filter
+      // Indicator filter — exclui colunas inativas (igual ao IndicatorsBar)
+      if (indicatorFilter && inactiveColIds.has(card.columnId)) return false;
       if (indicatorFilter === 'quentes'  && card.temperature !== 'quente') return false;
       if (indicatorFilter === 'em_risco' && !card.blocked && !isStale(card)) return false;
       if (indicatorFilter === 'travados' && !card.blocked) return false;
@@ -82,7 +88,7 @@ function PipelineContent() {
       }
       return true;
     });
-  }, [cards, filters, indicatorFilter]);
+  }, [cards, filters, indicatorFilter, inactiveColIds]);
 
   const handleAddCard = (columnId: string) => {
     setNewCardColumnId(columnId);

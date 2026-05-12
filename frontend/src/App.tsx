@@ -46,10 +46,10 @@ const App = () => (
 
             {/* Rotas protegidas */}
             <Route path="/" element={
-              <ProtectedRoute screen="calculadora"><Index /></ProtectedRoute>
-            } />
-            <Route path="/admin-home" element={
               <ProtectedRoute><AdminHome /></ProtectedRoute>
+            } />
+            <Route path="/calculadora" element={
+              <ProtectedRoute screen="calculadora"><Index /></ProtectedRoute>
             } />
             <Route path="/admin" element={
               <ProtectedRoute adminOnly><AdminPanel /></ProtectedRoute>

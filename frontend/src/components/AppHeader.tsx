@@ -39,7 +39,7 @@ const AppHeader = ({ title = 'Calculadora de Viabilidade' }: AppHeaderProps) => 
             variant="ghost"
             size="sm"
             className="h-8 px-2.5 gap-1.5 text-xs"
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/calculadora')}
           >
             <LayoutDashboard className="w-3.5 h-3.5" />
             <span className="hidden sm:block">Calculadora de Viabilidade</span>

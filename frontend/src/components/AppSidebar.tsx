@@ -68,10 +68,10 @@ const AppSidebar = () => {
 
       {/* Nav items */}
       <nav className="flex-1 py-3 px-2 space-y-0.5 overflow-y-auto">
-        {(isAdmin || can('home'))             && <NavItem to="/admin-home"      icon={Home}          label="Home"                        collapsed={collapsed} />}
+        {(isAdmin || can('home'))             && <NavItem to="/"                icon={Home}          label="Home"                        exact collapsed={collapsed} />}
         {(isAdmin || can('pipeline'))         && <NavItem to="/pipeline"        icon={Kanban}        label="Pipeline"                    collapsed={collapsed} />}
         {(isAdmin || can('reunioes'))         && <NavItem to="/reunioes"        icon={CalendarDays}  label="Reuniões"                    collapsed={collapsed} />}
-        {(isAdmin || can('calculadora'))      && <NavItem to="/"                icon={LayoutDashboard} label="Calculadora de Viabilidade" exact collapsed={collapsed} />}
+        {(isAdmin || can('calculadora'))      && <NavItem to="/calculadora"     icon={LayoutDashboard} label="Calculadora de Viabilidade" collapsed={collapsed} />}
         {(isAdmin || can('painel_executivo')) && <NavItem to="/client-analysis" icon={Building2}     label="Painel Executivo"            collapsed={collapsed} />}
         {(isAdmin || can('business_case'))    && <NavItem to="/business-case"   icon={Briefcase}     label="Business Case"               collapsed={collapsed} />}
         {(isAdmin || can('propostas'))        && <NavItem to="/propostas"       icon={FileOutput}    label="Propostas"                   collapsed={collapsed} />}

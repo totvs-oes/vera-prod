@@ -19,7 +19,7 @@ export const ProtectedRoute = ({ children, adminOnly = false, screen }: Protecte
   useEffect(() => {
     if (!isLoading && user && screen && !isAdmin && !can(screen)) {
       toast.error('Você não possui permissão para acessar esta página.');
-      navigate('/admin-home', { replace: true });
+      navigate('/', { replace: true });
     }
   }, [isLoading, user, screen]);
 
@@ -34,7 +34,7 @@ export const ProtectedRoute = ({ children, adminOnly = false, screen }: Protecte
   if (!user) return <Navigate to="/login" replace />;
   if (user.status === 'pending') return <Navigate to="/pending" replace />;
   if (user.status === 'rejected') return <Navigate to="/rejected" replace />;
-  if (adminOnly && !isAdmin) return <Navigate to="/admin-home" replace />;
+  if (adminOnly && !isAdmin) return <Navigate to="/" replace />;
   if (!hasPermission) return null;
 
   return <>{children}</>;

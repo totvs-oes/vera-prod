@@ -51,7 +51,7 @@ const ChangePassword = () => {
       if (user) {
         login(token!, { ...user, must_change_password: false });
       }
-      navigate(user?.role === 'admin' ? '/admin-home' : '/');
+      navigate('/');
     } catch {
       toast.error('Erro de conexão com o servidor');
     } finally {
