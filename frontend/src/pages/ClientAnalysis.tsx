@@ -21,7 +21,7 @@ import AppLayout from "@/components/AppLayout";
 import { apiGetEstimates, apiUpdateEstimate, apiGetClientComments, apiAddClientComment, apiDeleteClientComment, ClientComment } from "@/lib/api";
 import { exportAIBatchToCSV } from "@/lib/export-utils";
 import { calculateRPA, FREQUENCIA_OPTIONS } from "@/lib/rpa-calculator";
-import { calculateAI } from "@/lib/ai-calculator";
+import { calculateAI, AIInputs, AIResults } from "@/lib/ai-calculator";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/hooks/use-toast";
 
@@ -193,7 +193,7 @@ function CommentsPanel({ clientName, currentUserId, isAdmin, canWrite, canDelete
         <MessageSquare className="w-4 h-4 text-primary" />
         Anotações Executivas
         {comments.length > 0 && (
-          <span className="ml-1 text-[10px] font-normal text-muted-foreground normal-case tracking-normal">
+          <span className="ml-1 text-[10px] font-normal normal-case tracking-normal">
             ({comments.length})
           </span>
         )}
@@ -206,7 +206,7 @@ function CommentsPanel({ clientName, currentUserId, isAdmin, canWrite, canDelete
             <textarea
               ref={textareaRef}
               rows={2}
-              className="flex-1 rounded-md border border-border bg-muted px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none"
+              className="flex-1 rounded-md border border-border bg-muted px-3 py-2 text-sm placeholder:focus:outline-none focus:ring-1 focus:ring-ring resize-none"
               placeholder="Adicionar anotação ou observação..."
               value={text}
               onChange={e => setText(e.target.value)}
@@ -222,7 +222,7 @@ function CommentsPanel({ clientName, currentUserId, isAdmin, canWrite, canDelete
               Enviar
             </button>
           </div>
-          <p className="text-[10px] text-muted-foreground -mt-2">Ctrl+Enter para enviar</p>
+          <p className="text-[10px] -mt-2">Ctrl+Enter para enviar</p>
         </>
       )}
 
@@ -234,7 +234,7 @@ function CommentsPanel({ clientName, currentUserId, isAdmin, canWrite, canDelete
           ))}
         </div>
       ) : comments.length === 0 ? (
-        <p className="text-xs text-muted-foreground py-2">Nenhuma anotação ainda. Seja o primeiro a registrar.</p>
+        <p className="text-xs py-2">Nenhuma anotação ainda. Seja o primeiro a registrar.</p>
       ) : (
         <div className="space-y-2">
           {comments.map(c => {
@@ -254,7 +254,7 @@ function CommentsPanel({ clientName, currentUserId, isAdmin, canWrite, canDelete
                   <button
                     onClick={() => handleDelete(c.id)}
                     disabled={deletingId === c.id}
-                    className="shrink-0 text-muted-foreground hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 disabled:opacity-50 mt-0.5"
+                    className="shrink-0 hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 disabled:opacity-50 mt-0.5"
                   >
                     {deletingId === c.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                   </button>
@@ -421,8 +421,8 @@ const ClientAnalysis = () => {
 
   const exportCSV = () => {
     const items = enriched
-      .filter((e) => selected.has(e.row.id))
-      .map(({ inputs, results }) => ({ inputs, results }));
+      .filter((e) => selected.has(e.row.id) && e.row.type === "ai")
+      .map(({ inputs, results }) => ({ inputs: inputs as AIInputs, results: results as AIResults }));
     exportAIBatchToCSV(items, `${selectedCliente || "Cliente"} - Dimensionamento Esforço LYNN.csv`);
   };
 
@@ -522,7 +522,7 @@ const ClientAnalysis = () => {
           </div>
         ) : (
           <div className="flex flex-col items-center text-center">
-            <label className="text-xs font-display uppercase tracking-widest text-muted-foreground mb-2 block">Cliente</label>
+            <label className="text-xs font-display uppercase tracking-widest mb-2 block">Cliente</label>
             <div className="w-full max-w-sm">
               <Select value={selectedCliente} onValueChange={setSelectedCliente}>
                 <SelectTrigger className="bg-muted border-border">
@@ -540,7 +540,7 @@ const ClientAnalysis = () => {
 
         {!loading && selectedCliente && clienteEstimates.length === 0 && (
           <div className="glass-card p-12 text-center">
-            <p className="text-muted-foreground font-display text-sm">Nenhuma estimativa encontrada para este cliente.</p>
+            <p className="font-display text-sm">Nenhuma estimativa encontrada para este cliente.</p>
           </div>
         )}
 
@@ -577,7 +577,7 @@ const ClientAnalysis = () => {
                       {isSelected ? (
                         <CheckSquare className="w-4 h-4 text-primary shrink-0" />
                       ) : (
-                        <Square className="w-4 h-4 text-muted-foreground shrink-0" />
+                        <Square className="w-4 h-4 shrink-0" />
                       )}
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-semibold text-foreground truncate">{row.nome}</p>
@@ -657,13 +657,13 @@ const ClientAnalysis = () => {
                     <h2 className="font-display text-sm font-semibold uppercase tracking-widest text-foreground/80">
                       Mapa de Priorização
                     </h2>
-                    <div className="ml-auto flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
+                    <div className="ml-auto flex items-center gap-4 text-xs flex-wrap">
                       <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-green-500 inline-block" />{"< 12 meses"}</span>
                       <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-yellow-500 inline-block" />12–24 meses</span>
                       <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-500 inline-block" />{"> 24 meses"}</span>
                     </div>
                   </div>
-                  <p className="text-xs text-muted-foreground flex items-center gap-1">
+                  <p className="text-xs flex items-center gap-1">
                     <Info className="w-3 h-3" />
                     Eixo X: Esforço em horas · Eixo Y: Retorno anual estimado (R$) · Tamanho: proporcional às horas
                   </p>
@@ -708,7 +708,7 @@ const ClientAnalysis = () => {
                   <div className="overflow-x-auto">
                     <table className="min-w-max w-full text-xs border-separate border-spacing-0">
                       <thead>
-                        <tr className="border-b border-border text-muted-foreground font-display uppercase tracking-wider">
+                        <tr className="border-b border-border font-display uppercase tracking-wider">
                           {([
                             { key: "nome",          label: "Nome",               align: "left"  },
                             { key: "tipo",          label: "Tipo",               align: "left"  },
@@ -750,7 +750,7 @@ const ClientAnalysis = () => {
                         {sortedEnriched.map(({ row, inputs, results, horas, investment, roi, fteToBe, custoRecorrente }) => {
                           const isSelected = selected.has(row.id);
                           const isSaving = savingIds.has(row.id);
-                          const isOwner = row.created_by === user?.id;
+                          const isOwner = row.created_by === user?.id || isAdmin;
                           const displayVal = recorrenteDisplay[row.id] ?? String(row.custo_medio_rpa ?? 0);
                           return (
                             <tr
@@ -786,7 +786,7 @@ const ClientAnalysis = () => {
                                     title={isOwner ? "Editar % de sustentação" : "Apenas o criador pode editar"}
                                     className={`w-16 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
                                   />
-                                  <span className="text-muted-foreground text-[10px]">%</span>
+                                  <span className="text-[10px]">%</span>
                                 </div>
                               </td>
                               <td className="py-2 pr-4 text-right">
@@ -803,7 +803,7 @@ const ClientAnalysis = () => {
                                     title={isOwner ? "Editar margem (%)" : "Apenas o criador pode editar"}
                                     className={`w-16 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
                                   />
-                                  <span className="text-muted-foreground text-[10px]">%</span>
+                                  <span className="text-[10px]">%</span>
                                 </div>
                               </td>
                               <td className="py-2 pr-4 text-right">
@@ -839,7 +839,7 @@ const ClientAnalysis = () => {
                               <td className="py-2 text-right">
                                 <div className="flex items-center justify-end gap-1">
                                   {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
-                                  <span className="text-muted-foreground text-[10px]">R$</span>
+                                  <span className="text-[10px]">R$</span>
                                   <input
                                     type="text"
                                     inputMode="numeric"
@@ -907,7 +907,7 @@ const ClientAnalysis = () => {
                             <ChevronDown className="w-4 h-4 text-muted-foreground" />
                           </CollapsibleTrigger>
                           <CollapsibleContent>
-                            <div className="p-3 pt-2 text-xs text-muted-foreground whitespace-pre-wrap border border-border/50 rounded-b-lg bg-muted/20">
+                            <div className="p-3 pt-2 text-xs whitespace-pre-wrap border border-border/50 rounded-b-lg bg-muted/20">
                               {inputs.passoAPasso}
                             </div>
                           </CollapsibleContent>
@@ -937,7 +937,7 @@ const ClientAnalysis = () => {
                               <ChevronDown className="w-4 h-4 text-muted-foreground" />
                             </CollapsibleTrigger>
                             <CollapsibleContent>
-                              <div className="p-3 pt-2 text-xs text-muted-foreground whitespace-pre-wrap border border-border/50 rounded-b-lg bg-muted/20">
+                              <div className="p-3 pt-2 text-xs whitespace-pre-wrap border border-border/50 rounded-b-lg bg-muted/20">
                                 {inputs.comentarios}
                               </div>
                             </CollapsibleContent>
@@ -960,7 +960,7 @@ const ClientAnalysis = () => {
 
             {agg.count === 0 && (
               <div className="glass-card p-12 text-center">
-                <p className="text-muted-foreground font-display text-sm">Nenhuma automação selecionada. Marque ao menos uma para ver a análise.</p>
+                <p className="font-display text-sm">Nenhuma automação selecionada. Marque ao menos uma para ver a análise.</p>
               </div>
             )}
           </div>
