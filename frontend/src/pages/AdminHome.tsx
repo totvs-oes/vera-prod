@@ -244,11 +244,11 @@ export default function AdminHome() {
   const navCards = allNavCards.filter(c => isAdmin || !c.screen || can(c.screen));
 
   const metricCards = [
-    { label: 'No Pipeline',       value: metrics.total,        icon: Kanban,        color: 'text-primary',    bg: 'bg-primary/10' },
-    { label: 'Leads Quentes',     value: metrics.hot,          icon: Flame,         color: 'text-rose-500',   bg: 'bg-rose-50' },
-    { label: 'Reuniões Vencidas', value: metrics.overdueMeet,  icon: CalendarX,     color: 'text-amber-500',  bg: 'bg-amber-50' },
-    { label: 'Vendas Expiradas',  value: metrics.overdueSale,  icon: AlertTriangle, color: 'text-orange-500', bg: 'bg-orange-50' },
-    { label: 'Score Médio',       value: `${metrics.avgScore}%`, icon: TrendingUp,  color: 'text-emerald-500', bg: 'bg-emerald-50' },
+    { label: 'No Pipeline',       value: metrics.total,          icon: Kanban,        color: 'text-primary',    bg: 'bg-primary/10',  indicatorFilter: null },
+    { label: 'Leads Quentes',     value: metrics.hot,            icon: Flame,         color: 'text-rose-500',   bg: 'bg-rose-50',     indicatorFilter: 'quentes' },
+    { label: 'Reuniões Vencidas', value: metrics.overdueMeet,    icon: CalendarX,     color: 'text-amber-500',  bg: 'bg-amber-50',    indicatorFilter: null },
+    { label: 'Vendas Expiradas',  value: metrics.overdueSale,    icon: AlertTriangle, color: 'text-orange-500', bg: 'bg-orange-50',   indicatorFilter: null },
+    { label: 'Score Médio',       value: `${metrics.avgScore}%`, icon: TrendingUp,    color: 'text-emerald-500', bg: 'bg-emerald-50', indicatorFilter: null },
   ];
 
   return (
@@ -270,7 +270,7 @@ export default function AdminHome() {
           {metricCards.map(m => {
             const Icon = m.icon;
             return (
-              <button key={m.label} onClick={() => navigate('/pipeline')}
+              <button key={m.label} onClick={() => navigate('/pipeline', m.indicatorFilter ? { state: { indicatorFilter: m.indicatorFilter } } : {})}
                 className="glass-card p-4 text-left hover:border-primary/40 hover:bg-primary/5 transition-all group">
                 <span className={`inline-flex p-2 rounded-lg ${m.bg} mb-3`}>
                   <Icon className={`w-4 h-4 ${m.color}`} />

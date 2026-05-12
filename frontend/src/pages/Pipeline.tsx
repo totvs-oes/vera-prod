@@ -36,15 +36,22 @@ function PipelineContent() {
   const [exporting, setExporting] = useState(false);
   const [indicatorFilter, setIndicatorFilter] = useState<IndicatorFilter>(null);
 
-  // Open card when navigating from Reunioes with state.openCardId
+  // Apply state passed via navigation (from AdminHome or Reunioes)
   useEffect(() => {
-    const openCardId = (location.state as { openCardId?: string } | null)?.openCardId;
-    if (!openCardId || loading) return;
-    const card = cards.find(c => c.id === openCardId);
-    if (card) {
-      setSelectedCard(card);
-      // Clear the state so back-navigation doesn't re-open
+    const state = location.state as { openCardId?: string; indicatorFilter?: IndicatorFilter } | null;
+    if (!state) return;
+
+    if (state.indicatorFilter) {
+      setIndicatorFilter(state.indicatorFilter);
       window.history.replaceState({}, '');
+    }
+
+    if (state.openCardId && !loading) {
+      const card = cards.find(c => c.id === state.openCardId);
+      if (card) {
+        setSelectedCard(card);
+        window.history.replaceState({}, '');
+      }
     }
   }, [location.state, cards, loading]);
 
