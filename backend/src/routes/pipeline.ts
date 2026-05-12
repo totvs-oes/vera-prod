@@ -486,14 +486,18 @@ router.get('/history/meetings', async (req: AuthRequest, res: Response): Promise
      ORDER BY h.created_at DESC`
   );
   res.json(result.rows.map(r => {
-    const dateMatch = (r.detail ?? '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    const detail: string = r.detail ?? '';
+    const dateMatch = detail.match(/(\d{2})\/(\d{2})\/(\d{4})/);
     const date = dateMatch
       ? `${dateMatch[3]}-${dateMatch[2]}-${dateMatch[1]}`
       : (r.created_at as Date).toISOString().slice(0, 10);
+    const dashIdx = detail.indexOf(' — ');
+    const comment = dashIdx !== -1 ? detail.slice(dashIdx + 3).trim() : null;
     return {
       id: r.id,
       cardId: r.card_id,
       date,
+      comment: comment || null,
       clientName: r.client_name,
       nomeFantasia: r.nome_fantasia,
       temperature: r.temperature,

@@ -113,13 +113,17 @@ export default function AdminHome() {
   const funnelData = useMemo(() => activeColumns.map(col => {
     const colCards = activeCards.filter(c => c.columnId === col.id);
     return {
-      name: col.name.length > 14 ? col.name.slice(0, 13) + '…' : col.name,
-      fullName: col.name,
+      name: col.name,
       count: colCards.length,
       value: colCards.reduce((s, c) => s + (c.estimatedValue || 0), 0),
       color: col.color,
     };
   }), [activeColumns, activeCards]);
+
+  const funnelYAxisWidth = useMemo(
+    () => Math.min(Math.max(funnelData.reduce((m, d) => Math.max(m, d.name.length), 0) * 7, 80), 200),
+    [funnelData]
+  );
 
   // ── chart: temperature donut ───────────────────────────────────────────────
   const tempData = useMemo(() => {
@@ -294,7 +298,7 @@ export default function AdminHome() {
               <ResponsiveContainer width="100%" height={Math.max(funnelData.length * 36, 160)}>
                 <BarChart data={funnelData} layout="vertical" margin={{ left: 0, right: 24, top: 0, bottom: 0 }}>
                   <XAxis type="number" hide />
-                  <YAxis type="category" dataKey="name" width={100} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
+                  <YAxis type="category" dataKey="name" width={funnelYAxisWidth} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
                   <Tooltip content={<ChartTooltip />} cursor={{ fill: 'hsl(var(--muted)/0.3)' }} />
                   <Bar dataKey="count" radius={[0, 4, 4, 0]} label={{ position: 'right', fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}>
                     {funnelData.map((d, i) => (

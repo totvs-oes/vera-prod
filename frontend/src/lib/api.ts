@@ -487,6 +487,7 @@ export interface MeetingEvent {
   id: string;
   cardId: string;
   date: string; // yyyy-MM-dd
+  comment?: string | null;
   clientName: string;
   nomeFantasia?: string | null;
   temperature: string;

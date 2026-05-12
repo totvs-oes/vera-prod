@@ -68,6 +68,13 @@ function MeetingDetail({ ev, onClose }: { ev: MeetingEvent; onClose: () => void 
           </div>
         )}
 
+        {ev.comment && (
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1">Comentário</p>
+            <p className="text-sm text-foreground leading-relaxed">{ev.comment}</p>
+          </div>
+        )}
+
         {ev.nextStep && (
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1">Próximo Passo</p>

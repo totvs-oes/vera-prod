@@ -67,11 +67,22 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function Section({ label }: { label: string }) {
+function CollapsibleSection({ label, children, defaultOpen = true }: {
+  label: string; children: React.ReactNode; defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="flex items-center gap-2 pt-1">
-      <span className="text-[10px] font-bold uppercase tracking-widest text-foreground whitespace-nowrap">{label}</span>
-      <div className="flex-1 h-px bg-border" />
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        className="flex items-center gap-2 w-full pt-1 group"
+      >
+        <span className="text-[10px] font-bold uppercase tracking-widest text-foreground whitespace-nowrap">{label}</span>
+        <div className="flex-1 h-px bg-border" />
+        <ChevronDown className={cn('w-3.5 h-3.5 text-muted-foreground/50 transition-transform shrink-0', !open && '-rotate-90')} />
+      </button>
+      {open && <div className="space-y-4 pt-3">{children}</div>}
     </div>
   );
 }
@@ -270,6 +281,9 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
   const [estimatesLoading, setEstimatesLoading] = useState(false);
   const [contactNote, setContactNote] = useState('');
   const [pendingHistory, setPendingHistory] = useState<string[]>([]);
+  const [pendingMeetings, setPendingMeetings] = useState<{ date: string; comment: string }[]>([]);
+  const [meetingPickerDate, setMeetingPickerDate] = useState<string | null>(null);
+  const [meetingComment, setMeetingComment] = useState('');
 
   // When isNew and user picks a client that already has a card
   const [existingCardId, setExistingCardId] = useState<string | null>(null);
@@ -312,6 +326,9 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
     setContacts([]);
     setContactForm({ nome: '', email: '', area: '' });
     setExistingCardId(null);
+    setPendingMeetings([]);
+    setMeetingPickerDate(null);
+    setMeetingComment('');
   }, [card, defaultColumnId]);
 
   // Load contacts when editing existing card
@@ -415,6 +432,31 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
     setContacts(prev => prev.filter((_, j) => j !== i));
   };
 
+  const handleAddMeetingDate = () => {
+    if (!meetingPickerDate) return;
+    if (pendingMeetings.some(m => m.date === meetingPickerDate)) { toast.error('Data já adicionada'); return; }
+    const entry = { date: meetingPickerDate, comment: meetingComment.trim() };
+    const sorted = [...pendingMeetings, entry].sort((a, b) => a.date.localeCompare(b.date));
+    setPendingMeetings(sorted);
+    const today = new Date().toISOString().slice(0, 10);
+    const upcoming = sorted.filter(m => m.date >= today);
+    set('lastContactAt', (upcoming[0] ?? sorted[sorted.length - 1]).date);
+    setMeetingPickerDate(null);
+    setMeetingComment('');
+  };
+
+  const handleRemovePendingMeeting = (date: string) => {
+    const newList = pendingMeetings.filter(m => m.date !== date);
+    setPendingMeetings(newList);
+    if (newList.length > 0) {
+      const today = new Date().toISOString().slice(0, 10);
+      const upcoming = newList.filter(m => m.date >= today);
+      set('lastContactAt', (upcoming[0] ?? newList[newList.length - 1]).date);
+    } else {
+      set('lastContactAt', originalForm.lastContactAt);
+    }
+  };
+
   const handleSave = async () => {
     if (!form.clientName.trim()) { toast.error('Nome do cliente é obrigatório'); return; }
     setSaving(true);
@@ -452,10 +494,9 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
         if (updated) {
           const historyEntries: { action: string; detail: string }[] = [];
 
-          // Auto-log quando a data da reunião muda (preserva histórico de agendamentos)
-          if (form.lastContactAt && form.lastContactAt !== originalForm.lastContactAt) {
-            const newDate = format(parseISO(form.lastContactAt.slice(0, 10)), 'dd/MM/yyyy');
-            historyEntries.push({ action: 'meeting', detail: `Reunião agendada em ${newDate}` });
+          for (const { date, comment } of pendingMeetings) {
+            const base = `Reunião agendada em ${format(parseISO(date), 'dd/MM/yyyy')}`;
+            historyEntries.push({ action: 'meeting', detail: comment ? `${base} — ${comment}` : base });
           }
 
           for (const note of pendingHistory) {
@@ -571,417 +612,423 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
             {/* ── aba informações ── */}
             {tab === 'info' && (
               <>
-                <Section label="Dados do Cliente" />
+                <CollapsibleSection label="Dados do Cliente">
+                  {isNew && (
+                    <Field label="CNPJ (opcional)">
+                      <div className="flex gap-2">
+                        <input
+                          className={cn(inputCls, 'flex-1')}
+                          value={cnpj}
+                          onChange={e => setCnpj(formatCNPJ(e.target.value))}
+                          placeholder="XX.XXX.XXX/XXXX-XX"
+                          onKeyDown={e => e.key === 'Enter' && handleCNPJLookup()}
+                        />
+                        <button
+                          type="button"
+                          onClick={handleCNPJLookup}
+                          disabled={cnpjLoading || cnpj.replace(/\D/g, '').length !== 14}
+                          className="flex items-center gap-1.5 px-3 h-8 rounded-md border border-border text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50 transition-colors"
+                        >
+                          {cnpjLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+                          Buscar
+                        </button>
+                      </div>
+                    </Field>
+                  )}
 
-                {/* CNPJ lookup — apenas no cadastro */}
-                {isNew && (
-                  <Field label="CNPJ (opcional)">
-                    <div className="flex gap-2">
-                      <input
-                        className={cn(inputCls, 'flex-1')}
-                        value={cnpj}
-                        onChange={e => setCnpj(formatCNPJ(e.target.value))}
-                        placeholder="XX.XXX.XXX/XXXX-XX"
-                        onKeyDown={e => e.key === 'Enter' && handleCNPJLookup()}
-                      />
-                      <button
-                        type="button"
-                        onClick={handleCNPJLookup}
-                        disabled={cnpjLoading || cnpj.replace(/\D/g, '').length !== 14}
-                        className="flex items-center gap-1.5 px-3 h-8 rounded-md border border-border text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50 transition-colors"
-                      >
-                        {cnpjLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-                        Buscar
-                      </button>
-                    </div>
-                  </Field>
-                )}
-
-                {/* Cliente */}
-                <Field label="Cliente *">
-                  {isNew ? (
-                    <>
-                      <ClientCombobox
-                        value={form.clientId}
-                        clientName={form.clientName}
-                        onChange={(id, name, clientCnpj) => {
-                          setForm(prev => ({ ...prev, clientId: id, clientName: name }));
-                          if (clientCnpj) setCnpj(formatCNPJ(clientCnpj));
-                          if (id) {
-                            // Check if this client already has a pipeline card
-                            const existingCard = cards.find(c => c.clientId === id);
-                            if (existingCard) {
-                              setExistingCardId(existingCard.id);
-                              setForm(prev => ({
-                                ...existingCard,
-                                responsible: existingCard.responsible || defaultResponsible,
-                              }));
-                              setNomeFantasia(existingCard.nomeFantasia ?? '');
+                  <Field label="Cliente *">
+                    {isNew ? (
+                      <>
+                        <ClientCombobox
+                          value={form.clientId}
+                          clientName={form.clientName}
+                          onChange={(id, name, clientCnpj) => {
+                            setForm(prev => ({ ...prev, clientId: id, clientName: name }));
+                            if (clientCnpj) setCnpj(formatCNPJ(clientCnpj));
+                            if (id) {
+                              const existingCard = cards.find(c => c.clientId === id);
+                              if (existingCard) {
+                                setExistingCardId(existingCard.id);
+                                setForm(prev => ({
+                                  ...existingCard,
+                                  responsible: existingCard.responsible || defaultResponsible,
+                                }));
+                                setNomeFantasia(existingCard.nomeFantasia ?? '');
+                              } else {
+                                setExistingCardId(null);
+                              }
+                              apiGetClient(id).then(c => {
+                                if (c.nomeFantasia) setNomeFantasia(c.nomeFantasia);
+                                if (c.segmento) setSegmento(c.segmento);
+                                setContacts(c.contacts ?? []);
+                              }).catch(() => {});
                             } else {
                               setExistingCardId(null);
                             }
-                            apiGetClient(id).then(c => {
-                              if (c.nomeFantasia) setNomeFantasia(c.nomeFantasia);
-                              if (c.segmento) setSegmento(c.segmento);
-                              setContacts(c.contacts ?? []);
-                            }).catch(() => {});
-                          } else {
-                            setExistingCardId(null);
-                          }
-                        }}
-                        onNameChange={name => setForm(prev => ({ ...prev, clientName: name, clientId: null }))}
+                          }}
+                          onNameChange={name => setForm(prev => ({ ...prev, clientName: name, clientId: null }))}
+                        />
+                        <p className="mt-1 text-[11px] text-muted-foreground">
+                          Se o cliente já existir, o card será vinculado a ele — nenhum cadastro duplicado será criado.
+                        </p>
+                      </>
+                    ) : (
+                      <input
+                        className={cn(inputCls, 'bg-muted/50 text-muted-foreground cursor-not-allowed')}
+                        value={form.clientName}
+                        readOnly
+                        tabIndex={-1}
                       />
-                      <p className="mt-1 text-[11px] text-muted-foreground">
-                        Se o cliente já existir, o card será vinculado a ele — nenhum cadastro duplicado será criado.
-                      </p>
-                    </>
-                  ) : (
+                    )}
+                  </Field>
+
+                  <Field label="Nome Fantasia">
+                    <input
+                      className={cn(inputCls, nfChanged && 'text-red-500')}
+                      value={nomeFantasia}
+                      onChange={e => setNomeFantasia(e.target.value)}
+                      placeholder="Nome fantasia (opcional)"
+                      disabled={isReadOnly}
+                    />
+                  </Field>
+
+                  <Field label="Segmento">
+                    <select
+                      className={cn(inputCls, 'bg-background')}
+                      value={segmento}
+                      onChange={e => setSegmento(e.target.value)}
+                      disabled={isReadOnly}
+                    >
+                      <option value="">— Selecionar —</option>
+                      {segmentoOptions.map(s => (
+                        <option key={s.id} value={s.label}>{s.label}</option>
+                      ))}
+                    </select>
+                  </Field>
+
+                  <div className="grid grid-cols-2 gap-3 items-end">
+                    <div className="flex items-center gap-3 h-8">
+                      <input
+                        type="checkbox"
+                        id="clienteTCloud"
+                        checked={form.clienteTCloud}
+                        onChange={e => set('clienteTCloud', e.target.checked)}
+                        className="w-4 h-4 accent-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                        disabled={isReadOnly}
+                      />
+                      <label htmlFor="clienteTCloud" className="text-sm font-medium text-foreground cursor-pointer select-none">
+                        Cliente no T-Cloud
+                      </label>
+                    </div>
+                    <Field label="Código T">
+                      <input
+                        className={cn(inputCls, isChanged('codigoT') && 'text-red-500')}
+                        value={form.codigoT}
+                        onChange={e => set('codigoT', e.target.value)}
+                        placeholder="Ex: T-1234"
+                        disabled={isReadOnly}
+                      />
+                    </Field>
+                  </div>
+                </CollapsibleSection>
+
+                <CollapsibleSection label="Equipe">
+                  <Field label="Responsável">
                     <input
                       className={cn(inputCls, 'bg-muted/50 text-muted-foreground cursor-not-allowed')}
-                      value={form.clientName}
+                      value={form.responsible}
                       readOnly
                       tabIndex={-1}
                     />
-                  )}
-                </Field>
+                  </Field>
 
-                {/* Nome Fantasia */}
-                <Field label="Nome Fantasia">
-                  <input
-                    className={cn(inputCls, nfChanged && 'text-red-500')}
-                    value={nomeFantasia}
-                    onChange={e => setNomeFantasia(e.target.value)}
-                    placeholder="Nome fantasia (opcional)"
-                    disabled={isReadOnly}
-                  />
-                </Field>
+                  <Field label="Responsável Fast Assessment">
+                    <select
+                      className={cn(inputCls, 'bg-background', isChanged('fastAssessmentResponsible') && 'text-red-500')}
+                      value={form.fastAssessmentResponsible}
+                      onChange={e => set('fastAssessmentResponsible', e.target.value)}
+                      disabled={isReadOnly}
+                    >
+                      <option value="">— Selecionar —</option>
+                      {platformUsers.map(u => (
+                        <option key={u.id} value={u.email}>{u.name} ({u.email})</option>
+                      ))}
+                    </select>
+                  </Field>
+                </CollapsibleSection>
 
-                {/* Segmento */}
-                <Field label="Segmento">
-                  <select
-                    className={cn(inputCls, 'bg-background')}
-                    value={segmento}
-                    onChange={e => setSegmento(e.target.value)}
-                    disabled={isReadOnly}
-                  >
-                    <option value="">— Selecionar —</option>
-                    {segmentoOptions.map(s => (
-                      <option key={s.id} value={s.label}>{s.label}</option>
-                    ))}
-                  </select>
-                </Field>
+                <CollapsibleSection label="Comercial">
+                  <Field label="Status atual">
+                    <StatusCombobox
+                      disabled={isReadOnly}
+                      value={form.currentStatus}
+                      onChange={v => {
+                        const matchedCol = columns.find(c => c.name === v);
+                        setForm(prev => ({
+                          ...prev,
+                          currentStatus: v,
+                          ...(matchedCol ? { columnId: matchedCol.id } : {}),
+                        }));
+                      }}
+                      columns={columns}
+                    />
+                  </Field>
 
-                {/* T-Cloud */}
-                <div className="grid grid-cols-2 gap-3 items-end">
-                  <div className="flex items-center gap-3 h-8">
+                  <Field label="Temperatura">
+                    <div className="flex gap-2">
+                      {TEMP_OPTIONS.map(opt => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          disabled={isReadOnly}
+                          onClick={() => set('temperature', opt.value)}
+                          className={cn(
+                            'flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium transition-colors',
+                            form.temperature === opt.value
+                              ? isChanged('temperature')
+                                ? 'border-red-400 bg-primary/10 text-red-500'
+                                : 'border-primary bg-primary/10 text-primary'
+                              : 'border-border text-muted-foreground hover:border-muted-foreground'
+                          )}
+                        >
+                          <div className={cn('w-2 h-2 rounded-full', opt.dot)} />
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </Field>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Prioridade">
+                      <div className="flex gap-1.5">
+                        {PRIORITY_OPTIONS.map(opt => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            disabled={isReadOnly}
+                            onClick={() => set('priority', opt.value)}
+                            className={cn(
+                              'flex-1 py-1.5 rounded-md border text-xs font-medium transition-all',
+                              form.priority === opt.value
+                                ? isChanged('priority')
+                                  ? 'border-red-400 bg-red-50 text-red-500'
+                                  : opt.active
+                                : 'border-border text-muted-foreground hover:border-muted-foreground'
+                            )}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </Field>
+                    <Field label="Tecnologia">
+                      <div className="flex gap-1.5">
+                        {TECH_OPTIONS.map(opt => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            disabled={isReadOnly}
+                            onClick={() => set('technology', opt.value)}
+                            className={cn(
+                              'flex-1 py-1.5 rounded-md border text-xs font-medium transition-all',
+                              form.technology === opt.value
+                                ? isChanged('technology')
+                                  ? 'border-red-400 bg-red-50 text-red-500'
+                                  : opt.active
+                                : 'border-border text-muted-foreground hover:border-muted-foreground'
+                            )}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </Field>
+                  </div>
+
+                  <Field label="Data provável de venda">
+                    <MonthPicker
+                      value={form.probableSaleDate ? form.probableSaleDate.slice(0, 7) : null}
+                      onChange={v => set('probableSaleDate', v ? `${v}-01` : null)}
+                      triggerClassName={isChanged('probableSaleDate') ? 'text-red-500' : undefined}
+                      disabled={isReadOnly}
+                    />
+                  </Field>
+                </CollapsibleSection>
+
+                <CollapsibleSection label="Acompanhamento">
+                  <Field label="Reuniões Agendadas">
+                    {/* Date + comment row */}
+                    <div className="flex gap-2">
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <button
+                            type="button"
+                            disabled={isReadOnly}
+                            className={cn(
+                              inputCls,
+                              'flex items-center gap-2 text-left w-40 shrink-0',
+                              !meetingPickerDate && 'text-muted-foreground',
+                            )}
+                          >
+                            <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
+                            {meetingPickerDate
+                              ? format(parseISO(meetingPickerDate), 'dd/MM/yyyy')
+                              : 'Data…'}
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            locale={ptBR}
+                            selected={meetingPickerDate ? parseISO(meetingPickerDate) : undefined}
+                            onSelect={date => setMeetingPickerDate(date ? format(date, 'yyyy-MM-dd') : null)}
+                            initialFocus
+                          />
+                        </PopoverContent>
+                      </Popover>
+                      <input
+                        className={cn(inputCls, 'flex-1')}
+                        value={meetingComment}
+                        onChange={e => setMeetingComment(e.target.value)}
+                        placeholder="Comentário (opcional)"
+                        disabled={isReadOnly}
+                        onKeyDown={e => e.key === 'Enter' && handleAddMeetingDate()}
+                      />
+                      {!isReadOnly && (
+                        <button
+                          type="button"
+                          onClick={handleAddMeetingDate}
+                          disabled={!meetingPickerDate}
+                          className="flex items-center gap-1.5 px-3 h-8 rounded-md border border-border text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50 transition-colors shrink-0"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          Adicionar
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Combined list: pending + saved */}
+                    {(pendingMeetings.length > 0 || history.filter(h => h.action === 'meeting').length > 0) && (
+                      <div className="mt-2 rounded-md border border-border divide-y divide-border overflow-hidden">
+                        {pendingMeetings.map(({ date, comment }) => (
+                          <div key={`p-${date}`} className="flex items-center justify-between px-3 py-1.5 bg-amber-50/60 dark:bg-amber-950/20">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+                              <span className="text-xs text-foreground shrink-0">{format(parseISO(date), 'dd/MM/yyyy')}</span>
+                              {comment && <span className="text-xs text-muted-foreground truncate">— {comment}</span>}
+                              <span className="text-[10px] text-amber-500 italic shrink-0">pendente</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemovePendingMeeting(date)}
+                              className="p-1 rounded text-muted-foreground hover:text-rose-500 transition-colors shrink-0"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                        {history.filter(h => h.action === 'meeting').map(h => {
+                          const dateMatch = h.detail?.match(/(\d{2}\/\d{2}\/\d{4})/);
+                          const dateLabel = dateMatch ? dateMatch[1] : format(parseISO(h.createdAt.slice(0, 10)), 'dd/MM/yyyy');
+                          const commentPart = h.detail?.split(' — ').slice(1).join(' — ') ?? '';
+                          return (
+                            <div key={h.id} className="flex items-center justify-between px-3 py-1.5 group">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                                <span className="text-xs text-foreground shrink-0">{dateLabel}</span>
+                                {commentPart && <span className="text-xs text-muted-foreground truncate">— {commentPart}</span>}
+                              </div>
+                              {!isReadOnly && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteHistory(h.id)}
+                                  className="opacity-0 group-hover:opacity-100 p-1 rounded text-muted-foreground hover:text-rose-500 transition-all shrink-0"
+                                  title="Remover"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </Field>
+
+                  <Field label="Próximo passo">
+                    <textarea
+                      rows={2}
+                      className={cn(
+                        'w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-muted/50',
+                        isChanged('nextStep') ? 'text-red-500' : 'text-foreground'
+                      )}
+                      value={form.nextStep}
+                      onChange={e => set('nextStep', e.target.value)}
+                      placeholder="O que precisa acontecer a seguir..."
+                      disabled={isReadOnly}
+                    />
+                  </Field>
+
+                  <Field label="Notas internas">
+                    <textarea
+                      rows={3}
+                      className={cn(
+                        'w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-muted/50',
+                        isChanged('notes') ? 'text-red-500' : 'text-foreground'
+                      )}
+                      value={form.notes}
+                      onChange={e => set('notes', e.target.value)}
+                      placeholder="Informações internas, contexto, observações..."
+                      disabled={isReadOnly}
+                    />
+                  </Field>
+
+                  <div className="flex items-start gap-3 p-3 rounded-lg border border-border bg-muted/30">
                     <input
                       type="checkbox"
-                      id="clienteTCloud"
-                      checked={form.clienteTCloud}
-                      onChange={e => set('clienteTCloud', e.target.checked)}
-                      className="w-4 h-4 accent-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                      id="blocked"
+                      checked={form.blocked}
+                      onChange={e => set('blocked', e.target.checked)}
+                      className="mt-0.5 w-4 h-4 accent-rose-500 disabled:opacity-50 disabled:cursor-not-allowed"
                       disabled={isReadOnly}
                     />
-                    <label htmlFor="clienteTCloud" className="text-sm font-medium text-foreground cursor-pointer select-none">
-                      Cliente no T-Cloud
-                    </label>
-                  </div>
-                  <Field label="Código T">
-                    <input
-                      className={cn(inputCls, isChanged('codigoT') && 'text-red-500')}
-                      value={form.codigoT}
-                      onChange={e => set('codigoT', e.target.value)}
-                      placeholder="Ex: T-1234"
-                      disabled={isReadOnly}
-                    />
-                  </Field>
-                </div>
-
-                <Section label="Equipe" />
-
-                {/* Responsável */}
-                <Field label="Responsável">
-                  <input
-                    className={cn(inputCls, 'bg-muted/50 text-muted-foreground cursor-not-allowed')}
-                    value={form.responsible}
-                    readOnly
-                    tabIndex={-1}
-                  />
-                </Field>
-
-                {/* Responsável Fast Assessment */}
-                <Field label="Responsável Fast Assessment">
-                  <select
-                    className={cn(inputCls, 'bg-background', isChanged('fastAssessmentResponsible') && 'text-red-500')}
-                    value={form.fastAssessmentResponsible}
-                    onChange={e => set('fastAssessmentResponsible', e.target.value)}
-                    disabled={isReadOnly}
-                  >
-                    <option value="">— Selecionar —</option>
-                    {platformUsers.map(u => (
-                      <option key={u.id} value={u.email}>{u.name} ({u.email})</option>
-                    ))}
-                  </select>
-                </Field>
-
-                <Section label="Comercial" />
-
-                {/* Status */}
-                <Field label="Status atual">
-                  <StatusCombobox
-                    disabled={isReadOnly}
-                    value={form.currentStatus}
-                    onChange={v => {
-                      const matchedCol = columns.find(c => c.name === v);
-                      setForm(prev => ({
-                        ...prev,
-                        currentStatus: v,
-                        ...(matchedCol ? { columnId: matchedCol.id } : {}),
-                      }));
-                    }}
-                    columns={columns}
-                  />
-                </Field>
-
-                {/* Temperatura */}
-                <Field label="Temperatura">
-                  <div className="flex gap-2">
-                    {TEMP_OPTIONS.map(opt => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        disabled={isReadOnly}
-                        onClick={() => set('temperature', opt.value)}
-                        className={cn(
-                          'flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium transition-colors',
-                          form.temperature === opt.value
-                            ? isChanged('temperature')
-                              ? 'border-red-400 bg-primary/10 text-red-500'
-                              : 'border-primary bg-primary/10 text-primary'
-                            : 'border-border text-muted-foreground hover:border-muted-foreground'
-                        )}
-                      >
-                        <div className={cn('w-2 h-2 rounded-full', opt.dot)} />
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </Field>
-
-                {/* Prioridade + Tecnologia */}
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="Prioridade">
-                    <div className="flex gap-1.5">
-                      {PRIORITY_OPTIONS.map(opt => (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          disabled={isReadOnly}
-                          onClick={() => set('priority', opt.value)}
+                    <div className="flex-1">
+                      <label htmlFor="blocked" className="flex items-center gap-1.5 text-sm font-medium text-foreground cursor-pointer">
+                        <Lock className="w-3.5 h-3.5 text-rose-500" />
+                        Travado / bloqueio identificado
+                      </label>
+                      {form.blocked && (
+                        <textarea
+                          rows={2}
                           className={cn(
-                            'flex-1 py-1.5 rounded-md border text-xs font-medium transition-all',
-                            form.priority === opt.value
-                              ? isChanged('priority')
-                                ? 'border-red-400 bg-red-50 text-red-500'
-                                : opt.active
-                              : 'border-border text-muted-foreground hover:border-muted-foreground'
+                            'mt-2 w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-muted/50',
+                            isChanged('blockedReason') ? 'text-red-500' : 'text-foreground'
                           )}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </Field>
-                  <Field label="Tecnologia">
-                    <div className="flex gap-1.5">
-                      {TECH_OPTIONS.map(opt => (
-                        <button
-                          key={opt.value}
-                          type="button"
+                          value={form.blockedReason}
+                          onChange={e => set('blockedReason', e.target.value)}
+                          placeholder="Descreva o bloqueio..."
                           disabled={isReadOnly}
-                          onClick={() => set('technology', opt.value)}
-                          className={cn(
-                            'flex-1 py-1.5 rounded-md border text-xs font-medium transition-all',
-                            form.technology === opt.value
-                              ? isChanged('technology')
-                                ? 'border-red-400 bg-red-50 text-red-500'
-                                : opt.active
-                              : 'border-border text-muted-foreground hover:border-muted-foreground'
-                          )}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </Field>
-                </div>
-
-                {/* Data provável de venda */}
-                <Field label="Data provável de venda">
-                  <MonthPicker
-                    value={form.probableSaleDate ? form.probableSaleDate.slice(0, 7) : null}
-                    onChange={v => set('probableSaleDate', v ? `${v}-01` : null)}
-                    triggerClassName={isChanged('probableSaleDate') ? 'text-red-500' : undefined}
-                    disabled={isReadOnly}
-                  />
-                </Field>
-
-                <Section label="Acompanhamento" />
-
-                {/* Último contato */}
-                <Field label="Data da Próxima Reunião">
-                  <div className="flex gap-2">
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <button
-                          type="button"
-                          disabled={isReadOnly}
-                          className={cn(
-                            inputCls,
-                            'flex items-center gap-2 text-left flex-1',
-                            !form.lastContactAt && 'text-muted-foreground',
-                            isChanged('lastContactAt') && 'text-red-500'
-                          )}
-                        >
-                          <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
-                          {form.lastContactAt
-                            ? format(parseISO(form.lastContactAt.slice(0, 10)), "dd 'de' MMMM 'de' yyyy", { locale: ptBR })
-                            : 'Selecionar data'}
-                        </button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="single"
-                          locale={ptBR}
-                          selected={form.lastContactAt ? parseISO(form.lastContactAt.slice(0, 10)) : undefined}
-                          onSelect={date => set('lastContactAt', date ? format(date, 'yyyy-MM-dd') : null)}
-                          initialFocus
                         />
-                      </PopoverContent>
-                    </Popover>
-                    {form.lastContactAt && !isReadOnly && (
-                      <button
-                        type="button"
-                        onClick={() => set('lastContactAt', null)}
-                        title="Limpar data"
-                        className="flex items-center justify-center w-8 h-8 rounded-md border border-border text-muted-foreground hover:text-rose-500 hover:border-rose-200 transition-colors shrink-0"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </Field>
-
-                {/* Histórico de reuniões agendadas */}
-                {history.filter(h => h.action === 'meeting').length > 0 && (
-                  <div className="space-y-1">
-                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">Reuniões registradas</p>
-                    <div className="rounded-md border border-border divide-y divide-border">
-                      {history.filter(h => h.action === 'meeting').map(h => {
-                        const dateMatch = h.detail?.match(/(\d{2}\/\d{2}\/\d{4})/);
-                        const label = dateMatch
-                          ? `Reunião agendada em ${dateMatch[1]}`
-                          : `Reunião registrada em ${format(parseISO(h.createdAt.slice(0, 10)), 'dd/MM/yyyy')}`;
-                        return (
-                          <div key={h.id} className="flex items-center justify-between px-3 py-1.5 group">
-                            <div className="flex items-center gap-2">
-                              <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-                              <span className="text-xs text-foreground">{label}</span>
-                            </div>
-                            {!isReadOnly && (
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteHistory(h.id)}
-                                className="opacity-0 group-hover:opacity-100 p-1 rounded text-muted-foreground hover:text-rose-500 transition-all"
-                                title="Remover"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })}
+                      )}
                     </div>
                   </div>
-                )}
+                </CollapsibleSection>
 
-                {/* Próximo passo */}
-                <Field label="Próximo passo">
-                  <textarea
-                    rows={2}
-                    className={cn(
-                      'w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-muted/50',
-                      isChanged('nextStep') ? 'text-red-500' : 'text-foreground'
-                    )}
-                    value={form.nextStep}
-                    onChange={e => set('nextStep', e.target.value)}
-                    placeholder="O que precisa acontecer a seguir..."
-                    disabled={isReadOnly}
-                  />
-                </Field>
-
-                {/* Notas */}
-                <Field label="Notas internas">
-                  <textarea
-                    rows={3}
-                    className={cn(
-                      'w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-muted/50',
-                      isChanged('notes') ? 'text-red-500' : 'text-foreground'
-                    )}
-                    value={form.notes}
-                    onChange={e => set('notes', e.target.value)}
-                    placeholder="Informações internas, contexto, observações..."
-                    disabled={isReadOnly}
-                  />
-                </Field>
-
-                {/* Bloqueio */}
-                <div className="flex items-start gap-3 p-3 rounded-lg border border-border bg-muted/30">
-                  <input
-                    type="checkbox"
-                    id="blocked"
-                    checked={form.blocked}
-                    onChange={e => set('blocked', e.target.checked)}
-                    className="mt-0.5 w-4 h-4 accent-rose-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                    disabled={isReadOnly}
-                  />
-                  <div className="flex-1">
-                    <label htmlFor="blocked" className="flex items-center gap-1.5 text-sm font-medium text-foreground cursor-pointer">
-                      <Lock className="w-3.5 h-3.5 text-rose-500" />
-                      Travado / bloqueio identificado
-                    </label>
-                    {form.blocked && (
-                      <textarea
-                        rows={2}
-                        className={cn(
-                          'mt-2 w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-muted/50',
-                          isChanged('blockedReason') ? 'text-red-500' : 'text-foreground'
-                        )}
-                        value={form.blockedReason}
-                        onChange={e => set('blockedReason', e.target.value)}
-                        placeholder="Descreva o bloqueio..."
-                        disabled={isReadOnly}
-                      />
-                    )}
-                  </div>
-                </div>
-
-                <Section label="Resultado" />
-
-                {/* Motivo de Vitória / Perda */}
-                <Field label="Motivo de Vitória / Perda">
-                  <select
-                    className={cn(inputCls, 'bg-background', isChanged('winReason') && 'text-red-500')}
-                    value={form.winReason}
-                    onChange={e => set('winReason', e.target.value)}
-                    disabled={isReadOnly}
-                  >
-                    <option value="">— Selecionar —</option>
-                    {motivoOptions.map(o => (
-                      <option key={o.id} value={o.label}>{o.label}</option>
-                    ))}
-                  </select>
-                </Field>
+                <CollapsibleSection label="Resultado">
+                  <Field label="Motivo de Vitória / Perda">
+                    <select
+                      className={cn(inputCls, 'bg-background', isChanged('winReason') && 'text-red-500')}
+                      value={form.winReason}
+                      onChange={e => set('winReason', e.target.value)}
+                      disabled={isReadOnly}
+                    >
+                      <option value="">— Selecionar —</option>
+                      {motivoOptions.map(o => (
+                        <option key={o.id} value={o.label}>{o.label}</option>
+                      ))}
+                    </select>
+                  </Field>
+                </CollapsibleSection>
               </>
             )}
 
