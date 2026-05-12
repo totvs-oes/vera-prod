@@ -184,6 +184,7 @@ const AIEstimatePanel = ({ inputs, update, results }: Props) => (
       <ResultRow label="Estimativa de Retorno Anual" value={`R$ ${results.beneficiosAnuais.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`} />
       <ResultRow label="Payback Estimado" value={results.paybackEstimado} suffix=" meses" highlight />
     </motion.div>
+
   </div>
 );
 

@@ -11,6 +11,7 @@ import { OutrosCustosTab } from '@/components/bc/OutrosCustosTab';
 import { FluxoCaixaTab } from '@/components/bc/FluxoCaixaTab';
 import { DashboardTab } from '@/components/bc/DashboardTab';
 import { SavedTab } from '@/components/bc/SavedTab';
+import { MemoriaTab } from '@/components/bc/MemoriaTab';
 import { exportToXLSX } from '@/utils/bc-exportUtils';
 import { toast as sonnerToast } from 'sonner';
 import { toast } from '@/hooks/use-toast';
@@ -61,6 +62,7 @@ const TABS = [
   { id: 'folha', label: 'Folha Pagamentos' },
   { id: 'outros', label: 'Outros Custos' },
   { id: 'fluxo', label: 'Fluxo de Caixa' },
+  { id: 'memoria', label: 'Memória' },
   { id: 'salvos', label: 'Salvos' },
 ];
 
@@ -155,6 +157,7 @@ function BusinessCaseContent() {
         {activeTab === 'folha' && <FolhaPagamentosTab />}
         {activeTab === 'outros' && <OutrosCustosTab />}
         {activeTab === 'fluxo' && <FluxoCaixaTab />}
+        {activeTab === 'memoria' && <MemoriaTab />}
         {activeTab === 'salvos' && <SavedTab onEdit={() => setActiveTab('premissas')} canEdit={canEdit} canDelete={canDelete} />}
       </div>
     </div>

@@ -17,6 +17,7 @@ import { exportToCSV } from "@/lib/export-utils";
 import { useAuth } from "@/context/AuthContext";
 import { useSettings } from "@/hooks/useSettings";
 import { apiSaveEstimate, apiUpdateEstimate } from "@/lib/api";
+import { CalcMemory, buildRPASteps } from "@/components/rpa/CalcMemory";
 
 interface Props {
   pendingEdit?: { inputs: RPAInputs; id: string } | null;
@@ -200,12 +201,13 @@ const RPACalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid grid-cols-7 w-full bg-muted/50">
+        <TabsList className="grid grid-cols-8 w-full bg-muted/50">
           <TabsTrigger value="info" className="font-display text-xs">Informações</TabsTrigger>
           <TabsTrigger value="viability" className="font-display text-xs">Viabilidade</TabsTrigger>
           <TabsTrigger value="metrics" className="font-display text-xs">Métricas</TabsTrigger>
           <TabsTrigger value="complexity" className="font-display text-xs">Complexidade</TabsTrigger>
           <TabsTrigger value="estimate" className="font-display text-xs">Estimativa</TabsTrigger>
+          <TabsTrigger value="memory" className="font-display text-xs">Memória</TabsTrigger>
           <TabsTrigger value="dashboard" className="font-display text-xs">Dashboard</TabsTrigger>
           <TabsTrigger value="saved" className="font-display text-xs">Salvos</TabsTrigger>
         </TabsList>
@@ -224,6 +226,9 @@ const RPACalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
         </TabsContent>
         <TabsContent value="estimate">
           <EstimatePanel inputs={inputs} update={update} results={results} />
+        </TabsContent>
+        <TabsContent value="memory">
+          <CalcMemory groups={buildRPASteps(inputs, results)} standalone />
         </TabsContent>
         <TabsContent value="dashboard">
           <ExecutiveDashboard inputs={inputs} results={results} />

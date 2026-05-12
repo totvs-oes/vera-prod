@@ -273,6 +273,7 @@ const EstimatePanel = ({ inputs, update, results }: Props) => (
         highlight
       />
     </motion.div>
+
   </div>
 );
 
