@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Settings, ArrowRight, Kanban, Briefcase,
   FileOutput, UsersRound, ClipboardList, Flame, AlertTriangle,
-  CalendarX, CalendarDays, TrendingUp, Lightbulb, Target, Clock,
+  CalendarDays, TrendingUp, Lightbulb, Target, Clock,
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
@@ -97,16 +97,12 @@ export default function AdminHome() {
 
   // ── metrics ────────────────────────────────────────────────────────────────
   const metrics = useMemo(() => {
-    const total        = activeCards.length;
-    const hot          = activeCards.filter(c => c.temperature === 'quente').length;
-    const overdueMeet  = activeCards.filter(c => {
-      if (!c.lastContactAt) return false;
-      return new Date(c.lastContactAt.slice(0, 10) + 'T00:00:00') < new Date(new Date().toDateString());
-    }).length;
-    const overdueSale  = activeCards.filter(isSaleOverdue).length;
-    const avgScore     = total > 0 ? Math.round(activeCards.reduce((s, c) => s + calcScore(c), 0) / total) : 0;
-    const totalValue   = activeCards.reduce((s, c) => s + (c.estimatedValue || 0), 0);
-    return { total, hot, overdueMeet, overdueSale, avgScore, totalValue };
+    const total       = activeCards.length;
+    const hot         = activeCards.filter(c => c.temperature === 'quente').length;
+    const overdueSale = activeCards.filter(isSaleOverdue).length;
+    const avgScore    = total > 0 ? Math.round(activeCards.reduce((s, c) => s + calcScore(c), 0) / total) : 0;
+    const totalValue  = activeCards.reduce((s, c) => s + (c.estimatedValue || 0), 0);
+    return { total, hot, overdueSale, avgScore, totalValue };
   }, [activeCards]);
 
   // ── chart: funnel per column ───────────────────────────────────────────────
@@ -244,11 +240,10 @@ export default function AdminHome() {
   const navCards = allNavCards.filter(c => isAdmin || !c.screen || can(c.screen));
 
   const metricCards = [
-    { label: 'No Pipeline',       value: metrics.total,          icon: Kanban,        color: 'text-primary',    bg: 'bg-primary/10',  indicatorFilter: null },
-    { label: 'Leads Quentes',     value: metrics.hot,            icon: Flame,         color: 'text-rose-500',   bg: 'bg-rose-50',     indicatorFilter: 'quentes' },
-    { label: 'Reuniões Vencidas', value: metrics.overdueMeet,    icon: CalendarX,     color: 'text-amber-500',  bg: 'bg-amber-50',    indicatorFilter: null },
-    { label: 'Vendas Expiradas',  value: metrics.overdueSale,    icon: AlertTriangle, color: 'text-orange-500', bg: 'bg-orange-50',   indicatorFilter: null },
-    { label: 'Score Médio',       value: `${metrics.avgScore}%`, icon: TrendingUp,    color: 'text-emerald-500', bg: 'bg-emerald-50', indicatorFilter: null },
+    { label: 'No Pipeline',      value: metrics.total,          icon: Kanban,        color: 'text-primary',    bg: 'bg-primary/10',  indicatorFilter: null },
+    { label: 'Leads Quentes',    value: metrics.hot,            icon: Flame,         color: 'text-rose-500',   bg: 'bg-rose-50',     indicatorFilter: 'quentes' },
+    { label: 'Vendas Expiradas', value: metrics.overdueSale,    icon: AlertTriangle, color: 'text-orange-500', bg: 'bg-orange-50',   indicatorFilter: null },
+    { label: 'Score Médio',      value: `${metrics.avgScore}%`, icon: TrendingUp,    color: 'text-emerald-500', bg: 'bg-emerald-50', indicatorFilter: null },
   ];
 
   return (

@@ -315,10 +315,10 @@ const ClientAnalysis = () => {
     return allEstimates.filter((e) => e.cliente === selectedCliente);
   }, [allEstimates, selectedCliente]);
 
-  // initialize all selected when client changes
+  // initialize all selected only when the selected client changes, not on field saves
   useEffect(() => {
     setSelected(new Set(clienteEstimates.map((e) => e.id)));
-  }, [clienteEstimates]);
+  }, [selectedCliente]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleAll = () => {
     if (selected.size === clienteEstimates.length) {
