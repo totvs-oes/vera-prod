@@ -111,6 +111,7 @@ function PipelineContent() {
     if (exporting) return;
     setExporting(true);
     try {
+      debugger
       const colMap = new Map<string, PipelineColumn>(columns.map(c => [c.id, c]));
 
       const sortedCards = filteredCards.slice().sort((a, b) => {

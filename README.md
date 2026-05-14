@@ -1,73 +1,99 @@
-# Welcome to your Lovable project
+# Dev Joy Meter
 
-## Project info
+Plataforma de gestão comercial e de automações. Centraliza o pipeline de vendas, reuniões, propostas, business cases e análise de viabilidade de projetos de RPA e IA.
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+## Funcionalidades
 
-## How can I edit this code?
+- **Pipeline Kanban** — gestão de oportunidades com colunas customizáveis, scores, temperaturas e exportação para Excel
+- **Reuniões** — calendário de reuniões vinculado ao pipeline (visão mensal e semanal)
+- **Calculadora de Viabilidade** — estimativa de ROI e payback de automações
+- **Painel Executivo** — visão consolidada por cliente com métricas de resultado
+- **Business Case** — geração de documentos estruturados por oportunidade
+- **Propostas** — criação e gestão de propostas comerciais com exportação PPTX/DOCX
+- **Cadastros** — gerenciamento de clientes, contatos e usuários
+- **Controle de acesso** — perfis admin e usuário com permissões por módulo
 
-There are several ways of editing your application.
+## Stack
 
-**Use Lovable**
+| Camada | Tecnologia |
+|---|---|
+| Frontend | React 18, Vite, TypeScript, Tailwind CSS, shadcn-ui |
+| Backend | Express.js, TypeScript, Node.js |
+| Banco de dados | PostgreSQL |
+| Autenticação | JWT + bcryptjs |
+| IA | Anthropic Claude API |
+| Deploy | Vercel |
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+## Pré-requisitos
 
-Changes made via Lovable will be committed automatically to this repo.
+- Node.js 18+
+- PostgreSQL 14+
 
-**Use your preferred IDE**
+## Instalação
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+```bash
+# Clone o repositório
+git clone <URL_DO_REPOSITÓRIO>
+cd dev-joy-meter
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
-
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
+# Instale todas as dependências (raiz + frontend + backend)
+npm run install:all
 ```
 
-**Edit a file directly in GitHub**
+## Variáveis de ambiente
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+Crie o arquivo `backend/.env` baseado no exemplo:
 
-**Use GitHub Codespaces**
+```bash
+cp backend/.env.example backend/.env
+```
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+| Variável | Descrição |
+|---|---|
+| `DATABASE_URL` | String de conexão PostgreSQL |
+| `JWT_SECRET` | Chave secreta para assinar tokens JWT |
+| `PORT` | Porta do backend (padrão: `3001`) |
+| `FRONTEND_URL` | URL do frontend para CORS (padrão: `http://localhost:8080`) |
+| `AI_API_URL` | Endpoint do proxy de IA |
+| `AI_API_KEY` | Chave de acesso ao proxy de IA |
 
-## What technologies are used for this project?
+## Rodando localmente
 
-This project is built with:
+```bash
+# Frontend + Backend juntos
+npm run dev
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+# Ou separados
+npm run dev:frontend   # porta 8080
+npm run dev:backend    # porta 3001
+```
 
-## How can I deploy this project?
+## Build
 
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
+```bash
+npm run build
+```
 
-## Can I connect a custom domain to my Lovable project?
+## Estrutura do projeto
 
-Yes, you can!
+```
+dev-joy-meter/
+├── frontend/
+│   └── src/
+│       ├── components/     # Componentes reutilizáveis (UI, pipeline, etc.)
+│       ├── context/        # Contextos React (Auth, Pipeline)
+│       ├── lib/            # API client e utilitários
+│       ├── pages/          # Páginas da aplicação
+│       └── types/          # Tipos TypeScript compartilhados
+├── backend/
+│   └── src/
+│       ├── routes/         # Rotas Express por módulo
+│       ├── middleware/      # Auth e outros middlewares
+│       └── index.ts        # Entry point do servidor
+├── package.json            # Scripts raiz (concurrently)
+└── vercel.json             # Configuração de deploy
+```
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
+## Deploy (Vercel)
 
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+O projeto está configurado para deploy na Vercel via `vercel.json`. Configure as variáveis de ambiente no painel da Vercel antes do primeiro deploy.
