@@ -1,4 +1,4 @@
-# Dev Joy Meter
+# fast-assessment
 
 Plataforma de gestão comercial e de automações. Centraliza o pipeline de vendas, reuniões, propostas, business cases e análise de viabilidade de projetos de RPA e IA.
 
@@ -77,7 +77,7 @@ npm run build
 ## Estrutura do projeto
 
 ```
-dev-joy-meter/
+fast-assessment/
 ├── frontend/
 │   └── src/
 │       ├── components/     # Componentes reutilizáveis (UI, pipeline, etc.)
