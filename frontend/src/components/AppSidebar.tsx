@@ -2,7 +2,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import {
   Bot, Home, LayoutDashboard, Building2, Briefcase,
   LogOut, ChevronLeft, ChevronRight, Kanban, FileOutput,
-  UsersRound, CalendarDays, Settings,
+  UsersRound, CalendarDays, Settings, HelpCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
@@ -83,6 +83,7 @@ const AppSidebar = () => {
 
       {/* Bottom */}
       <div className="border-t border-sidebar-border px-2 py-3 space-y-1 shrink-0">
+        <NavItem to="/ajuda" icon={HelpCircle} label="Ajuda" collapsed={collapsed} />
         <button
           onClick={() => setCollapsed(c => !c)}
           className="flex flex-row items-center gap-2.5 px-2.5 py-2 rounded-md text-xs text-sidebar-foreground/50 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground transition-colors w-full"
