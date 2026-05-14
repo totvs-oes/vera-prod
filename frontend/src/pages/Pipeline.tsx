@@ -249,7 +249,16 @@ function PipelineContent() {
       XLSX.utils.book_append_sheet(wb, wsContacts, 'Contatos');
 
       const date = new Date().toISOString().slice(0, 10);
-      XLSX.writeFile(wb, `pipeline_${date}.xlsx`);
+      const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      const blob = new Blob([wbout], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `pipeline_${date}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } finally {
       setExporting(false);
     }
