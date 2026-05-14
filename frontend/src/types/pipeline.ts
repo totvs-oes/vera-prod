@@ -49,6 +49,7 @@ export interface PipelineCard {
   codigoT: string;
   probableSaleDate: string | null;
   clienteUnidade: boolean | null;
+  segmento: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -134,4 +135,5 @@ export const emptyCard = (columnId: string): Omit<PipelineCard, 'id' | 'createdA
   codigoT: '',
   probableSaleDate: null,
   clienteUnidade: null,
+  segmento: null,
 });

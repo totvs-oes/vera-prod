@@ -57,7 +57,7 @@ const ForgotPassword = () => {
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 border border-primary/30 mb-2">
             <Bot className="w-6 h-6 text-primary" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight glow-text">
+          <h1 className="text-xl font-bold tracking-tight glow-text">
             Resetar senha
           </h1>
           <p className="text-muted-foreground text-sm">

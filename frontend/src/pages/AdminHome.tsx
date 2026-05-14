@@ -252,7 +252,7 @@ export default function AdminHome() {
 
         {/* Saudação */}
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground font-display">
+          <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
             {loading ? 'Carregando…' : greeting(user?.name ?? 'usuário')}
           </h1>
           <p className="text-sm mt-0.5">

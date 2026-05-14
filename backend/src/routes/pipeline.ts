@@ -102,7 +102,7 @@ router.use(authenticate, requireApproved);
 
 async function fetchCardById(id: string) {
   const res = await pool.query(
-    `SELECT pc.*, COALESCE(cl.nome_fantasia, '') AS nome_fantasia
+    `SELECT pc.*, COALESCE(cl.nome_fantasia, '') AS nome_fantasia, cl.segmento
      FROM pipeline_cards pc
      LEFT JOIN clients cl ON cl.client_id = pc.client_id
      WHERE pc.id = $1`,
@@ -143,6 +143,7 @@ function rowToCard(r: any) {
     codigoT: r.codigo_t ?? '',
     probableSaleDate: r.probable_sale_date ?? null,
     clienteUnidade: r.cliente_unidade ?? null,
+    segmento: r.segmento ?? null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -217,7 +218,7 @@ router.delete('/columns/:id', async (req: AuthRequest, res: Response): Promise<v
 
 router.get('/cards', async (_req: AuthRequest, res: Response): Promise<void> => {
   const result = await pool.query(
-    `SELECT pc.*, COALESCE(cl.nome_fantasia, '') AS nome_fantasia
+    `SELECT pc.*, COALESCE(cl.nome_fantasia, '') AS nome_fantasia, cl.segmento
      FROM pipeline_cards pc
      LEFT JOIN clients cl ON cl.client_id = pc.client_id
      ORDER BY pc.column_id, pc.position ASC`

@@ -147,6 +147,8 @@ function PipelineContent() {
         'Motivo de Vitória / Perda': card.winReason,
         'Cliente T-Cloud':           card.clienteTCloud ? 'Sim' : 'Não',
         'Código T':                  card.codigoT,
+        'Segmentos':                 card.segmento ?? '',
+        'Cliente é de unidade?':     card.clienteUnidade === true ? 'Sim' : card.clienteUnidade === false ? 'Não' : '',
         'Notas':                     card.notes,
         'Criado em':                 new Date(card.createdAt).toLocaleDateString('pt-BR'),
         'Atualizado em':             new Date(card.updatedAt).toLocaleDateString('pt-BR'),
@@ -158,7 +160,8 @@ function PipelineContent() {
         { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 14 }, { wch: 22 },
         { wch: 20 }, { wch: 16 }, { wch: 18 }, { wch: 30 }, { wch: 30 },
         { wch: 20 }, { wch: 20 }, { wch: 10 }, { wch: 30 }, { wch: 28 },
-        { wch: 14 }, { wch: 12 }, { wch: 40 }, { wch: 14 }, { wch: 14 },
+        { wch: 14 }, { wch: 12 }, { wch: 20 }, { wch: 20 }, { wch: 40 },
+        { wch: 14 }, { wch: 14 },
       ];
 
       // ── Sheet 2: Especificações Funcionais ─────────────────────────────────

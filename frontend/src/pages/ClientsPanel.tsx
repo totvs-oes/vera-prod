@@ -346,7 +346,7 @@ export function ClientsPanelContent() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-lg font-bold glow-text">Gerenciar Clientes</h1>
+            <h1 className="text-xl font-bold glow-text">Gerenciar Clientes</h1>
             <p className="text-xs mt-0.5">Cadastro completo de clientes e seus contatos</p>
           </div>
           <div className="flex items-center gap-2">

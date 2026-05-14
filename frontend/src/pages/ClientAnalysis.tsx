@@ -496,8 +496,7 @@ const ClientAnalysis = () => {
         {/* Header */}
         <div className="space-y-1 text-center">
           <div className="flex items-center justify-center gap-2 text-primary">
-            <Building2 className="w-5 h-5" />
-            <h1 className="text-2xl font-display font-bold tracking-tight">Análise por Cliente</h1>
+            <h1 className="text-xl font-display font-bold glow-text">Análise por Cliente</h1>
           </div>
           <p className="text-sm text-muted-foreground">Visão consolidada de todas as automações vinculadas ao cliente selecionado.</p>
         </div>

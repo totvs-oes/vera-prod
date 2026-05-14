@@ -79,7 +79,7 @@ const Index = () => {
     <AppLayout>
       <div className="max-w-6xl mx-auto w-full px-4 py-12 space-y-10">
         <header className="space-y-3 text-center">
-          <h1 className="text-3xl sm:text-4xl font-display font-bold tracking-tight text-foreground glow-text">
+          <h1 className="text-xl font-display font-bold tracking-tight text-foreground glow-text">
             Calculadora de Viabilidade
           </h1>
           <p className="max-w-lg mx-auto text-sm">

@@ -1298,7 +1298,7 @@ const Cadastros = () => (
       <header className="space-y-1">
         <div className="flex items-center gap-2 text-primary">
           <ClipboardList className="w-5 h-5" />
-          <h1 className="text-2xl font-bold tracking-tight text-foreground font-display">Cadastros</h1>
+          <h1 className="text-xl font-bold tracking-tight text-foreground font-display">Cadastros</h1>
         </div>
         <p className="text-muted-foreground text-sm">Gerencie as opções e configurações dos formulários.</p>
       </header>

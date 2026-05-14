@@ -440,7 +440,7 @@ export function UsuariosTab() {
 const AdminPanel = () => (
   <AppLayout>
     <div className="max-w-5xl mx-auto w-full px-4 py-10 space-y-6">
-      <h1 className="text-lg font-bold glow-text">Painel Admin</h1>
+      <h1 className="text-xl font-bold glow-text">Painel Admin</h1>
       <UsuariosTab />
     </div>
   </AppLayout>
