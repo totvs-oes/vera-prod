@@ -34,7 +34,7 @@ Plataforma de gestão comercial e de automações. Centraliza o pipeline de vend
 ```bash
 # Clone o repositório
 git clone <URL_DO_REPOSITÓRIO>
-cd dev-joy-meter
+cd fast-assessment
 
 # Instale todas as dependências (raiz + frontend + backend)
 npm run install:all
