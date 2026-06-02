@@ -1,0 +1,26 @@
+name: deploy_vera
+on: 
+  push:
+    branches:
+      - main
+  workflow_dispatch:  
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          port: 22
+          script: |
+            cd /home/${{ secrets.SSH_USER }}/apps/VERA/fast-assessment
+            git pull origin main
+            npm install
+            npm run build
+            pm2 restart all
+            docker-compose down
+            docker-compose up -d --build
+            docker image prune -f
