@@ -1,0 +1,38 @@
+services:
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: fast-assessment-backend
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      JWT_SECRET: ${JWT_SECRET}
+      PORT: "3001"
+      FRONTEND_URL: "http://localhost:8080"
+      AI_API_URL: ${AI_API_URL}
+      AI_API_KEY: ${AI_API_KEY}
+    ports:
+      - "1716:3001"
+    networks:
+      - fast-assessment-network
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: fast-assessment-frontend
+    ports:
+      - "1717:8080"
+    environment:
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:3001}
+    depends_on:
+      - backend
+    networks:
+      - fast-assessment-network
+    restart: unless-stopped
+
+networks:
+  fast-assessment-network:
+    driver: bridge
