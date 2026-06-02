@@ -1,7 +1,19 @@
-// Em desenvolvimento: usa proxy do Vite (URL relativa)
-// Em produção (Vercel): usa VITE_API_URL apontando para o backend
-export const apiUrl = (path: string): string =>
-  `${import.meta.env.VITE_API_URL ?? ''}${path}`;
+// API URL construction
+// - Development: uses Vite proxy (/api -> http://localhost:3001)
+// - Production (Docker): uses relative URLs, nginx proxies /api to backend
+// - Production (Vercel): uses VITE_API_URL env variable (if set at build time)
+
+export const apiUrl = (path: string): string => {
+  // Try to get API base from import.meta.env (set at build time for Vercel)
+  const apiBase = (import.meta.env as any).VITE_API_URL;
+  
+  // If not set, use relative URLs (works in Docker with nginx proxy)
+  if (!apiBase) {
+    return path;
+  }
+  
+  return `${apiBase}${path}`;
+};
 
 function getToken(): string {
   return localStorage.getItem('auth_token') ?? '';
