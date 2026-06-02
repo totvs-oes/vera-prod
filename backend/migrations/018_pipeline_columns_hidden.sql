@@ -1,1 +1,0 @@
-ALTER TABLE pipeline_columns ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT false;

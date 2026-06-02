@@ -1,1 +1,0 @@
-ALTER TABLE pipeline_cards ADD COLUMN IF NOT EXISTS cliente_unidade BOOLEAN DEFAULT NULL;
