@@ -1,2 +1,0 @@
-ALTER TABLE estimates
-  ADD COLUMN IF NOT EXISTS custo_implantacao NUMERIC(14,2) NOT NULL DEFAULT 0;
