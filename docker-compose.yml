@@ -9,7 +9,7 @@ services:
       DATABASE_URL: ${DATABASE_URL}
       JWT_SECRET: ${JWT_SECRET}
       PORT: "3001"
-      FRONTEND_URL: "http://localhost:8080"
+      FRONTEND_URL: "http://frontend:8080"
       AI_API_URL: ${AI_API_URL}
       AI_API_KEY: ${AI_API_KEY}
     ports:
