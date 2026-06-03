@@ -73,10 +73,7 @@ server {
     
     # SPA routing - serve index.html for all non-file requests
     location / {
-        # Check if file exists, otherwise serve index.html
-        if (!-e \$request_filename) {
-            rewrite ^(.*)$ /index.html break;
-        }
+        try_files $uri $uri/ /index.html;
     }
     
     # Prevent direct access to certain files
