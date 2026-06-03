@@ -10,13 +10,6 @@ jobs:
     steps:
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.0.3
-        env:
-            AI_API_URL: ${{ secrets.AI_API_URL }}
-            AI_API_KEY: ${{ secrets.AI_API_KEY }}
-            DATABASE_URL: ${{ secrets.DATABASE_URL }}
-            JWT_SECRET: ${{ secrets.JWT_SECRET }}
-            FRONTEND_URL: ${{ secrets.FRONTEND_URL }}
-            VITE_API_URL: ${{ secrets.VITE_API_URL }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
@@ -28,13 +21,13 @@ jobs:
             docker-compose down
 
             # Create .env file with secrets
-            cat > .env << EOF
-            AI_API_URL=$AI_API_URL
-            AI_API_KEY=$AI_API_KEY
-            DATABASE_URL=$DATABASE_URL
-            JWT_SECRET=$JWT_SECRET
-            FRONTEND_URL=$FRONTEND_URL
-            VITE_API_URL=$VITE_API_URL
+            cat > .env << "EOF"
+            AI_API_URL=${{ secrets.AI_API_URL }}
+            AI_API_KEY=${{ secrets.AI_API_KEY }}
+            DATABASE_URL=${{ secrets.DATABASE_URL }}
+            JWT_SECRET=${{ secrets.JWT_SECRET }}
+            FRONTEND_URL=http://frontend:8080
+            VITE_API_URL=http://backend:3001
             EOF
 
             docker-compose up -d --build
