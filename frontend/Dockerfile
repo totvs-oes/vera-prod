@@ -36,6 +36,8 @@ server {
     listen 8080;
     server_name _;
     
+    port_in_redirect off;
+
     root /usr/share/nginx/html;
     index index.html index.htm;
     
@@ -73,7 +75,7 @@ server {
     
     # SPA routing - serve index.html for all non-file requests
     location / {
-        try_files $uri $uri/ /index.html;
+        try_files $uri  /index.html;
     }
     
     # Prevent direct access to certain files
