@@ -75,7 +75,7 @@ server {
     
     # SPA routing - serve index.html for all non-file requests
     location / {
-        try_files $uri  /index.html;
+        try_files \$uri \$uri/ /index.html;
     }
     
     # Prevent direct access to certain files
