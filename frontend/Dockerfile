@@ -27,27 +27,23 @@ COPY components.json .
 # Build application
 RUN npm run build
 
-# Production stage - serve with nginx
-FROM nginx:alpine
+# Production stage - serve with Node.js
+FROM node:22-alpine
 
-# Copy nginx configuration
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+WORKDIR /app
+
+# Install serve package to serve static files
+RUN npm install -g serve
 
 # Copy built application from builder
-COPY --from=builder /app/dist /usr/share/nginx/html
-
-# Copy public assets that might not be in dist
-COPY public /usr/share/nginx/html
+COPY --from=builder /app/dist ./dist
 
 # Expose port
 EXPOSE 8080
 
-# Fix permissions and ownership for nginx to avoid 403 when host nginx serves files
-RUN chown -R nginx:nginx /usr/share/nginx/html && chmod -R 755 /usr/share/nginx/html && find /usr/share/nginx/html -type f -exec chmod 644 {} +
-
-# Health check (check nginx inside container on 8080)
+# Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
   CMD wget --quiet --tries=1 --spider http://localhost:8080/ || exit 1
 
-# Run nginx
-CMD ["nginx", "-g", "daemon off;"]
+# Run serve
+CMD ["serve", "-s", "dist", "-l", "8080"]
