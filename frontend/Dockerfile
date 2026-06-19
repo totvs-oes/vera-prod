@@ -45,6 +45,7 @@ server {
     gzip on;
     gzip_types text/plain text/css text/javascript application/javascript application/json;
     
+    
     # Cache busting for index.html
     location = /index.html {
         add_header Cache-Control "no-cache, no-store, must-revalidate";
@@ -79,9 +80,9 @@ server {
     }
     
     # Prevent direct access to certain files
-    location ~ /\. {
-        deny all;
-    }
+    #location ~ /\. {
+    #    deny all;
+    #}
 }
 EOF
 
