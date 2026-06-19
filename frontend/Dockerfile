@@ -31,7 +31,7 @@ RUN npm run build
 FROM nginx:alpine
 
 # Copy nginx configuration
-COPY <<EOF /etc/nginx/conf.d/default.conf
+COPY <<'EOF' /etc/nginx/conf.d/default.conf
 server {
     listen 8080;
     server_name _;
