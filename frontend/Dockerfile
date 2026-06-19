@@ -84,17 +84,21 @@ server {
     #    deny all;
     #}
 }
-EOF
+'EOF'
 
 # Copy built application from builder
 COPY --from=builder /app/dist /usr/share/nginx/html
 
+# Ensure nginx user can read files and directories
+RUN chown -R nginx:nginx /usr/share/nginx/html \
+ && chmod -R a+rX /usr/share/nginx/html
+
 # Expose port
 EXPOSE 8080
 
-# Health check
+# Health check (use curl --fail to return non-zero on HTTP errors)
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-  CMD wget --quiet --tries=1 --spider http://localhost:8080/ || exit 1
+    CMD curl -fsS http://localhost:8080/ || exit 1
 
 # Run nginx
 CMD ["nginx", "-g", "daemon off;"]
