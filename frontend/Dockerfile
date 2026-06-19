@@ -93,6 +93,24 @@ COPY --from=builder /app/dist /usr/share/nginx/html
 RUN chown -R nginx:nginx /usr/share/nginx/html \
  && chmod -R a+rX /usr/share/nginx/html
 
+# Create a dedicated non-root user and group for running nginx
+ENV APP_USER=appuser
+RUN addgroup -S $APP_USER \
+ && adduser -S -G $APP_USER $APP_USER
+
+# Try to set nginx to run workers as the new user (modify nginx.conf)
+RUN if grep -q '^\s*user\s' /etc/nginx/nginx.conf 2>/dev/null; then \
+            sed -i "s/^\s*user\s\+.*;/user $APP_USER;/" /etc/nginx/nginx.conf; \
+        else \
+            sed -i "1iuser $APP_USER;" /etc/nginx/nginx.conf; \
+        fi
+
+# Make sure the new user owns the served files
+RUN chown -R $APP_USER:$APP_USER /usr/share/nginx/html
+
+# Run nginx as the unprivileged user
+USER $APP_USER
+
 # Expose port
 EXPOSE 8080
 
