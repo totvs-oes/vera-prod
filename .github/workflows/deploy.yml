@@ -2,7 +2,7 @@ name: deploy_vera
 on: 
   push:
     branches:
-      - main
+      - develop
   workflow_dispatch:  
 jobs:
   deploy:
