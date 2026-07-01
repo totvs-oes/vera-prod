@@ -198,7 +198,7 @@ export function MemoriaTab() {
                 />
                 <Row
                   label="Economia Mensal (Custo Evitado)"
-                  formula={`(Custo Médio × % Compressão × FTE) + Retrabalho = (${formatCurrency(a.avgCostPerEmployee)} × ${formatPercent(a.automationCompression)} × ${formatNumber(a.fte, 4)}) + ${formatCurrency(a.reworkCost)}`}
+                  formula={`(Custo Total Mensal × FTE × % Compressão) + Retrabalho = (${formatCurrency(a.totalMonthlyCost)} × ${formatNumber(a.fte, 4)} × ${formatPercent(a.automationCompression)}) + ${formatCurrency(a.reworkCost)}`}
                   value={formatCurrency(a.costSavings)}
                   highlight
                 />
@@ -239,9 +239,10 @@ export function MemoriaTab() {
         <Row label="VPL N anos" formula="Σ FC Descontado[mês 1 … N×12]" />
         <Row
           label="Valor Terminal"
-          formula="(FC Descontado[mês 84] × (1 + g_mensal)) ÷ (WACC_mensal − g_mensal)"
+          formula="(FC Livre[mês 84] × (1 + g_mensal)) ÷ (WACC_mensal − g_mensal)  — base não descontada, para não descontar o mês 84 duas vezes"
         />
         <Row label="VPL Perpetuidade" formula="Fator[mês 84] × Valor Terminal" />
+        <Row label="VPL Total" formula="VPL 7 Anos + VPL Perpetuidade" />
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-2">
           {[
             { label: 'VPL 3 Anos', value: metrics.npv3 },
@@ -259,7 +260,7 @@ export function MemoriaTab() {
         </div>
         <Row
           label="TIR"
-          formula="Taxa r tal que Σ FC_anual ÷ (1+r)^n = 0  [Newton-Raphson, fluxos anuais]"
+          formula="Taxa r tal que Σ FC_n ÷ (1+r)^n = 0, n = 0…7, com FC_0 = −Consultoria Total (investimento inicial)  [Newton-Raphson]"
           value={metrics.irr !== null ? `${(metrics.irr * 100).toFixed(2)}% a.a.` : 'Não convergiu'}
           highlight
         />
