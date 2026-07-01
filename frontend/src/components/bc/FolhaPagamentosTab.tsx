@@ -21,22 +21,25 @@ export function FolhaPagamentosTab() {
     return groups;
   }, [automationCalcs]);
 
+  const getFteForAutomation = (a: (typeof automationCalcs)[number], monthDate: Date): number => {
+    const goLive = a.goLiveDate
+      ? new Date(parseInt(a.goLiveDate.split('-')[0]), parseInt(a.goLiveDate.split('-')[1]) - 1, 1)
+      : null;
+    return (!goLive || monthDate < goLive) ? a.fte : a.ftePostAutomation;
+  };
+
   const getFteForProcess = (processAutomations: typeof automationCalcs, monthDate: Date): number => {
-    const total = processAutomations.reduce((s, a) => {
-      const goLive = a.goLiveDate
-        ? new Date(parseInt(a.goLiveDate.split('-')[0]), parseInt(a.goLiveDate.split('-')[1]) - 1, 1)
-        : null;
-      return s + ((!goLive || monthDate < goLive) ? a.fte : a.ftePostAutomation);
-    }, 0);
+    const total = processAutomations.reduce((s, a) => s + getFteForAutomation(a, monthDate), 0);
     return Math.round(total * 1e6) / 1e6;
   };
 
   const getPayroll = (processAutomations: typeof automationCalcs, monthDate: Date): number => {
-    const baselineCost = processAutomations.reduce((s, a) => s + (a.activityCost * a.transactionVolume + a.reworkCost), 0);
-    const baselineFte = processAutomations.reduce((s, a) => s + a.fte, 0);
-    const currentFte = getFteForProcess(processAutomations, monthDate);
-    if (baselineFte <= 0) return baselineCost;
-    return baselineCost * (currentFte / baselineFte);
+    // Custo escopado por linha (não por ratio agregado do processo): activityCost * transactionVolume == totalMonthlyCost * FTE da linha
+    return processAutomations.reduce((s, a) => {
+      if (a.fte <= 0) return s;
+      const fteRatio = getFteForAutomation(a, monthDate) / a.fte;
+      return s + (a.activityCost * a.transactionVolume + a.reworkCost) * fteRatio;
+    }, 0);
   };
 
   const getBaseline = (processAutomations: typeof automationCalcs): number =>

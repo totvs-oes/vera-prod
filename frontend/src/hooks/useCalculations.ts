@@ -145,17 +145,9 @@ export function useCalculations(
     return result;
   }, [premises.wacc]);
 
-  const getFteForProcess = (processAutomations: AutomationCalc[], monthDate: Date): number => {
-    let totalFTE = 0;
-    processAutomations.forEach(a => {
-      const goLive = parseYearMonth(a.goLiveDate);
-      if (!goLive || monthDate < goLive) {
-        totalFTE += a.fte;
-      } else {
-        totalFTE += a.ftePostAutomation;
-      }
-    });
-    return totalFTE;
+  const getFteForAutomation = (a: AutomationCalc, monthDate: Date): number => {
+    const goLive = parseYearMonth(a.goLiveDate);
+    return !goLive || monthDate < goLive ? a.fte : a.ftePostAutomation;
   };
 
   const monthlyData = useMemo(() => {
@@ -197,31 +189,32 @@ export function useCalculations(
       const growF = asIsGrowthFactor[mi];
 
       Object.entries(processByName).forEach(([, processAutos]) => {
-        const baselineActivityCost = processAutos.reduce((s, a) => s + a.totalMonthlyCost, 0);
-        const baselineFte = processAutos.reduce((s, a) => s + a.fte, 0);
-        const currentFte = getFteForProcess(processAutos, month.date);
-
-        const asIsPayroll = baselineActivityCost * inflFactor * meritF * growF;
-
-        let toBePayroll: number;
-        if (baselineFte > 0) {
-          const fteRatio = Math.round((currentFte / baselineFte) * 1e6) / 1e6;
-          toBePayroll = baselineActivityCost * fteRatio * inflFactor * meritF;
-        } else {
-          toBePayroll = 0;
-        }
-
-        totalFteAsIs += baselineFte;
-        totalFteToBe += currentFte;
-        payrollAsIs += asIsPayroll;
-        payrollToBe += toBePayroll;
+        let baselineFte = 0;
+        let currentFte = 0;
+        let baselinePayroll = 0;
+        let currentPayroll = 0;
 
         processAutos.forEach(a => {
+          const fteToBe = getFteForAutomation(a, month.date);
+          baselineFte += a.fte;
+          currentFte += fteToBe;
+          // Custo escopado à atividade: Custo Total Mensal × FTE (não a folha inteira do colaborador)
+          baselinePayroll += a.totalMonthlyCost * a.fte;
+          currentPayroll += a.totalMonthlyCost * fteToBe;
+
           const goLive = parseYearMonth(a.goLiveDate);
           if (goLive && month.date >= goLive) {
             reworkSavings += a.reworkCost;
           }
         });
+
+        const asIsPayroll = baselinePayroll * inflFactor * meritF * growF;
+        const toBePayroll = currentPayroll * inflFactor * meritF;
+
+        totalFteAsIs += baselineFte;
+        totalFteToBe += currentFte;
+        payrollAsIs += asIsPayroll;
+        payrollToBe += toBePayroll;
       });
 
       let opexIT = 0;
