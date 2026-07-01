@@ -46,7 +46,9 @@ export function calcAutomation(a: Automation): AutomationCalc {
   // W: Custo de Retrabalho = Taxa de Erro * Custo Total Mensal * FTE Investido
   const reworkCost = a.humanErrorRate * a.totalMonthlyCost * fte;
   const ftePostAutomation = Math.round(fte * (1 - a.automationCompression) * 1e6) / 1e6;
-  const costSavings = Math.round(((avgCostPerEmployee * a.automationCompression * fte) + reworkCost) * 1e6) / 1e6;
+  // Economia mensal deve refletir o custo total da atividade (Custo Total Mensal * FTE), não o custo médio por
+  // colaborador (que divide por employeeCount e subestima a economia quando há mais de 1 colaborador na linha)
+  const costSavings = Math.round(((a.totalMonthlyCost * fte * a.automationCompression) + reworkCost) * 1e6) / 1e6;
   const annualCostSavings = costSavings * 12;
   return { ...a, avgCostPerEmployee, reworkCost, timeInvested, fte, activityCost, ftePostAutomation, costSavings, annualCostSavings };
 }
@@ -331,14 +333,20 @@ export function useCalculations(
     let terminalValue = 0;
     const monthlyGrowth = perpetuityGrowth !== 0 ? Math.pow(1 + perpetuityGrowth, 1 / 12) - 1 : 0;
     if (costOfCapital > monthlyGrowth) {
-      const lastDCF = monthlyData.length > 0 ? monthlyData[monthlyData.length - 1].discountedCashFlow : 0;
-      terminalValue = (lastDCF * (1 + monthlyGrowth)) / (costOfCapital - monthlyGrowth);
+      // Base do terminal precisa ser o fluxo livre NÃO descontado do último mês: usar o FC já descontado
+      // aqui aplicaria o fator de desconto do mês 84 duas vezes (uma dentro do terminal, outra no npvPerpetuity abaixo)
+      const lastFreeCashFlow = monthlyData.length > 0 ? monthlyData[monthlyData.length - 1].freeCashFlow : 0;
+      terminalValue = (lastFreeCashFlow * (1 + monthlyGrowth)) / (costOfCapital - monthlyGrowth);
     }
     const lastDiscount = waccFactors.length > 0 ? waccFactors[waccFactors.length - 1] : 1;
     const npvPerpetuity = lastDiscount * terminalValue;
-    const npvTotal = npv5 + npvPerpetuity;
+    // npvTotal = horizonte explícito completo (7 anos, mesma base temporal do terminal) + perpetuidade
+    const npvTotal = npv7 + npvPerpetuity;
 
-    const annualCFs = annualSummaries.map(a => a.freeCashFlow);
+    // TIR precisa de ao menos uma troca de sinal na série: sem um Ano 0 negativo (investimento inicial),
+    // os fluxos anuais são só positivos e o método de Newton-Raphson não converge (retorna null).
+    const totalConsulting = annualSummaries.reduce((s, a) => s + a.consultingCosts, 0);
+    const annualCFs = [-totalConsulting, ...annualSummaries.map(a => a.freeCashFlow)];
     const irr = calculateIRR(annualCFs);
 
     let paybackMonths: number | null = null;
@@ -359,7 +367,7 @@ export function useCalculations(
       totalCostSavings: annualSummaries.reduce((s, a) => s + a.totalCostSavings, 0),
       totalOpex: annualSummaries.reduce((s, a) => s + a.totalOpex, 0),
       totalTermination: annualSummaries.reduce((s, a) => s + a.terminationCosts, 0),
-      totalConsulting: annualSummaries.reduce((s, a) => s + a.consultingCosts, 0),
+      totalConsulting,
       totalTax: annualSummaries.reduce((s, a) => s + Math.abs(a.tax), 0),
       totalPayrollToBe: annualSummaries.reduce((s, a) => s + a.payrollToBe, 0),
     };

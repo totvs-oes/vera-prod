@@ -89,12 +89,12 @@ export function FluxoCaixaTab() {
                 { label: '(=) Custo Evitado - Folha', key: 'costSavingsPayroll' },
                 { label: 'Retrabalho Evitado', key: 'reworkSavings' },
                 { label: '(=) Total Custo Evitado', key: 'totalCostSavings' },
-                { label: '(-) OPEX TI', key: 'opexIT' },
-                { label: '(-) Custo Rescisório', key: 'terminationCosts' },
-                { label: '(-) Consultoria', key: 'consultingCosts' },
-                { label: '(-) Total OPEX', key: 'totalOpex' },
+                { label: '(-) OPEX TI', key: 'opexIT', negate: true },
+                { label: '(-) Custo Rescisório', key: 'terminationCosts', negate: true },
+                { label: '(-) Consultoria', key: 'consultingCosts', negate: true },
+                { label: '(-) Total OPEX', key: 'totalOpex', negate: true },
                 { label: '(=) Resultado Bruto', key: 'grossResult' },
-                { label: '(+) TAX', key: 'tax' },
+                { label: '(-) TAX (imposto devido s/ resultado)', key: 'tax' },
                 { label: '(=) Resultado Líquido', key: 'netResult' },
                 { label: '(=) Fluxo de Caixa Livre', key: 'freeCashFlow' },
                 { label: '(=) FC Acumulado', key: 'cumulativeCashFlow' },
@@ -103,11 +103,15 @@ export function FluxoCaixaTab() {
               ].map(row => (
                 <tr key={row.key}>
                   <td className="sticky left-0 bg-card z-10 font-medium text-xs whitespace-nowrap">{row.label}</td>
-                  {annualSummaries.map(a => (
-                    <td key={a.yearIndex} className={`text-right text-xs ${valClass((a as any)[row.key])}`}>
-                      {formatCurrency((a as any)[row.key])}
-                    </td>
-                  ))}
+                  {annualSummaries.map(a => {
+                    const raw = (a as any)[row.key];
+                    const value = row.negate ? -raw : raw;
+                    return (
+                      <td key={a.yearIndex} className={`text-right text-xs ${valClass(value)}`}>
+                        {formatCurrency(value)}
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
               <tr>
