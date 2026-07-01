@@ -134,8 +134,9 @@ export function VplMemoriaModal({ open, onClose, premises, perpetuityGrowth, aut
           {/* ── 5. VPL ── */}
           <Section title="5. Valor Presente Líquido (VPL)">
             <Row label="VPL N Anos" formula="Σ FC Descontado[mês 1 … N×12]" />
-            <Row label="Valor Terminal" formula="(FC Descontado[mês 84] × (1 + g_mensal)) ÷ (WACC_mensal − g_mensal)" />
+            <Row label="Valor Terminal" formula="(FC Livre[mês 84] × (1 + g_mensal)) ÷ (WACC_mensal − g_mensal)  — base não descontada" />
             <Row label="VPL Perpetuidade" formula="Fator[84] × Valor Terminal" />
+            <Row label="VPL Total" formula="VPL 7 Anos + VPL Perpetuidade" />
             <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[
                 { label: 'VPL 3 Anos', value: metrics.npv3 },
@@ -190,7 +191,7 @@ export function VplMemoriaModal({ open, onClose, premises, perpetuityGrowth, aut
 
           {/* ── 7. TIR e Payback ── */}
           <Section title="7. TIR e Payback">
-            <Row label="TIR (Taxa Interna de Retorno)" formula="Taxa r tal que Σ FC_anual ÷ (1+r)^n = 0  [Newton-Raphson]" value={metrics.irr !== null ? `${(metrics.irr * 100).toFixed(2)}% a.a.` : 'Não convergiu'} />
+            <Row label="TIR (Taxa Interna de Retorno)" formula="Taxa r tal que Σ FC_n ÷ (1+r)^n = 0, n = 0…7, com FC_0 = −Consultoria Total (investimento inicial)  [Newton-Raphson]" value={metrics.irr !== null ? `${(metrics.irr * 100).toFixed(2)}% a.a.` : 'Não convergiu'} />
             <Row label="Payback" formula="Primeiro mês em que FC Acumulado > 0" value={metrics.paybackMonths ? `${metrics.paybackMonths} meses` : 'N/A'} />
           </Section>
 
