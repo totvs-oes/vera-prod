@@ -105,8 +105,8 @@ export function VplMemoriaModal({ open, onClose, premises, perpetuityGrowth, aut
 
           {/* ── 3. Fluxo de Caixa Mensal ── */}
           <Section title="3. Fluxo de Caixa Mensal (fórmulas)">
-            <Row label="OPEX As-Is (folha)" formula="Σ (Custo Total Mensal × FTE As-Is) × Inf. Salarial × Meritocracia × Cresc. Backoffice" />
-            <Row label="OPEX To-Be (folha)" formula="Σ (Custo Total Mensal × FTE To-Be) × Inf. Salarial × Meritocracia" />
+            <Row label="OPEX As-Is (folha)" formula="Custo Total Mensal × Inf. Salarial × Meritocracia × Cresc. Backoffice" />
+            <Row label="OPEX To-Be (folha)" formula="Custo Total Mensal × (FTE To-Be ÷ FTE As-Is) × Inf. Salarial × Meritocracia" />
             <Row label="Custo Evitado — Folha" formula="OPEX As-Is − OPEX To-Be" />
             <Row label="Retrabalho Evitado" formula="Σ reworkCost (automações com Go-Live ≤ mês atual)" />
             <Row label="Total Custo Evitado" formula="Custo Evitado Folha + Retrabalho Evitado" />

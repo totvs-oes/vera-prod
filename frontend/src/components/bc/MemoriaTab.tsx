@@ -215,8 +215,8 @@ export function MemoriaTab() {
 
       {/* ── 3. Fórmulas do Fluxo de Caixa ── */}
       <Section title="3. Fluxo de Caixa Mensal — Fórmulas">
-        <Row label="OPEX As-Is (folha)" formula="Σ (Custo Total Mensal × FTE As-Is) × Inf. Salarial Aplicada × Fator Meritocracia × Cresc. Backoffice" />
-        <Row label="OPEX To-Be (folha)" formula="Σ (Custo Total Mensal × FTE To-Be) × Inf. Salarial Aplicada × Fator Meritocracia" />
+        <Row label="OPEX As-Is (folha)" formula="Σ Custo Total Mensal × Inf. Salarial Aplicada × Fator Meritocracia × Cresc. Backoffice" />
+        <Row label="OPEX To-Be (folha)" formula="Σ Custo Total Mensal × (FTE To-Be ÷ FTE As-Is) × Inf. Salarial Aplicada × Fator Meritocracia" />
         <Row label="Custo Evitado — Folha" formula="OPEX As-Is − OPEX To-Be" />
         <Row label="Retrabalho Evitado" formula="Σ reworkCost de automações com Go-Live ≤ mês atual" />
         <Row label="Total Custo Evitado" formula="Custo Evitado Folha + Retrabalho Evitado" highlight />

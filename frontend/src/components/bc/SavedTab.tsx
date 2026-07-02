@@ -147,8 +147,8 @@ export function SavedTab({ onEdit, canEdit = true, canDelete = true }: SavedTabP
               <div className="flex gap-2">
                 {canEdit && (
                   <button
-                    onClick={async () => {
-                      await loadCase(c);
+                    onClick={() => {
+                      loadCase(c);
                       toast.success(`Business case "${c.clientName}" carregado!`);
                       onEdit?.();
                     }}
