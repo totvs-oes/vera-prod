@@ -17,9 +17,10 @@ jobs:
           port: 22
           script: |
             cd /home/${{ secrets.SSH_USER }}/apps/VERA/fast-assessment
-            git pull origin main
+            git pull origin develop
+            git checkout develop
             docker-compose down
-
+            
             # Create .env file with secrets
             cat > .env << "EOF"
             AI_API_URL=${{ secrets.AI_API_URL }}
