@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
 import { type Premises, type Automation, type RecurringCost, type SavedBusinessCase, DEFAULT_PREMISES } from '@/types/businessCase';
 import { generateId } from '@/utils/bc-formatters';
-import { apiGetSettings, apiGetBusinessCases, apiCreateBusinessCase, apiUpdateBusinessCase, apiDeleteBusinessCase } from '@/lib/api';
+import { apiGetSettings, apiGetBusinessCases, apiCreateBusinessCase, apiUpdateBusinessCase, apiDeleteBusinessCase, apiGetEstimates } from '@/lib/api';
 import { calculateRPA } from '@/lib/rpa-calculator';
 import { calculateAI } from '@/lib/ai-calculator';
 
@@ -25,7 +25,7 @@ interface BusinessCaseState {
   removeRecurringCost: (id: string) => void;
   setPerpetuityGrowth: (v: number) => void;
   saveCase: () => Promise<boolean>;
-  loadCase: (c: SavedBusinessCase) => void;
+  loadCase: (c: SavedBusinessCase) => Promise<void>;
   deleteCase: (id: string) => Promise<void>;
   resetAll: () => void;
 }
@@ -288,12 +288,25 @@ export function BusinessCaseProvider({ children, isReadOnly = false }: { childre
     }
   }, [premises, automations, recurringCosts, perpetuityGrowth, savedCases]);
 
-  const loadCase = useCallback((c: SavedBusinessCase) => {
+  const loadCase = useCallback(async (c: SavedBusinessCase) => {
     setPremises(c.premises);
+    // Snapshot salvo primeiro: preserva goLiveDate/automationCompression/enabled já customizados neste BC,
+    // que loadAutomationsFromEstimates reaproveita abaixo ao casar por estimateId.
     setAutomations(c.automations.map(a => ({ ...a, enabled: a.enabled !== false })));
     setRecurringCosts(c.recurringCosts);
     setPerpetuityGrowth(c.perpetuityGrowth);
-  }, []);
+
+    // Revalida contra a tabela estimates: custo total mensal e demais campos da calculadora podem ter
+    // mudado desde que este BC foi salvo, e o snapshot em business_cases não acompanha essas edições.
+    if (!c.premises.clientName) return;
+    try {
+      const rows = await apiGetEstimates();
+      const clientRows = rows.filter((r: any) => r.cliente === c.premises.clientName);
+      loadAutomationsFromEstimates(clientRows);
+    } catch {
+      // mantém o snapshot salvo se a busca falhar
+    }
+  }, [loadAutomationsFromEstimates]);
 
   const deleteCase = useCallback(async (id: string) => {
     await apiDeleteBusinessCase(id);
