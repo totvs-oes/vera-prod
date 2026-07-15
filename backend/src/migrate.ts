@@ -22,4 +22,5 @@ export async function runMigrations() {
   `);
 
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS role_id UUID REFERENCES roles(id);`);
+  await pool.query(`ALTER TABLE estimates ADD COLUMN IF NOT EXISTS margem_recorrente NUMERIC NOT NULL DEFAULT 0;`);
 }

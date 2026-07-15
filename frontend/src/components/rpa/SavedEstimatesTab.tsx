@@ -226,14 +226,14 @@ function ClientGroup({ clienteName, rows, user, isAdmin, canEdit, canDelete, onE
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    {(isOwner || isAdmin) && (
+                    {(isOwner || canEdit || canDelete) && (
                       <>
-                        {canEdit && (
+                        {(isOwner || canEdit) && (
                           <Button variant="outline" size="sm" onClick={() => onEdit(est)} className="font-display text-xs">
                             <Pencil className="w-3.5 h-3.5 mr-1" />Editar
                           </Button>
                         )}
-                        {canDelete && (
+                        {(isOwner || canDelete) && (
                           <Button variant="ghost" size="sm" onClick={() => onDelete(est.id)} className="text-destructive hover:text-destructive">
                             <Trash2 className="w-3.5 h-3.5" />
                           </Button>
