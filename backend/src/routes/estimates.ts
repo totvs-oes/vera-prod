@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { pool } from '../db';
 import { authenticate, requireApproved, AuthRequest } from '../middleware/auth';
+import { hasScreenPermission } from '../utils/permissions';
 
 const router = Router();
 
@@ -66,7 +67,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
         picos_processo, citrix_vdi, tipos_acoes, percentual_estruturado,
         aprendizado_continuo, apis_integrados, percentual_nao_estruturado,
         documentacao, homologacao, operacao_assistida, acrescimo_horas,
-        margem_percentual, percentual_sustentacao, custo_medio_rpa, custo_implantacao, comentarios,
+        margem_percentual, percentual_sustentacao, custo_medio_rpa, custo_implantacao, margem_recorrente, comentarios,
         created_by
       ) VALUES (
         $1, $2, $3, $4, $5, $6,
@@ -80,8 +81,8 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
         $35, $36, $37, $38,
         $39, $40, $41,
         $42, $43, $44, $45,
-        $46, $47, $48, $49, $50,
-        $51
+        $46, $47, $48, $49, $50, $51,
+        $52
       )
       RETURNING *`,
       [
@@ -141,6 +142,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
         d.percentualSustentacao ?? 5,
         d.custoMedioRPA ?? 200,
         d.custoImplantacao ?? 0,
+        d.margemRecorrente ?? 0,
         d.comentarios ?? '',
         req.user!.id,
       ]
@@ -153,7 +155,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
   }
 });
 
-// Atualizar estimativa (só o criador)
+// Atualizar estimativa (criador, admin, ou papel com permissão de editar)
 router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
@@ -163,8 +165,10 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
       res.status(404).json({ error: 'Estimativa não encontrada' });
       return;
     }
-    if (existing.rows[0].created_by !== req.user!.id) {
-      res.status(403).json({ error: 'Apenas o criador pode editar esta estimativa' });
+    const isOwner = existing.rows[0].created_by === req.user!.id;
+    const isAdmin = req.user!.role === 'admin';
+    if (!isOwner && !isAdmin && !(await hasScreenPermission(req.user!.id, 'calculadora', 'canEdit'))) {
+      res.status(403).json({ error: 'Sem permissão para editar esta estimativa' });
       return;
     }
 
@@ -199,9 +203,9 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
         picos_processo = $35, citrix_vdi = $36, tipos_acoes = $37, percentual_estruturado = $38,
         aprendizado_continuo = $39, apis_integrados = $40, percentual_nao_estruturado = $41,
         documentacao = $42, homologacao = $43, operacao_assistida = $44, acrescimo_horas = $45,
-        margem_percentual = $46, percentual_sustentacao = $47, custo_medio_rpa = $48, custo_implantacao = $49, comentarios = $50,
+        margem_percentual = $46, percentual_sustentacao = $47, custo_medio_rpa = $48, custo_implantacao = $49, margem_recorrente = $50, comentarios = $51,
         updated_at = NOW()
-      WHERE id = $51
+      WHERE id = $52
       RETURNING *`,
       [
         d.type,
@@ -253,6 +257,7 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
         d.percentualSustentacao ?? 5,
         d.custoMedioRPA ?? 200,
         d.custoImplantacao ?? 0,
+        d.margemRecorrente ?? 0,
         d.comentarios ?? '',
         id,
       ]
@@ -265,7 +270,7 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
   }
 });
 
-// Deletar estimativa (só o criador)
+// Deletar estimativa (criador, admin, ou papel com permissão de excluir)
 router.delete('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
@@ -275,8 +280,10 @@ router.delete('/:id', async (req: AuthRequest, res: Response): Promise<void> => 
       res.status(404).json({ error: 'Estimativa não encontrada' });
       return;
     }
-    if (existing.rows[0].created_by !== req.user!.id) {
-      res.status(403).json({ error: 'Apenas o criador pode excluir esta estimativa' });
+    const isOwner = existing.rows[0].created_by === req.user!.id;
+    const isAdmin = req.user!.role === 'admin';
+    if (!isOwner && !isAdmin && !(await hasScreenPermission(req.user!.id, 'calculadora', 'canDelete'))) {
+      res.status(403).json({ error: 'Sem permissão para excluir esta estimativa' });
       return;
     }
 

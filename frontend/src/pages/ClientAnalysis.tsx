@@ -51,6 +51,7 @@ function dbRowToInputs(row: any): any {
     margemPercentual: Number(row.margem_percentual ?? 15),
     percentualSustentacao: Number(row.percentual_sustentacao ?? 5),
     custoMedioRPA: Number(row.custo_medio_rpa ?? 200), custoImplantacao: Number(row.custo_implantacao ?? 0), comentarios: row.comentarios ?? "",
+    margemRecorrente: Number(row.margem_recorrente ?? 0),
   };
   if (isAI) {
     return {
@@ -283,6 +284,7 @@ const ClientAnalysis = () => {
   const [sustentacaoDisplay, setSustentacaoDisplay] = useState<Record<string, string>>({});
   const [margemDisplay, setMargemDisplay] = useState<Record<string, string>>({});
   const [implantacaoDisplay, setImplantacaoDisplay] = useState<Record<string, string>>({});
+  const [margemRecorrenteDisplay, setMargemRecorrenteDisplay] = useState<Record<string, string>>({});
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
   const [sortCol, setSortCol] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -340,15 +342,19 @@ const ClientAnalysis = () => {
       const margemPercentual = margemStr !== undefined ? (Number(margemStr) || 0) : inputs.margemPercentual;
       const implantacaoStr = implantacaoDisplay[row.id];
       const custoImplantacao = implantacaoStr !== undefined ? (Number(implantacaoStr.replace(/\./g, '').replace(',', '.')) || 0) : inputs.custoImplantacao;
-      const modifiedInputs = { ...inputs, custoMedioRPA: custoRecorrente, percentualSustentacao, margemPercentual, custoImplantacao };
+      const margemRecorrenteStr = margemRecorrenteDisplay[row.id];
+      const margemRecorrente = margemRecorrenteStr !== undefined ? (Number(margemRecorrenteStr) || 0) : inputs.margemRecorrente;
+      const recorrenteComMargem = custoRecorrente * (1 + margemRecorrente / 100);
+      const modifiedInputs = { ...inputs, custoMedioRPA: recorrenteComMargem, percentualSustentacao, margemPercentual, custoImplantacao, margemRecorrente };
       const results = row.type === "ai" ? calculateAI(modifiedInputs) : calculateRPA(modifiedInputs);
       const horas = typeof results.propostaHoras === "number" ? results.propostaHoras : 0;
-      const investimentoAnual = custoRecorrente * 12;
+      const investimentoAnual = recorrenteComMargem * 12;
       const roi = investimentoAnual > 0 ? ((results.beneficiosAnuais - investimentoAnual) / investimentoAnual) * 100 : 0;
       const fteToBe = results.fteInvestido * (1 - results.percentualAutomacao);
-      return { row, inputs: modifiedInputs, results, horas, investment: investimentoAnual, roi, fteToBe, custoRecorrente, custoImplantacao };
+      const breakEvenDefault = results.beneficiosAnuais / 12;
+      return { row, inputs: modifiedInputs, results, horas, investment: investimentoAnual, roi, fteToBe, custoRecorrente, custoImplantacao, breakEvenDefault, margemRecorrente, recorrenteComMargem };
     });
-  }, [clienteEstimates, recorrenteDisplay, implantacaoDisplay]);
+  }, [clienteEstimates, recorrenteDisplay, implantacaoDisplay, margemRecorrenteDisplay]);
 
   // aggregate only selected
   const agg = useMemo(() => {
@@ -362,12 +368,15 @@ const ClientAnalysis = () => {
     const totalRetrabalho = items.reduce((s, e) => s + e.results.custoRetrabalho, 0);
     const roiTotal = totalInvestment > 0 ? ((totalAnual - totalInvestment) / totalInvestment) * 100 : 0;
     const avgPayback = items.length > 0 ? items.reduce((s, e) => s + e.results.paybackEstimado, 0) / items.length : 0;
+    const avgBreakEven = items.length > 0 ? items.reduce((s, e) => s + e.breakEvenDefault, 0) / items.length : 0;
     const totalSustentacao = items.reduce((s, e) => s + (typeof e.results.horasSustentacao === "number" ? e.results.horasSustentacao : 0), 0);
     const avgPctSustentacao = items.length > 0 ? items.reduce((s, e) => s + e.inputs.percentualSustentacao, 0) / items.length : 0;
     const avgMargem = items.length > 0 ? items.reduce((s, e) => s + e.inputs.margemPercentual, 0) / items.length : 0;
     const totalImplantacao = items.reduce((s, e) => s + e.custoImplantacao, 0);
     const totalRecorrente = items.reduce((s, e) => s + e.custoRecorrente, 0);
-    return { totalHoras, totalInvestment, totalAnual, totalMensal, totalFteAsIs, totalFteToBe, totalRetrabalho, roiTotal, avgPayback, totalSustentacao, avgPctSustentacao, avgMargem, totalImplantacao, totalRecorrente, count: items.length };
+    const avgMargemRecorrente = items.length > 0 ? items.reduce((s, e) => s + e.margemRecorrente, 0) / items.length : 0;
+    const totalRecorrenteComMargem = items.reduce((s, e) => s + e.recorrenteComMargem, 0);
+    return { totalHoras, totalInvestment, totalAnual, totalMensal, totalFteAsIs, totalFteToBe, totalRetrabalho, roiTotal, avgPayback, avgBreakEven, totalSustentacao, avgPctSustentacao, avgMargem, totalImplantacao, totalRecorrente, avgMargemRecorrente, totalRecorrenteComMargem, count: items.length };
   }, [enriched, selected]);
 
   // scatter chart data
@@ -401,10 +410,13 @@ const ClientAnalysis = () => {
         case "tipo":        av = a.row.type ?? ""; bv = b.row.type ?? ""; break;
         case "horas":       av = a.horas; bv = b.horas; break;
         case "recorrente":  av = a.custoRecorrente; bv = b.custoRecorrente; break;
+        case "margemrecorrente": av = a.margemRecorrente; bv = b.margemRecorrente; break;
+        case "recorrentecommargem": av = a.recorrenteComMargem; bv = b.recorrenteComMargem; break;
         case "anual":       av = a.investment; bv = b.investment; break;
         case "retorno":     av = a.results.beneficiosAnuais; bv = b.results.beneficiosAnuais; break;
         case "roi":         av = a.roi; bv = b.roi; break;
         case "payback":     av = a.results.paybackEstimado; bv = b.results.paybackEstimado; break;
+        case "breakeven":   av = a.breakEvenDefault; bv = b.breakEvenDefault; break;
         case "fteasis":       av = a.results.fteInvestido; bv = b.results.fteInvestido; break;
         case "ftetobe":       av = a.fteToBe; bv = b.fteToBe; break;
         case "retrabalho":    av = a.results.custoRetrabalho; bv = b.results.custoRetrabalho; break;
@@ -467,6 +479,22 @@ const ClientAnalysis = () => {
         prev.map((e) => e.id === id ? { ...e, custo_medio_rpa: inputs.custoMedioRPA } : e)
       );
       toast({ title: "Salvo", description: "Valor recorrente atualizado com sucesso." });
+    } catch (err: any) {
+      toast({ title: "Erro ao salvar", description: err.message ?? "Não foi possível salvar.", variant: "destructive" });
+    } finally {
+      setSavingIds((prev) => { const s = new Set(prev); s.delete(id); return s; });
+    }
+  };
+
+  const handleMargemRecorrenteSave = async (row: any, inputs: any) => {
+    const id = row.id;
+    setSavingIds((prev) => new Set(prev).add(id));
+    try {
+      await apiUpdateEstimate(id, { ...inputs, type: row.type });
+      setAllEstimates((prev) =>
+        prev.map((e) => e.id === id ? { ...e, margem_recorrente: inputs.margemRecorrente } : e)
+      );
+      toast({ title: "Salvo", description: "Margem recorrente (%) atualizada." });
     } catch (err: any) {
       toast({ title: "Erro ao salvar", description: err.message ?? "Não foi possível salvar.", variant: "destructive" });
     } finally {
@@ -644,7 +672,7 @@ const ClientAnalysis = () => {
                   <StatCard
                     icon={<TrendingUp className="w-4 h-4" />}
                     label="Retorno em 3 anos"
-                    value={fmtR(agg.totalAnual * 3 - agg.totalInvestment)}
+                    value={fmtR(agg.totalAnual * 3)}
                     sub="Benefícios - Investimento"
                   />
                 </div>
@@ -719,10 +747,13 @@ const ClientAnalysis = () => {
                             { key: "pctsustentacao",label: "% Sustentação",      align: "right" },
                             { key: "margem",        label: "Margem (%)",         align: "right" },
                             { key: "recorrente",    label: "Val. Recorrente/Mês",align: "right" },
+                            { key: "margemrecorrente", label: "Margem recorrente (%)", align: "right" },
+                            { key: "recorrentecommargem", label: "Recorrente com margem", align: "right" },
                             { key: "anual",         label: "Recorrência Anual",  align: "right" },
                             { key: "retorno",       label: "Retorno Anual",      align: "right" },
                             { key: "roi",           label: "ROI %",              align: "right" },
                             { key: "payback",       label: "Payback",            align: "right" },
+                            { key: "breakeven",     label: "Break Even",         align: "right" },
                             { key: "fteasis",       label: "FTE As Is",          align: "right" },
                             { key: "ftetobe",       label: "FTE To Be",          align: "right" },
                             { key: "retrabalho",    label: "Retrabalho",         align: "right" },
@@ -746,7 +777,7 @@ const ClientAnalysis = () => {
                         </tr>
                       </thead>
                       <tbody>
-                        {sortedEnriched.map(({ row, inputs, results, horas, investment, roi, fteToBe, custoRecorrente }) => {
+                        {sortedEnriched.map(({ row, inputs, results, horas, investment, roi, fteToBe, custoRecorrente, breakEvenDefault, margemRecorrente, recorrenteComMargem }) => {
                           const isSelected = selected.has(row.id);
                           const isSaving = savingIds.has(row.id);
                           const isOwner = row.created_by === user?.id || isAdmin;
@@ -822,6 +853,26 @@ const ClientAnalysis = () => {
                                   />
                                 </div>
                               </td>
+                              <td className="py-2 pr-4 text-right">
+                                <div className="flex items-center justify-end gap-1">
+                                  {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    step={0.1}
+                                    disabled={!isOwner || isSaving}
+                                    value={margemRecorrenteDisplay[row.id] ?? String(inputs.margemRecorrente)}
+                                    onChange={(e) => setMargemRecorrenteDisplay((prev) => ({ ...prev, [row.id]: e.target.value }))}
+                                    onBlur={() => handleMargemRecorrenteSave(row, inputs)}
+                                    title={isOwner ? "Editar margem recorrente (%)" : "Apenas o criador pode editar"}
+                                    className={`w-16 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
+                                  />
+                                  <span className="text-[10px]">%</span>
+                                </div>
+                              </td>
+                              <td className="py-2 pr-4 text-right" title="Recorrente com margem = Val. Recorrente/Mês × (1 + Margem recorrente)">
+                                {fmtR(recorrenteComMargem)}
+                              </td>
                               <td className="py-2 pr-4 text-right">{fmtR(investment)}</td>
                               <td className="py-2 pr-4 text-right text-green-400">{fmtR(results.beneficiosAnuais)}</td>
                               <td className="py-2 pr-4 text-right font-semibold" style={{ color: paybackColor(results.paybackEstimado) }}>
@@ -831,6 +882,9 @@ const ClientAnalysis = () => {
                                 <span className="font-semibold" style={{ color: paybackColor(results.paybackEstimado) }}>
                                   {results.paybackEstimado.toFixed(1)}m
                                 </span>
+                              </td>
+                              <td className="py-2 pr-4 text-right" title="Break Even estimado (calculado automaticamente)">
+                                {fmtR(breakEvenDefault)}
                               </td>
                               <td className="py-2 pr-4 text-right">{results.fteInvestido.toFixed(2)}</td>
                               <td className="py-2 pr-4 text-right">{fteToBe.toFixed(2)}</td>
@@ -872,10 +926,13 @@ const ClientAnalysis = () => {
                           <td className="py-2 pr-4 text-right text-muted-foreground">{agg.avgPctSustentacao.toFixed(1)}% <span className="text-[10px] font-normal">(média)</span></td>
                           <td className="py-2 pr-4 text-right text-muted-foreground">{agg.avgMargem.toFixed(1)}% <span className="text-[10px] font-normal">(média)</span></td>
                           <td className="py-2 pr-4 text-right">{fmtR(agg.totalRecorrente)}</td>
+                          <td className="py-2 pr-4 text-right text-muted-foreground">{agg.avgMargemRecorrente.toFixed(1)}% <span className="text-[10px] font-normal">(média)</span></td>
+                          <td className="py-2 pr-4 text-right">{fmtR(agg.totalRecorrenteComMargem)}</td>
                           <td className="py-2 pr-4 text-right">{fmtR(agg.totalInvestment)}</td>
                           <td className="py-2 pr-4 text-right text-green-400">{fmtR(agg.totalAnual)}</td>
                           <td className="py-2 pr-4 text-right" style={{ color: paybackColor(agg.avgPayback) }}>{fmtPct(agg.roiTotal)}</td>
                           <td className="py-2 pr-4 text-right">{agg.avgPayback.toFixed(1)}m</td>
+                          <td className="py-2 pr-4 text-right text-muted-foreground">{fmtR(agg.avgBreakEven)} <span className="text-[10px] font-normal">(média)</span></td>
                           <td className="py-2 pr-4 text-right">{agg.totalFteAsIs.toFixed(2)}</td>
                           <td className="py-2 pr-4 text-right">{agg.totalFteToBe.toFixed(2)}</td>
                           <td className="py-2 pr-4 text-right">{fmtR(agg.totalRetrabalho)}</td>
