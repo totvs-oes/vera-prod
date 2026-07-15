@@ -15,7 +15,6 @@ import clientsRoutes from './routes/clients';
 import clientCommentsRoutes from './routes/clientComments';
 import usersRoutes from './routes/users';
 import rolesRoutes from './routes/roles';
-import { runMigrations } from './migrate';
 dotenv.config();
 
 const app = express();
@@ -66,9 +65,7 @@ app.get('*', (req, res) => {
 // Sobe servidor local apenas fora do Vercel
 if (process.env.VERCEL !== '1') {
   const PORT = process.env.PORT || 3001;
-  runMigrations()
-    .then(() => app.listen(PORT, () => console.log(`Servidor rodando na porta ${PORT}`)))
-    .catch(err => { console.error('Migration failed:', err); process.exit(1); });
+  app.listen(PORT, () => console.log(`Servidor rodando na porta ${PORT}`));
 }
 
 export default app;
