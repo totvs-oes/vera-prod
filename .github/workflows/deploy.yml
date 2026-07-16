@@ -17,7 +17,7 @@ jobs:
           port: 22
           script: |
             cd /home/${{ secrets.SSH_USER }}/apps/VERA/fast-assessment
-            git pull origin develop
+            git pull
             git checkout develop
             docker-compose down
 
