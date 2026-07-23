@@ -518,6 +518,21 @@ export async function apiGetAllMeetingHistory(): Promise<MeetingEvent[]> {
   return res.json();
 }
 
+export interface MovedHistoryEntry {
+  cardId: string;
+  oldValue: string;
+  newValue: string;
+  createdAt: string;
+}
+
+export async function apiGetPipelineMovedHistory(): Promise<MovedHistoryEntry[]> {
+  const res = await fetch(apiUrl('/api/pipeline/history/moved'), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao buscar histórico de movimentação');
+  return res.json();
+}
+
 export async function apiDeletePipelineHistory(historyId: string): Promise<void> {
   const res = await fetch(apiUrl(`/api/pipeline/history/${historyId}`), {
     method: 'DELETE',

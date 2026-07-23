@@ -22,54 +22,11 @@ import { apiGetEstimates, apiUpdateEstimate, apiGetClientComments, apiAddClientC
 import { exportAIBatchToCSV } from "@/lib/export-utils";
 import { calculateRPA, FREQUENCIA_OPTIONS } from "@/lib/rpa-calculator";
 import { calculateAI, AIInputs, AIResults } from "@/lib/ai-calculator";
+import { dbRowToInputs } from "@/lib/estimate-metrics";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/hooks/use-toast";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
-
-function dbRowToInputs(row: any): any {
-  const isAI = row.type === "ai";
-  const base = {
-    cliente: row.cliente ?? "", area: row.area ?? "", responsavel: row.responsavel ?? "",
-    sistemasUtilizados: row.sistemas_utilizados ?? "", passoAPasso: row.passo_a_passo ?? "",
-    linkEspecificacao: row.link_especificacao ?? "", entradaDados: row.entrada_dados ?? "",
-    frequencia: row.frequencia ?? "",
-    volumeTransacoes: Number(row.volume_transacoes ?? 0),
-    tempoMedioTransacao: Number(row.tempo_medio_transacao ?? 0),
-    qtdColaboradores: Number(row.qtd_colaboradores ?? 0),
-    custoTotalMensal: Number(row.custo_total_mensal ?? 0),
-    cargaHorariaDiaria: Number(row.carga_horaria_diaria ?? 0),
-    mediaDiasMes: Number(row.media_dias_mes ?? 0),
-    mediaErrosHumanos: Number(row.media_erros_humanos ?? 0),
-    qtdEtapas: row.qtd_etapas ?? "", dificuldadeDecisoes: row.dificuldade_decisoes ?? "",
-    mediaCasosIncompletos: Number(row.media_casos_incompletos ?? 0),
-    qtdAplicacoes: row.qtd_aplicacoes ?? "",
-    percentualDigital: Number(row.percentual_digital ?? 0),
-    dadosEscaneados: row.dados_escaneados ?? "",
-    documentacao: Number(row.documentacao ?? 0), homologacao: Number(row.homologacao ?? 0),
-    operacaoAssistida: Number(row.operacao_assistida ?? 0), acrescimoHoras: Number(row.acrescimo_horas ?? 0),
-    margemPercentual: Number(row.margem_percentual ?? 15),
-    percentualSustentacao: Number(row.percentual_sustentacao ?? 5),
-    custoMedioRPA: Number(row.custo_medio_rpa ?? 200), custoImplantacao: Number(row.custo_implantacao ?? 0), comentarios: row.comentarios ?? "",
-    margemRecorrente: Number(row.margem_recorrente ?? 0),
-  };
-  if (isAI) {
-    return {
-      ...base, nomeAgente: row.nome ?? "", padraoERP: row.padrao_erp ?? "",
-      nivelRaciocinio: row.nivel_raciocinio ?? "", estabilidadeProcesso: row.estabilidade_processo ?? "",
-      estabilidadeSistemas: row.estabilidade_sistemas ?? "", autenticacaoAvancada: row.autenticacao_avancada ?? "",
-      aprendizadoContinuo: row.aprendizado_continuo ?? "", apisIntegrados: row.apis_integrados ?? "",
-      percentualNaoEstruturado: row.percentual_nao_estruturado ?? "",
-    };
-  }
-  return {
-    ...base, nomeAutomacao: row.nome ?? "", decisaoRegras: row.decisao_regras ?? "",
-    mudancaProcesso: row.mudanca_processo ?? "", mudancaSistema: row.mudanca_sistema ?? "",
-    captcha: row.captcha ?? "", picosProcesso: row.picos_processo ?? "",
-    citrixVDI: row.citrix_vdi ?? "", tiposAcoes: row.tipos_acoes ?? [],
-    percentualEstruturado: row.percentual_estruturado ?? "",
-  };
-}
 
 function paybackColor(months: number): string {
   if (months < 12) return "#22c55e";

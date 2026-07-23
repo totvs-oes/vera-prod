@@ -515,4 +515,20 @@ router.get('/history/meetings', async (req: AuthRequest, res: Response): Promise
   }));
 });
 
+// ── bulk "moved" history (for stage aging calculations) ───────────────────────
+router.get('/history/moved', async (_req: AuthRequest, res: Response): Promise<void> => {
+  const result = await pool.query(
+    `SELECT card_id, old_value, new_value, created_at
+     FROM pipeline_history
+     WHERE action = 'moved'
+     ORDER BY card_id, created_at ASC`
+  );
+  res.json(result.rows.map(r => ({
+    cardId: r.card_id,
+    oldValue: r.old_value,
+    newValue: r.new_value,
+    createdAt: r.created_at,
+  })));
+});
+
 export default router;
