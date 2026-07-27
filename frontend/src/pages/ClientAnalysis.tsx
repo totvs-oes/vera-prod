@@ -395,11 +395,14 @@ const ClientAnalysis = () => {
     exportAIBatchToCSV(items, `${selectedCliente || "Cliente"} - Dimensionamento Esforço LYNN.csv`);
   };
 
-  const handleSustentacaoSave = async (row: any, inputs: any) => {
+  // `inputs.custoMedioRPA` vem do `enriched` já com a margem aplicada (recorrenteComMargem).
+  // Pra salvar, sempre usamos `custoRecorrente` (o valor bruto de Val. Recorrente/Mês) no
+  // lugar, senão qualquer save nessa linha sobrescreve custo_medio_rpa com o valor com margem.
+  const handleSustentacaoSave = async (row: any, inputs: any, custoRecorrente: number) => {
     const id = row.id;
     setSavingIds((prev) => new Set(prev).add(id));
     try {
-      await apiUpdateEstimate(id, { ...inputs, type: row.type });
+      await apiUpdateEstimate(id, { ...inputs, custoMedioRPA: custoRecorrente, type: row.type });
       setAllEstimates((prev) =>
         prev.map((e) => e.id === id ? { ...e, percentual_sustentacao: inputs.percentualSustentacao } : e)
       );
@@ -411,11 +414,11 @@ const ClientAnalysis = () => {
     }
   };
 
-  const handleMargemSave = async (row: any, inputs: any) => {
+  const handleMargemSave = async (row: any, inputs: any, custoRecorrente: number) => {
     const id = row.id;
     setSavingIds((prev) => new Set(prev).add(id));
     try {
-      await apiUpdateEstimate(id, { ...inputs, type: row.type });
+      await apiUpdateEstimate(id, { ...inputs, custoMedioRPA: custoRecorrente, type: row.type });
       setAllEstimates((prev) =>
         prev.map((e) => e.id === id ? { ...e, margem_percentual: inputs.margemPercentual } : e)
       );
@@ -427,13 +430,13 @@ const ClientAnalysis = () => {
     }
   };
 
-  const handleRecorrenteSave = async (row: any, inputs: any) => {
+  const handleRecorrenteSave = async (row: any, inputs: any, custoRecorrente: number) => {
     const id = row.id;
     setSavingIds((prev) => new Set(prev).add(id));
     try {
-      await apiUpdateEstimate(id, { ...inputs, type: row.type });
+      await apiUpdateEstimate(id, { ...inputs, custoMedioRPA: custoRecorrente, type: row.type });
       setAllEstimates((prev) =>
-        prev.map((e) => e.id === id ? { ...e, custo_medio_rpa: inputs.custoMedioRPA } : e)
+        prev.map((e) => e.id === id ? { ...e, custo_medio_rpa: custoRecorrente } : e)
       );
       toast({ title: "Salvo", description: "Valor recorrente atualizado com sucesso." });
     } catch (err: any) {
@@ -443,11 +446,11 @@ const ClientAnalysis = () => {
     }
   };
 
-  const handleMargemRecorrenteSave = async (row: any, inputs: any) => {
+  const handleMargemRecorrenteSave = async (row: any, inputs: any, custoRecorrente: number) => {
     const id = row.id;
     setSavingIds((prev) => new Set(prev).add(id));
     try {
-      await apiUpdateEstimate(id, { ...inputs, type: row.type });
+      await apiUpdateEstimate(id, { ...inputs, custoMedioRPA: custoRecorrente, type: row.type });
       setAllEstimates((prev) =>
         prev.map((e) => e.id === id ? { ...e, margem_recorrente: inputs.margemRecorrente } : e)
       );
@@ -459,11 +462,11 @@ const ClientAnalysis = () => {
     }
   };
 
-  const handleImplantacaoSave = async (row: any, inputs: any) => {
+  const handleImplantacaoSave = async (row: any, inputs: any, custoRecorrente: number) => {
     const id = row.id;
     setSavingIds((prev) => new Set(prev).add(id));
     try {
-      await apiUpdateEstimate(id, { ...inputs, type: row.type });
+      await apiUpdateEstimate(id, { ...inputs, custoMedioRPA: custoRecorrente, type: row.type });
       setAllEstimates((prev) =>
         prev.map((e) => e.id === id ? { ...e, custo_implantacao: inputs.custoImplantacao } : e)
       );
@@ -769,7 +772,7 @@ const ClientAnalysis = () => {
                                     disabled={!isOwner || isSaving}
                                     value={sustentacaoDisplay[row.id] ?? String(inputs.percentualSustentacao)}
                                     onChange={(e) => setSustentacaoDisplay((prev) => ({ ...prev, [row.id]: e.target.value }))}
-                                    onBlur={() => handleSustentacaoSave(row, inputs)}
+                                    onBlur={() => handleSustentacaoSave(row, inputs, custoRecorrente)}
                                     title={isOwner ? "Editar % de sustentação" : "Apenas o criador pode editar"}
                                     className={`w-16 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
                                   />
@@ -786,7 +789,7 @@ const ClientAnalysis = () => {
                                     disabled={!isOwner || isSaving}
                                     value={margemDisplay[row.id] ?? String(inputs.margemPercentual)}
                                     onChange={(e) => setMargemDisplay((prev) => ({ ...prev, [row.id]: e.target.value }))}
-                                    onBlur={() => handleMargemSave(row, inputs)}
+                                    onBlur={() => handleMargemSave(row, inputs, custoRecorrente)}
                                     title={isOwner ? "Editar margem (%)" : "Apenas o criador pode editar"}
                                     className={`w-16 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
                                   />
@@ -804,7 +807,7 @@ const ClientAnalysis = () => {
                                     onChange={(e) =>
                                       setRecorrenteDisplay((prev) => ({ ...prev, [row.id]: e.target.value }))
                                     }
-                                    onBlur={() => handleRecorrenteSave(row, inputs)}
+                                    onBlur={() => handleRecorrenteSave(row, inputs, custoRecorrente)}
                                     title={isOwner ? "Editar valor recorrente mensal" : "Apenas o criador pode editar"}
                                     className={`w-28 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
                                   />
@@ -820,7 +823,7 @@ const ClientAnalysis = () => {
                                     disabled={!isOwner || isSaving}
                                     value={margemRecorrenteDisplay[row.id] ?? String(inputs.margemRecorrente)}
                                     onChange={(e) => setMargemRecorrenteDisplay((prev) => ({ ...prev, [row.id]: e.target.value }))}
-                                    onBlur={() => handleMargemRecorrenteSave(row, inputs)}
+                                    onBlur={() => handleMargemRecorrenteSave(row, inputs, custoRecorrente)}
                                     title={isOwner ? "Editar margem recorrente (%)" : "Apenas o criador pode editar"}
                                     className={`w-16 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
                                   />
@@ -860,7 +863,7 @@ const ClientAnalysis = () => {
                                       const num = raw ? Number(raw) / 100 : 0;
                                       setImplantacaoDisplay((prev) => ({ ...prev, [row.id]: num > 0 ? num.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '' }));
                                     }}
-                                    onBlur={() => handleImplantacaoSave(row, inputs)}
+                                    onBlur={() => handleImplantacaoSave(row, inputs, custoRecorrente)}
                                     title={isOwner ? "Editar custo de implantação" : "Apenas o criador pode editar"}
                                     placeholder="0,00"
                                     className={`w-28 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
