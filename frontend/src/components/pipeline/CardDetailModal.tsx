@@ -1261,7 +1261,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                         acrescimoHoras: Number(est.acrescimo_horas ?? 0),
                         margemPercentual: Number(est.margem_percentual ?? 15),
                         percentualSustentacao: Number(est.percentual_sustentacao ?? 5),
-                        custoMedioRPA: Number(est.custo_medio_rpa ?? 200),
+                        custoMedioRPA: Number(est.custo_medio_rpa ?? 0),
                         custoImplantacao: Number(est.custo_implantacao ?? 0),
                         comentarios: est.comentarios ?? '',
                         // RPA specific

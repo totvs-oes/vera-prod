@@ -115,9 +115,9 @@ const Index = () => {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="rpa">
-                      <span className="flex items-center gap-2">
+                      <span className="flex items-center gap-2 hidden" >
                         <Bot className="w-4 h-4" />
-                        RPA
+                        RPA - (Descontinuado)
                       </span>
                     </SelectItem>
                     <SelectItem value="ai">

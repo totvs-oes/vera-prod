@@ -26,7 +26,7 @@ export function dbRowToInputs(row: any): any {
     operacaoAssistida: Number(row.operacao_assistida ?? 0), acrescimoHoras: Number(row.acrescimo_horas ?? 0),
     margemPercentual: Number(row.margem_percentual ?? 15),
     percentualSustentacao: Number(row.percentual_sustentacao ?? 5),
-    custoMedioRPA: Number(row.custo_medio_rpa ?? 200), custoImplantacao: Number(row.custo_implantacao ?? 0), comentarios: row.comentarios ?? "",
+    custoMedioRPA: Number(row.custo_medio_rpa ?? 0), custoImplantacao: Number(row.custo_implantacao ?? 0), comentarios: row.comentarios ?? "",
     margemRecorrente: Number(row.margem_recorrente ?? 0),
   };
   if (isAI) {
@@ -50,7 +50,7 @@ export function dbRowToInputs(row: any): any {
 // Valor recorrente de UMA estimativa — soma direta do campo salvo, sem
 // aplicar margem e sem passar pela calculadora.
 export function estimateRecorrenteComMargem(row: any): number {
-  return Number(row.custo_medio_rpa ?? 200);
+  return Number(row.custo_medio_rpa ?? 0);
 }
 
 export interface EnrichedEstimate {
@@ -106,7 +106,7 @@ export function aggregateClientEstimates(rows: any[]): ClientEstimateAggregate {
   const items = rows.map(enrichEstimateRow);
   const totalInvestment = items.reduce((s, e) => s + e.investimentoAnual, 0);
   const retornoAnualSum = items.reduce((s, e) => s + e.retornoAnual, 0);
-  const roiAvg = totalInvestment > 0
+  const roiAvg = totalInvestment > 0 && retornoAnualSum > 0
     ? ((retornoAnualSum - totalInvestment) / totalInvestment) * 100
     : 0;
   const paybackAvg = items.length > 0
@@ -114,5 +114,6 @@ export function aggregateClientEstimates(rows: any[]): ClientEstimateAggregate {
     : 0;
   const fteAsIsSum = items.reduce((s, e) => s + e.fteAsIs, 0);
   const fteToBeSum = items.reduce((s, e) => s + e.fteToBe, 0);
+
   return { recorrenteComMargemSum, roiAvg, retornoAnualSum, paybackAvg, fteAsIsSum, fteToBeSum, count: items.length, cliente: rows[0]?.cliente };
 }
