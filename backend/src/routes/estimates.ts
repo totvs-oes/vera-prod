@@ -270,6 +270,41 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
   }
 });
 
+// Ativar/desativar estimativa (criador, admin, ou papel com permissão de editar)
+router.patch('/:id/ativo', async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { ativo } = req.body;
+
+    if (typeof ativo !== 'boolean') {
+      res.status(400).json({ error: 'Campo "ativo" deve ser booleano' });
+      return;
+    }
+
+    const existing = await pool.query('SELECT created_by FROM estimates WHERE id = $1', [id]);
+    if (existing.rows.length === 0) {
+      res.status(404).json({ error: 'Estimativa não encontrada' });
+      return;
+    }
+    const isOwner = existing.rows[0].created_by === req.user!.id;
+    const isAdmin = req.user!.role === 'admin';
+    if (!isOwner && !isAdmin && !(await hasScreenPermission(req.user!.id, 'calculadora', 'canEdit'))) {
+      res.status(403).json({ error: 'Sem permissão para editar esta estimativa' });
+      return;
+    }
+
+    const result = await pool.query(
+      'UPDATE estimates SET ativo = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
+      [ativo, id]
+    );
+
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error('[estimates:patch-ativo]', err);
+    res.status(500).json({ error: 'Erro interno do servidor' });
+  }
+});
+
 // Deletar estimativa (criador, admin, ou papel com permissão de excluir)
 router.delete('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
   try {

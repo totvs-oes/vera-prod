@@ -51,8 +51,8 @@ const Login = () => {
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center space-y-3">
           <div className="inline-flex flex-col items-center justify-center gap-1 mb-2">
-            <span className="text-4xl font-black tracking-tight text-primary leading-none">TOTVS</span>
-            <span className="text-xs font-medium text-muted-foreground tracking-widest uppercase">Dev Joy Meter</span>
+            <span className="text-4xl font-black tracking-tight text-primary leading-none">V.E.R.A</span>
+            <span className="text-xs font-medium text-muted-foreground tracking-widest uppercase">Value Engineering & Return Analysis</span>
           </div>
           <p className="text-muted-foreground text-sm">
             Entre com sua conta para continuar

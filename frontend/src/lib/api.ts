@@ -66,6 +66,21 @@ export async function apiGetClientEstimates(clientId: string): Promise<any[]> {
   return res.json();
 }
 
+export async function apiSetEstimateAtivo(id: string, ativo: boolean): Promise<void> {
+  const res = await fetch(apiUrl(`/api/estimates/${id}/ativo`), {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${getToken()}`,
+    },
+    body: JSON.stringify({ ativo }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao atualizar status da estimativa');
+  }
+}
+
 export async function apiDeleteEstimate(id: string): Promise<void> {
   const res = await fetch(apiUrl(`/api/estimates/${id}`), {
     method: 'DELETE',
@@ -116,46 +131,65 @@ const CHUNK_SIZE = 3 * 1024 * 1024; // 3 MB in chars (base64 chars ≈ bytes)
 
 async function uploadInChunks(
   endpoint: string,
-  name: string,
+  extraFields: Record<string, unknown>,
   base64: string,
   onProgress?: (pct: number) => void,
-): Promise<void> {
+): Promise<any> {
   const sessionId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const totalChunks = Math.ceil(base64.length / CHUNK_SIZE);
+  let lastResponse: any = null;
 
   for (let i = 0; i < totalChunks; i++) {
     const data = base64.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
     const res = await fetch(apiUrl(endpoint), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
-      body: JSON.stringify({ sessionId, chunkIndex: i, totalChunks, name, data }),
+      body: JSON.stringify({ sessionId, chunkIndex: i, totalChunks, data, ...extraFields }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error ?? 'Erro ao enviar chunk');
     }
+    lastResponse = await res.json();
     onProgress?.(Math.round(((i + 1) / totalChunks) * 100));
   }
+  return lastResponse;
 }
 
-// ── Word Template ─────────────────────────────────────────────────────────────
+// ── Word Templates (múltiplos, nomeados pelo usuário) ────────────────────────
 
-export async function apiGetWordTemplate(): Promise<{ name: string; base64: string; size: number; uploadedAt: string | null; uploadedBy: string | null } | null> {
-  const res = await fetch(apiUrl('/api/settings/template/word'), {
+export interface WordTemplateInfo {
+  id: number;
+  name: string;
+  fileName: string;
+  size: number;
+  uploadedAt: string | null;
+  uploadedBy: string | null;
+}
+
+export async function apiListWordTemplates(): Promise<WordTemplateInfo[]> {
+  const res = await fetch(apiUrl('/api/settings/templates/word'), {
     headers: { Authorization: `Bearer ${getToken()}` },
   });
-  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('Erro ao buscar templates');
+  return res.json();
+}
+
+export async function apiGetWordTemplate(id: number): Promise<{ id: number; name: string; fileName: string; base64: string; uploadedAt: string | null; uploadedBy: string | null }> {
+  const res = await fetch(apiUrl(`/api/settings/templates/word/${id}`), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
   if (!res.ok) throw new Error('Erro ao buscar template');
-  const data = await res.json();
-  return { ...data, size: Math.round((data.base64.length * 3) / 4) };
+  return res.json();
 }
 
-export async function apiUploadWordTemplate(name: string, base64: string, onProgress?: (pct: number) => void): Promise<void> {
-  await uploadInChunks('/api/settings/template/word/chunk', name, base64, onProgress);
+export async function apiUploadWordTemplate(name: string, fileName: string, base64: string, onProgress?: (pct: number) => void): Promise<{ id: number }> {
+  const result = await uploadInChunks('/api/settings/templates/word/chunk', { name, fileName }, base64, onProgress);
+  return { id: result.id };
 }
 
-export async function apiDeleteWordTemplate(): Promise<void> {
-  const res = await fetch(apiUrl('/api/settings/template/word'), {
+export async function apiDeleteWordTemplate(id: number): Promise<void> {
+  const res = await fetch(apiUrl(`/api/settings/templates/word/${id}`), {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${getToken()}` },
   });
@@ -175,7 +209,7 @@ export async function apiGetPPTXTemplate(): Promise<{ name: string; base64: stri
 }
 
 export async function apiUploadPPTXTemplate(name: string, base64: string, onProgress?: (pct: number) => void): Promise<void> {
-  await uploadInChunks('/api/settings/template/pptx/chunk', name, base64, onProgress);
+  await uploadInChunks('/api/settings/template/pptx/chunk', { name }, base64, onProgress);
 }
 
 export async function apiDeletePPTXTemplate(): Promise<void> {

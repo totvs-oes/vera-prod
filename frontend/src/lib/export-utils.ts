@@ -107,7 +107,7 @@ export function exportToCSV(inputs: RPAInputs, results: RPAResults) {
 const AI_HEADERS = [
   "Link da Especificação Funcional",
   "Área / Departamento",
-  "Responsável Pelo Levantamento - TOTVS",
+  "Responsável Pelo Levantamento - V.E.R.A",
   "Nome do Agente",
   "Padrão do ERP?",
   "Sistemas Utilizados",

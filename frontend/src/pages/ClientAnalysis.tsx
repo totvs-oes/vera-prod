@@ -3,7 +3,18 @@ import {
   Building2, TrendingUp, Clock, DollarSign, Users, AlertTriangle,
   BarChart3, CheckSquare, Square, ChevronDown, Info, Loader2, Download,
   ArrowUpDown, ArrowUp, ArrowDown, MessageSquare, Send, Trash2,
+  GripVertical, RotateCcw, Columns3,
 } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
+  DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
+import {
+  DndContext, closestCenter, PointerSensor, useSensor, useSensors,
+  DragEndEvent,
+} from "@dnd-kit/core";
+import { SortableContext, horizontalListSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -12,12 +23,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import {
   Collapsible, CollapsibleContent, CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import AppLayout from "@/components/AppLayout";
+import { ClientComboboxField } from "@/components/ClientComboboxField";
 import { apiGetEstimates, apiUpdateEstimate, apiGetClientComments, apiAddClientComment, apiDeleteClientComment, ClientComment } from "@/lib/api";
 import { exportAIBatchToCSV } from "@/lib/export-utils";
 import { calculateRPA, FREQUENCIA_OPTIONS } from "@/lib/rpa-calculator";
@@ -50,23 +59,100 @@ function fmtPct(n: number) {
   return `${n.toFixed(1)}%`;
 }
 
+// ── detail table: reorderable columns ────────────────────────────────────────
+// "Nome" fica fixo (sticky) como primeira coluna; as demais podem ser arrastadas.
+
+const DETAIL_COLUMN_DEFS: { key: string; label: string; align: "left" | "right" }[] = [
+  { key: "tipo",                label: "Tipo",                         align: "left"  },
+  { key: "frequencia",          label: "Frequência",                   align: "left"  },
+  { key: "volume",              label: "Volume de Transações",         align: "right" },
+  { key: "tempoMedio",          label: "Tempo Médio/Transação (min)",  align: "right" },
+  { key: "horas",               label: "Horas",                        align: "right" },
+  { key: "sustentacao",         label: "Hrs Sustentação",              align: "right" },
+  { key: "pctsustentacao",      label: "% Sustentação",                align: "right" },
+  { key: "margem",              label: "Margem (%)",                   align: "right" },
+  { key: "recorrente",          label: "Val. Recorrente/Mês",          align: "right" },
+  { key: "margemrecorrente",    label: "Margem recorrente (%)",        align: "right" },
+  { key: "recorrentecommargem", label: "Recorrente com margem",        align: "right" },
+  { key: "anual",               label: "Recorrência Anual",            align: "right" },
+  { key: "retorno",             label: "Retorno Anual",                align: "right" },
+  { key: "roi",                 label: "ROI %",                        align: "right" },
+  { key: "payback",             label: "Payback",                      align: "right" },
+  { key: "breakeven",           label: "Break Even",                   align: "right" },
+  { key: "fteasis",             label: "FTE As Is",                    align: "right" },
+  { key: "ftetobe",             label: "FTE To Be",                    align: "right" },
+  { key: "retrabalho",          label: "Retrabalho",                   align: "right" },
+  { key: "implantacao",         label: "Custo Implantação",            align: "right" },
+];
+
+const DEFAULT_DETAIL_COLUMN_ORDER = DETAIL_COLUMN_DEFS.map((c) => c.key);
+const DETAIL_COLUMN_ORDER_STORAGE_KEY = "client-analysis-detail-column-order";
+const DETAIL_HIDDEN_COLUMNS_STORAGE_KEY = "client-analysis-detail-hidden-columns";
+
+function SortableColumnHeader({ id, label, align, sortCol, sortDir, onSort }: {
+  id: string; label: string; align: "left" | "right";
+  sortCol: string | null; sortDir: "asc" | "desc"; onSort: (key: string) => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1 };
+  const Icon = sortCol === id ? (sortDir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
+
+  return (
+    <th ref={setNodeRef} style={style} className={`py-2 pr-4 text-${align} select-none whitespace-nowrap`}>
+      <span className="inline-flex items-center gap-1">
+        <button
+          type="button"
+          {...attributes}
+          {...listeners}
+          className="cursor-grab active:cursor-grabbing touch-none text-muted-foreground/40 hover:text-muted-foreground transition-colors shrink-0"
+          title="Arrastar para reordenar"
+        >
+          <GripVertical className="w-3 h-3" />
+        </button>
+        <span
+          onClick={() => onSort(id)}
+          className="inline-flex items-center gap-1 cursor-pointer hover:text-foreground transition-colors"
+        >
+          {align === "right" && <Icon className="w-3 h-3 shrink-0" />}
+          {label}
+          {align === "left" && <Icon className="w-3 h-3 shrink-0" />}
+        </span>
+      </span>
+    </th>
+  );
+}
+
 // ── custom scatter dot with label ────────────────────────────────────────────
 
 const CustomDot = (props: any) => {
-  const { cx, cy, payload } = props;
+  const { cx, cy, payload, data, selectedIdx } = props;
+  const idx = Array.isArray(data) ? data.indexOf(payload) : -1;
+  const isSelected = selectedIdx != null && selectedIdx === idx;
+  const isDimmed = selectedIdx != null && !isSelected;
   return (
     <g>
-      <circle cx={cx} cy={cy} r={payload.r} fill={payload.color} fillOpacity={0.85} stroke="#fff" strokeWidth={1.5} />
-      <text x={cx} y={cy - payload.r - 4} textAnchor="middle" fill="#e2e8f0" fontSize={10} fontFamily="sans-serif">
-        {payload.label.length > 18 ? payload.label.slice(0, 16) + "…" : payload.label}
-      </text>
+      <circle
+        cx={cx} cy={cy} r={payload.r}
+        fill={payload.color}
+        fillOpacity={isDimmed ? 0.25 : 0.85}
+        stroke="#fff"
+        strokeWidth={isSelected ? 2.5 : 1.5}
+        style={{ transition: "fill-opacity 0.15s, stroke-width 0.15s" }}
+      />
+      {idx >= 0 && (
+        <text
+          x={cx} y={cy} textAnchor="middle" dominantBaseline="central"
+          fill="#0f172a" fontSize={10} fontWeight={700} fontFamily="sans-serif"
+          opacity={isDimmed ? 0.5 : 1}
+        >
+          {idx + 1}
+        </text>
+      )}
     </g>
   );
 };
 
-const CustomTooltip = ({ active, payload }: any) => {
-  if (!active || !payload?.length) return null;
-  const d = payload[0].payload;
+function ChartPointTooltipBody({ d }: { d: any }) {
   return (
     <div className="glass-card p-3 text-xs space-y-1 min-w-[180px]">
       <p className="font-display font-semibold text-foreground">{d.label}</p>
@@ -77,6 +163,11 @@ const CustomTooltip = ({ active, payload }: any) => {
       <p>Payback: <span className="font-semibold" style={{ color: d.color }}>{d.payback.toFixed(1)} meses</span></p>
     </div>
   );
+}
+
+const CustomTooltip = ({ active, payload }: any) => {
+  if (!active || !payload?.length) return null;
+  return <ChartPointTooltipBody d={payload[0].payload} />;
 };
 
 // ── stat card ─────────────────────────────────────────────────────────────────
@@ -245,6 +336,48 @@ const ClientAnalysis = () => {
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
   const [sortCol, setSortCol] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const [legendHover, setLegendHover] = useState<{ d: any; x: number; y: number } | null>(null);
+  const [selectedLegendIdx, setSelectedLegendIdx] = useState<number | null>(null);
+  const [columnOrder, setColumnOrder] = useState<string[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(DETAIL_COLUMN_ORDER_STORAGE_KEY) ?? "null");
+      if (Array.isArray(saved) && saved.length === DEFAULT_DETAIL_COLUMN_ORDER.length && saved.every((k) => DEFAULT_DETAIL_COLUMN_ORDER.includes(k))) {
+        return saved;
+      }
+    } catch { /* ignore */ }
+    return DEFAULT_DETAIL_COLUMN_ORDER;
+  });
+
+  useEffect(() => {
+    localStorage.setItem(DETAIL_COLUMN_ORDER_STORAGE_KEY, JSON.stringify(columnOrder));
+  }, [columnOrder]);
+
+  const [hiddenColumns, setHiddenColumns] = useState<Set<string>>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(DETAIL_HIDDEN_COLUMNS_STORAGE_KEY) ?? "null");
+      if (Array.isArray(saved) && saved.every((k) => DEFAULT_DETAIL_COLUMN_ORDER.includes(k))) {
+        return new Set(saved);
+      }
+    } catch { /* ignore */ }
+    return new Set();
+  });
+
+  useEffect(() => {
+    localStorage.setItem(DETAIL_HIDDEN_COLUMNS_STORAGE_KEY, JSON.stringify(Array.from(hiddenColumns)));
+  }, [hiddenColumns]);
+
+  const toggleColumnVisibility = (key: string) => {
+    setHiddenColumns((prev) => {
+      const next = new Set(prev);
+      next.has(key) ? next.delete(key) : next.add(key);
+      return next;
+    });
+  };
+
+  const visibleColumnOrder = useMemo(
+    () => columnOrder.filter((k) => !hiddenColumns.has(k)),
+    [columnOrder, hiddenColumns]
+  );
 
   const handleSort = (col: string) => {
     if (sortCol === col) {
@@ -264,19 +397,15 @@ const ClientAnalysis = () => {
       .finally(() => setLoading(false));
   }, []);
 
-  const clienteOptions = useMemo(() => {
-    const unique = new Set(allEstimates.map((e) => e.cliente).filter(Boolean));
-    return Array.from(unique).sort();
-  }, [allEstimates]);
-
   const clienteEstimates = useMemo(() => {
     if (!selectedCliente) return [];
     return allEstimates.filter((e) => e.cliente === selectedCliente);
   }, [allEstimates, selectedCliente]);
 
-  // initialize all selected only when the selected client changes, not on field saves
+  // Inicializa a seleção a partir do campo `ativo` do banco, só quando o cliente selecionado muda (não a cada save de campo).
+  // Marcar/desmarcar aqui é só local — não grava `ativo` no banco.
   useEffect(() => {
-    setSelected(new Set(clienteEstimates.map((e) => e.id)));
+    setSelected(new Set(clienteEstimates.filter((e) => e.ativo !== false).map((e) => e.id)));
   }, [selectedCliente]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleAll = () => {
@@ -354,7 +483,8 @@ const ClientAnalysis = () => {
           horasSustentacao: e.results.horasSustentacao,
           r,
         };
-      });
+      })
+      .sort((a, b) => b.y - a.y);
   }, [enriched, selected]);
 
   const sortedEnriched = useMemo(() => {
@@ -478,6 +608,222 @@ const ClientAnalysis = () => {
     }
   };
 
+  const columnDragSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+
+  const handleColumnDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    setColumnOrder((prev) => {
+      const oldIndex = prev.indexOf(String(active.id));
+      const newIndex = prev.indexOf(String(over.id));
+      return arrayMove(prev, oldIndex, newIndex);
+    });
+  };
+
+  const renderDetailBodyCell = (key: string, ctx: {
+    row: any; inputs: any; results: any; horas: number; investment: number; roi: number;
+    fteToBe: number; custoRecorrente: number; breakEvenDefault: number; recorrenteComMargem: number;
+    isSaving: boolean; isOwner: boolean; displayVal: string;
+  }) => {
+    const { row, inputs, results, horas, investment, roi, fteToBe, custoRecorrente, breakEvenDefault, recorrenteComMargem, isSaving, isOwner, displayVal } = ctx;
+    switch (key) {
+      case "tipo":
+        return (
+          <td key={key} className="py-2 pr-4">
+            <Badge variant="secondary" className="text-[10px] font-display">{row.type === "ai" ? "IA" : "RPA"}</Badge>
+          </td>
+        );
+      case "frequencia":
+        return (
+          <td key={key} className="py-2 pr-4 whitespace-nowrap">
+            {FREQUENCIA_OPTIONS.find(f => f.value === inputs.frequencia)?.label || inputs.frequencia || "—"}
+          </td>
+        );
+      case "volume":
+        return <td key={key} className="py-2 pr-4 text-right">{inputs.volumeTransacoes > 0 ? inputs.volumeTransacoes.toLocaleString("pt-BR") : "—"}</td>;
+      case "tempoMedio":
+        return <td key={key} className="py-2 pr-4 text-right">{inputs.tempoMedioTransacao > 0 ? `${inputs.tempoMedioTransacao} min` : "—"}</td>;
+      case "horas":
+        return <td key={key} className="py-2 pr-4 text-right">{fmt(horas)}h</td>;
+      case "sustentacao":
+        return (
+          <td key={key} className="py-2 pr-4 text-right">
+            {typeof results.horasSustentacao === "number" ? `${results.horasSustentacao}h` : "—"}
+          </td>
+        );
+      case "pctsustentacao":
+        return (
+          <td key={key} className="py-2 pr-4 text-right">
+            <div className="flex items-center justify-end gap-1">
+              {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
+              <input
+                type="number"
+                min={0}
+                step={0.1}
+                disabled={!isOwner || isSaving}
+                value={sustentacaoDisplay[row.id] ?? String(inputs.percentualSustentacao)}
+                onChange={(e) => setSustentacaoDisplay((prev) => ({ ...prev, [row.id]: e.target.value }))}
+                onBlur={() => handleSustentacaoSave(row, inputs, custoRecorrente)}
+                title={isOwner ? "Editar % de sustentação" : "Apenas o criador pode editar"}
+                className={`w-16 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
+              />
+              <span className="text-[10px]">%</span>
+            </div>
+          </td>
+        );
+      case "margem":
+        return (
+          <td key={key} className="py-2 pr-4 text-right">
+            <div className="flex items-center justify-end gap-1">
+              {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
+              <input
+                type="number"
+                min={0}
+                step={0.1}
+                disabled={!isOwner || isSaving}
+                value={margemDisplay[row.id] ?? String(inputs.margemPercentual)}
+                onChange={(e) => setMargemDisplay((prev) => ({ ...prev, [row.id]: e.target.value }))}
+                onBlur={() => handleMargemSave(row, inputs, custoRecorrente)}
+                title={isOwner ? "Editar margem (%)" : "Apenas o criador pode editar"}
+                className={`w-16 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
+              />
+              <span className="text-[10px]">%</span>
+            </div>
+          </td>
+        );
+      case "recorrente":
+        return (
+          <td key={key} className="py-2 pr-4 text-right">
+            <div className="flex items-center justify-end gap-1">
+              {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
+              <input
+                type="number"
+                min={0}
+                disabled={!isOwner || isSaving}
+                value={displayVal}
+                onChange={(e) => setRecorrenteDisplay((prev) => ({ ...prev, [row.id]: e.target.value }))}
+                onBlur={() => handleRecorrenteSave(row, inputs, custoRecorrente)}
+                title={isOwner ? "Editar valor recorrente mensal" : "Apenas o criador pode editar"}
+                className={`w-28 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
+              />
+            </div>
+          </td>
+        );
+      case "margemrecorrente":
+        return (
+          <td key={key} className="py-2 pr-4 text-right">
+            <div className="flex items-center justify-end gap-1">
+              {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
+              <input
+                type="number"
+                min={0}
+                step={0.1}
+                disabled={!isOwner || isSaving}
+                value={margemRecorrenteDisplay[row.id] ?? String(inputs.margemRecorrente)}
+                onChange={(e) => setMargemRecorrenteDisplay((prev) => ({ ...prev, [row.id]: e.target.value }))}
+                onBlur={() => handleMargemRecorrenteSave(row, inputs, custoRecorrente)}
+                title={isOwner ? "Editar margem recorrente (%)" : "Apenas o criador pode editar"}
+                className={`w-16 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
+              />
+              <span className="text-[10px]">%</span>
+            </div>
+          </td>
+        );
+      case "recorrentecommargem":
+        return (
+          <td key={key} className="py-2 pr-4 text-right" title="Recorrente com margem = Val. Recorrente/Mês × (1 + Margem recorrente)">
+            {fmtR(recorrenteComMargem)}
+          </td>
+        );
+      case "anual":
+        return <td key={key} className="py-2 pr-4 text-right">{fmtR(investment)}</td>;
+      case "retorno":
+        return <td key={key} className="py-2 pr-4 text-right text-green-400">{fmtR(results.beneficiosAnuais)}</td>;
+      case "roi":
+        return (
+          <td key={key} className="py-2 pr-4 text-right font-semibold" style={{ color: paybackColor(results.paybackEstimado) }}>
+            {fmtPct(roi)}
+          </td>
+        );
+      case "payback":
+        return (
+          <td key={key} className="py-2 pr-4 text-right">
+            <span className="font-semibold" style={{ color: paybackColor(results.paybackEstimado) }}>
+              {results.paybackEstimado.toFixed(1)}m
+            </span>
+          </td>
+        );
+      case "breakeven":
+        return (
+          <td key={key} className="py-2 pr-4 text-right" title="Break Even estimado (calculado automaticamente)">
+            {fmtR(breakEvenDefault)}
+          </td>
+        );
+      case "fteasis":
+        return <td key={key} className="py-2 pr-4 text-right">{results.fteInvestido.toFixed(2)}</td>;
+      case "ftetobe":
+        return <td key={key} className="py-2 pr-4 text-right">{fteToBe.toFixed(2)}</td>;
+      case "retrabalho":
+        return <td key={key} className="py-2 pr-4 text-right">{fmtR(results.custoRetrabalho)}</td>;
+      case "implantacao":
+        return (
+          <td key={key} className="py-2 text-right">
+            <div className="flex items-center justify-end gap-1">
+              {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
+              <span className="text-[10px]">R$</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                disabled={!isOwner || isSaving}
+                value={implantacaoDisplay[row.id] ?? (inputs.custoImplantacao > 0 ? inputs.custoImplantacao.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '')}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, '');
+                  const num = raw ? Number(raw) / 100 : 0;
+                  setImplantacaoDisplay((prev) => ({ ...prev, [row.id]: num > 0 ? num.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '' }));
+                }}
+                onBlur={() => handleImplantacaoSave(row, inputs, custoRecorrente)}
+                title={isOwner ? "Editar custo de implantação" : "Apenas o criador pode editar"}
+                placeholder="0,00"
+                className={`w-28 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
+              />
+            </div>
+          </td>
+        );
+      default:
+        return <td key={key} className="py-2 pr-4" />;
+    }
+  };
+
+  const renderDetailFooterCell = (key: string) => {
+    switch (key) {
+      case "tipo": return <td key={key} className="py-2 pr-4" />;
+      case "frequencia": return <td key={key} className="py-2 pr-4 text-muted-foreground">—</td>;
+      case "volume": return <td key={key} className="py-2 pr-4 text-right text-muted-foreground">—</td>;
+      case "tempoMedio": return <td key={key} className="py-2 pr-4 text-right text-muted-foreground">—</td>;
+      case "horas": return <td key={key} className="py-2 pr-4 text-right">{fmt(agg.totalHoras)}h</td>;
+      case "sustentacao": return <td key={key} className="py-2 pr-4 text-right">{fmt(agg.totalSustentacao)}h</td>;
+      case "pctsustentacao":
+        return <td key={key} className="py-2 pr-4 text-right text-muted-foreground">{agg.avgPctSustentacao.toFixed(1)}% <span className="text-[10px] font-normal">(média)</span></td>;
+      case "margem":
+        return <td key={key} className="py-2 pr-4 text-right text-muted-foreground">{agg.avgMargem.toFixed(1)}% <span className="text-[10px] font-normal">(média)</span></td>;
+      case "recorrente": return <td key={key} className="py-2 pr-4 text-right">{fmtR(agg.totalRecorrente)}</td>;
+      case "margemrecorrente":
+        return <td key={key} className="py-2 pr-4 text-right text-muted-foreground">{agg.avgMargemRecorrente.toFixed(1)}% <span className="text-[10px] font-normal">(média)</span></td>;
+      case "recorrentecommargem": return <td key={key} className="py-2 pr-4 text-right">{fmtR(agg.totalRecorrenteComMargem)}</td>;
+      case "anual": return <td key={key} className="py-2 pr-4 text-right">{fmtR(agg.totalInvestment)}</td>;
+      case "retorno": return <td key={key} className="py-2 pr-4 text-right text-green-400">{fmtR(agg.totalAnual)}</td>;
+      case "roi": return <td key={key} className="py-2 pr-4 text-right" style={{ color: paybackColor(agg.avgPayback) }}>{fmtPct(agg.roiTotal)}</td>;
+      case "payback": return <td key={key} className="py-2 pr-4 text-right">{agg.avgPayback.toFixed(1)}m</td>;
+      case "breakeven":
+        return <td key={key} className="py-2 pr-4 text-right text-muted-foreground">{fmtR(agg.avgBreakEven)} <span className="text-[10px] font-normal">(média)</span></td>;
+      case "fteasis": return <td key={key} className="py-2 pr-4 text-right">{agg.totalFteAsIs.toFixed(2)}</td>;
+      case "ftetobe": return <td key={key} className="py-2 pr-4 text-right">{agg.totalFteToBe.toFixed(2)}</td>;
+      case "retrabalho": return <td key={key} className="py-2 pr-4 text-right">{fmtR(agg.totalRetrabalho)}</td>;
+      case "implantacao": return <td key={key} className="py-2 text-right">{fmtR(agg.totalImplantacao)}</td>;
+      default: return <td key={key} className="py-2 pr-4" />;
+    }
+  };
+
   return (
     <AppLayout>
       <div className="max-w-7xl mx-auto w-full px-4 py-10 space-y-8">
@@ -511,16 +857,10 @@ const ClientAnalysis = () => {
           <div className="flex flex-col items-center text-center">
             <label className="text-xs font-display uppercase tracking-widest mb-2 block">Cliente</label>
             <div className="w-full max-w-sm">
-              <Select value={selectedCliente} onValueChange={setSelectedCliente}>
-                <SelectTrigger className="bg-muted border-border">
-                  <SelectValue placeholder="Selecione o cliente..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {clienteOptions.map((c) => (
-                    <SelectItem key={c} value={c}>{c}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <ClientComboboxField
+                value={selectedCliente}
+                onChange={(_id, name) => setSelectedCliente(name)}
+              />
             </div>
           </div>
         )}
@@ -654,32 +994,71 @@ const ClientAnalysis = () => {
                     <Info className="w-3 h-3" />
                     Eixo X: Esforço em horas · Eixo Y: Retorno anual estimado (R$) · Tamanho: proporcional às horas
                   </p>
-                  <div>
-                  <ResponsiveContainer width="100%" height={380}>
-                    <ScatterChart margin={{ top: 24, right: 24, bottom: 40, left: 16 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                      <XAxis
-                        type="number" dataKey="x" name="Esforço (h)"
-                        tickFormatter={(v) => `${v}h`}
-                        label={{ value: "Esforço (horas)", position: "insideBottom", offset: -20, fill: "#94a3b8", fontSize: 11 }}
-                        stroke="#475569" tick={{ fill: "#94a3b8", fontSize: 11 }}
-                      />
-                      <YAxis
-                        type="number" dataKey="y" name="Retorno Anual (R$)"
-                        tickFormatter={(v) => `R$${(v / 1000).toFixed(0)}k`}
-                        width={72}
-                        stroke="#475569" tick={{ fill: "#94a3b8", fontSize: 11 }}
-                      />
-                      <Tooltip content={<CustomTooltip />} />
-                      <Scatter data={chartData} shape={<CustomDot />}>
-                        {chartData.map((entry, i) => (
-                          <Cell key={i} fill={entry.color} />
-                        ))}
-                      </Scatter>
-                    </ScatterChart>
-                  </ResponsiveContainer>
+                  <div className="flex flex-col lg:flex-row gap-4">
+                    <div className="flex-1 min-w-0">
+                      <ResponsiveContainer width="100%" height={380}>
+                        <ScatterChart margin={{ top: 24, right: 24, bottom: 40, left: 16 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                          <XAxis
+                            type="number" dataKey="x" name="Esforço (h)"
+                            tickFormatter={(v) => `${v}h`}
+                            label={{ value: "Esforço (horas)", position: "insideBottom", offset: -20, fill: "#94a3b8", fontSize: 11 }}
+                            stroke="#475569" tick={{ fill: "#94a3b8", fontSize: 11 }}
+                          />
+                          <YAxis
+                            type="number" dataKey="y" name="Retorno Anual (R$)"
+                            tickFormatter={(v) => `R$${(v / 1000).toFixed(0)}k`}
+                            width={72}
+                            stroke="#475569" tick={{ fill: "#94a3b8", fontSize: 11 }}
+                          />
+                          <Tooltip content={<CustomTooltip />} />
+                          <Scatter data={chartData} shape={<CustomDot data={chartData} selectedIdx={selectedLegendIdx} />}>
+                            {chartData.map((entry, i) => (
+                              <Cell key={i} fill={entry.color} />
+                            ))}
+                          </Scatter>
+                        </ScatterChart>
+                      </ResponsiveContainer>
+                    </div>
+
+                    {/* Legenda numerada */}
+                    <div className="lg:w-72 shrink-0 lg:max-h-[380px] lg:overflow-y-auto space-y-1 lg:pl-1">
+                      {chartData.map((d, i) => {
+                        const isSelected = selectedLegendIdx === i;
+                        const isDimmed = selectedLegendIdx !== null && !isSelected;
+                        return (
+                          <div
+                            key={i}
+                            className={`flex items-center gap-2 px-2 py-1.5 rounded-md text-xs cursor-pointer transition-colors ${
+                              isSelected ? "bg-primary/10 ring-1 ring-primary/40" : "bg-muted/30 hover:bg-muted/60"
+                            }`}
+                            onClick={() => setSelectedLegendIdx((prev) => (prev === i ? null : i))}
+                            onMouseEnter={(e) => setLegendHover({ d, x: e.clientX, y: e.clientY })}
+                            onMouseMove={(e) => setLegendHover({ d, x: e.clientX, y: e.clientY })}
+                            onMouseLeave={() => setLegendHover(null)}
+                          >
+                            <span
+                              className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-slate-900 shrink-0 transition-opacity"
+                              style={{ backgroundColor: d.color, opacity: isDimmed ? 0.35 : 1 }}
+                            >
+                              {i + 1}
+                            </span>
+                            <span className={`truncate transition-colors ${isDimmed ? "text-foreground/40" : "text-foreground/90"}`}>{d.label}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
+
+                {legendHover && (
+                  <div
+                    className="fixed z-[100] pointer-events-none"
+                    style={{ left: legendHover.x + 14, top: legendHover.y + 14 }}
+                  >
+                    <ChartPointTooltipBody d={legendHover.d} />
+                  </div>
+                )}
 
                 {/* Detail table */}
                 <div className="glass-card p-5 space-y-3">
@@ -687,189 +1066,98 @@ const ClientAnalysis = () => {
                     <h2 className="font-display text-sm font-semibold uppercase tracking-widest text-foreground/80">
                       Detalhamento por Automação
                     </h2>
-                    <Button variant="outline" size="sm" onClick={exportCSV} className="font-display text-xs h-7 px-2.5">
-                      <Download className="w-3.5 h-3.5 mr-1" />
-                      Exportar CSV
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="sm" className="font-display text-xs h-7 px-2.5 text-muted-foreground">
+                            <Columns3 className="w-3.5 h-3.5 mr-1" />
+                            Colunas
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
+                          <DropdownMenuLabel className="text-xs">Mostrar/ocultar colunas</DropdownMenuLabel>
+                          <DropdownMenuSeparator />
+                          {DETAIL_COLUMN_DEFS.map((def) => (
+                            <DropdownMenuCheckboxItem
+                              key={def.key}
+                              checked={!hiddenColumns.has(def.key)}
+                              onCheckedChange={() => toggleColumnVisibility(def.key)}
+                              onSelect={(e) => e.preventDefault()}
+                              className="text-xs"
+                            >
+                              {def.label}
+                            </DropdownMenuCheckboxItem>
+                          ))}
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem onSelect={() => setHiddenColumns(new Set())} className="text-xs">
+                            Mostrar todas
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                      <Button variant="ghost" size="sm" onClick={() => setColumnOrder(DEFAULT_DETAIL_COLUMN_ORDER)} className="font-display text-xs h-7 px-2.5 text-muted-foreground">
+                        <RotateCcw className="w-3.5 h-3.5 mr-1" />
+                        Restaurar ordem
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={exportCSV} className="font-display text-xs h-7 px-2.5">
+                        <Download className="w-3.5 h-3.5 mr-1" />
+                        Exportar CSV
+                      </Button>
+                    </div>
                   </div>
+                  <p className="text-[11px] text-muted-foreground -mt-1">
+                    Arraste <GripVertical className="inline w-3 h-3" /> no cabeçalho para reordenar as colunas. Use "Colunas" para ocultar/reexibir campos.
+                  </p>
                   <div className="overflow-x-auto">
                     <table className="min-w-max w-full text-xs border-separate border-spacing-0">
                       <thead>
                         <tr className="border-b border-border font-display uppercase tracking-wider">
-                          {([
-                            { key: "nome",          label: "Nome",               align: "left"  },
-                            { key: "tipo",          label: "Tipo",               align: "left"  },
-                            { key: "frequencia",    label: "Frequência",         align: "left"  },
-                            { key: "volume",        label: "Volume de Transações", align: "right" },
-                            { key: "tempoMedio",    label: "Tempo Médio/Transação (min)", align: "right" },
-                            { key: "horas",         label: "Horas",              align: "right" },
-                            { key: "sustentacao",   label: "Hrs Sustentação",    align: "right" },
-                            { key: "pctsustentacao",label: "% Sustentação",      align: "right" },
-                            { key: "margem",        label: "Margem (%)",         align: "right" },
-                            { key: "recorrente",    label: "Val. Recorrente/Mês",align: "right" },
-                            { key: "margemrecorrente", label: "Margem recorrente (%)", align: "right" },
-                            { key: "recorrentecommargem", label: "Recorrente com margem", align: "right" },
-                            { key: "anual",         label: "Recorrência Anual",  align: "right" },
-                            { key: "retorno",       label: "Retorno Anual",      align: "right" },
-                            { key: "roi",           label: "ROI %",              align: "right" },
-                            { key: "payback",       label: "Payback",            align: "right" },
-                            { key: "breakeven",     label: "Break Even",         align: "right" },
-                            { key: "fteasis",       label: "FTE As Is",          align: "right" },
-                            { key: "ftetobe",       label: "FTE To Be",          align: "right" },
-                            { key: "retrabalho",    label: "Retrabalho",         align: "right" },
-                            { key: "implantacao",   label: "Custo Implantação",  align: "right" },
-                          ] as { key: string; label: string; align: "left" | "right" }[]).map(({ key, label, align }) => {
-                            const Icon = sortCol === key ? (sortDir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
-                            return (
-                              <th
-                                key={key}
-                                className={`py-2 pr-4 text-${align} cursor-pointer select-none hover:text-foreground transition-colors${key === "nome" ? " sticky left-0 z-10 bg-card border-r border-border whitespace-nowrap" : ""}`}
-                                onClick={() => handleSort(key)}
-                              >
-                                <span className="inline-flex items-center gap-1">
-                                  {align === "right" && <Icon className="w-3 h-3 shrink-0" />}
-                                  {label}
-                                  {align === "left" && <Icon className="w-3 h-3 shrink-0" />}
-                                </span>
-                              </th>
-                            );
-                          })}
+                          <th
+                            className="py-2 pr-4 text-left cursor-pointer select-none hover:text-foreground transition-colors sticky left-0 z-10 bg-card border-r border-border whitespace-nowrap"
+                            onClick={() => handleSort("nome")}
+                          >
+                            <span className="inline-flex items-center gap-1">
+                              Nome
+                              {sortCol === "nome"
+                                ? (sortDir === "asc" ? <ArrowUp className="w-3 h-3 shrink-0" /> : <ArrowDown className="w-3 h-3 shrink-0" />)
+                                : <ArrowUpDown className="w-3 h-3 shrink-0" />
+                              }
+                            </span>
+                          </th>
+                          <DndContext sensors={columnDragSensors} collisionDetection={closestCenter} onDragEnd={handleColumnDragEnd}>
+                            <SortableContext items={visibleColumnOrder} strategy={horizontalListSortingStrategy}>
+                              {visibleColumnOrder.map((key) => {
+                                const def = DETAIL_COLUMN_DEFS.find((c) => c.key === key);
+                                if (!def) return null;
+                                return (
+                                  <SortableColumnHeader
+                                    key={key}
+                                    id={key}
+                                    label={def.label}
+                                    align={def.align}
+                                    sortCol={sortCol}
+                                    sortDir={sortDir}
+                                    onSort={handleSort}
+                                  />
+                                );
+                              })}
+                            </SortableContext>
+                          </DndContext>
                         </tr>
                       </thead>
                       <tbody>
-                        {sortedEnriched.map(({ row, inputs, results, horas, investment, roi, fteToBe, custoRecorrente, breakEvenDefault, margemRecorrente, recorrenteComMargem }) => {
+                        {sortedEnriched.map(({ row, inputs, results, horas, investment, roi, fteToBe, custoRecorrente, breakEvenDefault, recorrenteComMargem }) => {
                           const isSelected = selected.has(row.id);
                           const isSaving = savingIds.has(row.id);
                           const isOwner = row.created_by === user?.id || isAdmin;
                           const displayVal = recorrenteDisplay[row.id] ?? String(row.custo_medio_rpa ?? 0);
+                          const ctx = { row, inputs, results, horas, investment, roi, fteToBe, custoRecorrente, breakEvenDefault, recorrenteComMargem, isSaving, isOwner, displayVal };
                           return (
                             <tr
                               key={row.id}
                               className={`border-b border-border/50 transition-opacity ${isSelected ? "" : "opacity-30"}`}
                             >
                               <td className="py-2 pr-4 font-semibold text-foreground whitespace-nowrap sticky left-0 z-10 bg-card border-r border-border">{row.nome}</td>
-                              <td className="py-2 pr-4">
-                                <Badge variant="secondary" className="text-[10px] font-display">
-                                  {row.type === "ai" ? "IA" : "RPA"}
-                                </Badge>
-                              </td>
-                              <td className="py-2 pr-4 whitespace-nowrap">
-                                {FREQUENCIA_OPTIONS.find(f => f.value === inputs.frequencia)?.label || inputs.frequencia || "—"}
-                              </td>
-                              <td className="py-2 pr-4 text-right">{inputs.volumeTransacoes > 0 ? inputs.volumeTransacoes.toLocaleString("pt-BR") : "—"}</td>
-                              <td className="py-2 pr-4 text-right">{inputs.tempoMedioTransacao > 0 ? `${inputs.tempoMedioTransacao} min` : "—"}</td>
-                              <td className="py-2 pr-4 text-right">{fmt(horas)}h</td>
-                              <td className="py-2 pr-4 text-right">
-                                {typeof results.horasSustentacao === "number" ? `${results.horasSustentacao}h` : "—"}
-                              </td>
-                              <td className="py-2 pr-4 text-right">
-                                <div className="flex items-center justify-end gap-1">
-                                  {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    step={0.1}
-                                    disabled={!isOwner || isSaving}
-                                    value={sustentacaoDisplay[row.id] ?? String(inputs.percentualSustentacao)}
-                                    onChange={(e) => setSustentacaoDisplay((prev) => ({ ...prev, [row.id]: e.target.value }))}
-                                    onBlur={() => handleSustentacaoSave(row, inputs, custoRecorrente)}
-                                    title={isOwner ? "Editar % de sustentação" : "Apenas o criador pode editar"}
-                                    className={`w-16 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
-                                  />
-                                  <span className="text-[10px]">%</span>
-                                </div>
-                              </td>
-                              <td className="py-2 pr-4 text-right">
-                                <div className="flex items-center justify-end gap-1">
-                                  {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    step={0.1}
-                                    disabled={!isOwner || isSaving}
-                                    value={margemDisplay[row.id] ?? String(inputs.margemPercentual)}
-                                    onChange={(e) => setMargemDisplay((prev) => ({ ...prev, [row.id]: e.target.value }))}
-                                    onBlur={() => handleMargemSave(row, inputs, custoRecorrente)}
-                                    title={isOwner ? "Editar margem (%)" : "Apenas o criador pode editar"}
-                                    className={`w-16 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
-                                  />
-                                  <span className="text-[10px]">%</span>
-                                </div>
-                              </td>
-                              <td className="py-2 pr-4 text-right">
-                                <div className="flex items-center justify-end gap-1">
-                                  {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    disabled={!isOwner || isSaving}
-                                    value={displayVal}
-                                    onChange={(e) =>
-                                      setRecorrenteDisplay((prev) => ({ ...prev, [row.id]: e.target.value }))
-                                    }
-                                    onBlur={() => handleRecorrenteSave(row, inputs, custoRecorrente)}
-                                    title={isOwner ? "Editar valor recorrente mensal" : "Apenas o criador pode editar"}
-                                    className={`w-28 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
-                                  />
-                                </div>
-                              </td>
-                              <td className="py-2 pr-4 text-right">
-                                <div className="flex items-center justify-end gap-1">
-                                  {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    step={0.1}
-                                    disabled={!isOwner || isSaving}
-                                    value={margemRecorrenteDisplay[row.id] ?? String(inputs.margemRecorrente)}
-                                    onChange={(e) => setMargemRecorrenteDisplay((prev) => ({ ...prev, [row.id]: e.target.value }))}
-                                    onBlur={() => handleMargemRecorrenteSave(row, inputs, custoRecorrente)}
-                                    title={isOwner ? "Editar margem recorrente (%)" : "Apenas o criador pode editar"}
-                                    className={`w-16 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
-                                  />
-                                  <span className="text-[10px]">%</span>
-                                </div>
-                              </td>
-                              <td className="py-2 pr-4 text-right" title="Recorrente com margem = Val. Recorrente/Mês × (1 + Margem recorrente)">
-                                {fmtR(recorrenteComMargem)}
-                              </td>
-                              <td className="py-2 pr-4 text-right">{fmtR(investment)}</td>
-                              <td className="py-2 pr-4 text-right text-green-400">{fmtR(results.beneficiosAnuais)}</td>
-                              <td className="py-2 pr-4 text-right font-semibold" style={{ color: paybackColor(results.paybackEstimado) }}>
-                                {fmtPct(roi)}
-                              </td>
-                              <td className="py-2 pr-4 text-right">
-                                <span className="font-semibold" style={{ color: paybackColor(results.paybackEstimado) }}>
-                                  {results.paybackEstimado.toFixed(1)}m
-                                </span>
-                              </td>
-                              <td className="py-2 pr-4 text-right" title="Break Even estimado (calculado automaticamente)">
-                                {fmtR(breakEvenDefault)}
-                              </td>
-                              <td className="py-2 pr-4 text-right">{results.fteInvestido.toFixed(2)}</td>
-                              <td className="py-2 pr-4 text-right">{fteToBe.toFixed(2)}</td>
-                              <td className="py-2 pr-4 text-right">{fmtR(results.custoRetrabalho)}</td>
-                              <td className="py-2 text-right">
-                                <div className="flex items-center justify-end gap-1">
-                                  {isSaving && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
-                                  <span className="text-[10px]">R$</span>
-                                  <input
-                                    type="text"
-                                    inputMode="numeric"
-                                    disabled={!isOwner || isSaving}
-                                    value={implantacaoDisplay[row.id] ?? (inputs.custoImplantacao > 0 ? inputs.custoImplantacao.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '')}
-                                    onChange={(e) => {
-                                      const raw = e.target.value.replace(/\D/g, '');
-                                      const num = raw ? Number(raw) / 100 : 0;
-                                      setImplantacaoDisplay((prev) => ({ ...prev, [row.id]: num > 0 ? num.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '' }));
-                                    }}
-                                    onBlur={() => handleImplantacaoSave(row, inputs, custoRecorrente)}
-                                    title={isOwner ? "Editar custo de implantação" : "Apenas o criador pode editar"}
-                                    placeholder="0,00"
-                                    className={`w-28 bg-muted border border-border rounded px-2 py-1 text-xs text-right font-mono tabular-nums focus:border-primary focus:outline-none transition-colors ${isOwner ? "cursor-text" : "cursor-not-allowed opacity-60"}`}
-                                  />
-                                </div>
-                              </td>
+                              {visibleColumnOrder.map((key) => renderDetailBodyCell(key, ctx))}
                             </tr>
                           );
                         })}
@@ -877,26 +1165,7 @@ const ClientAnalysis = () => {
                       <tfoot>
                         <tr className="border-t-2 border-border font-bold text-foreground">
                           <td className="py-2 pr-4 sticky left-0 z-10 bg-card border-r border-border whitespace-nowrap">Total selecionados</td>
-                          <td className="py-2 pr-4"></td>
-                          <td className="py-2 pr-4 text-muted-foreground">—</td>
-                          <td className="py-2 pr-4 text-right text-muted-foreground">—</td>
-                          <td className="py-2 pr-4 text-right text-muted-foreground">—</td>
-                          <td className="py-2 pr-4 text-right">{fmt(agg.totalHoras)}h</td>
-                          <td className="py-2 pr-4 text-right">{fmt(agg.totalSustentacao)}h</td>
-                          <td className="py-2 pr-4 text-right text-muted-foreground">{agg.avgPctSustentacao.toFixed(1)}% <span className="text-[10px] font-normal">(média)</span></td>
-                          <td className="py-2 pr-4 text-right text-muted-foreground">{agg.avgMargem.toFixed(1)}% <span className="text-[10px] font-normal">(média)</span></td>
-                          <td className="py-2 pr-4 text-right">{fmtR(agg.totalRecorrente)}</td>
-                          <td className="py-2 pr-4 text-right text-muted-foreground">{agg.avgMargemRecorrente.toFixed(1)}% <span className="text-[10px] font-normal">(média)</span></td>
-                          <td className="py-2 pr-4 text-right">{fmtR(agg.totalRecorrenteComMargem)}</td>
-                          <td className="py-2 pr-4 text-right">{fmtR(agg.totalInvestment)}</td>
-                          <td className="py-2 pr-4 text-right text-green-400">{fmtR(agg.totalAnual)}</td>
-                          <td className="py-2 pr-4 text-right" style={{ color: paybackColor(agg.avgPayback) }}>{fmtPct(agg.roiTotal)}</td>
-                          <td className="py-2 pr-4 text-right">{agg.avgPayback.toFixed(1)}m</td>
-                          <td className="py-2 pr-4 text-right text-muted-foreground">{fmtR(agg.avgBreakEven)} <span className="text-[10px] font-normal">(média)</span></td>
-                          <td className="py-2 pr-4 text-right">{agg.totalFteAsIs.toFixed(2)}</td>
-                          <td className="py-2 pr-4 text-right">{agg.totalFteToBe.toFixed(2)}</td>
-                          <td className="py-2 pr-4 text-right">{fmtR(agg.totalRetrabalho)}</td>
-                          <td className="py-2 text-right">{fmtR(agg.totalImplantacao)}</td>
+                          {visibleColumnOrder.map((key) => renderDetailFooterCell(key))}
                         </tr>
                       </tfoot>
                     </table>

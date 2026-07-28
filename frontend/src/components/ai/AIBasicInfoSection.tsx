@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Building2, FolderOpen, Bot, ListChecks, Monitor, User, Settings, X, Plug } from "lucide-react";
+import { Building2, FolderOpen, Bot, ListChecks, Monitor, User, Settings, X, Plug, Link } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { ClientComboboxField } from "@/components/ClientComboboxField";
 import { Textarea } from "@/components/ui/textarea";
@@ -203,7 +203,16 @@ const AIBasicInfoSection = ({ inputs, update }: Props) => {
           value={inputs.clienteJaPossuiApis}
           onChange={(e) => update("clienteJaPossuiApis", e.target.value)}
           placeholder="Ex: Sim — API REST do SAP e API do Salesforce já disponíveis..."
-          className="bg-muted border-border min-h-[72px]"
+          className="bg-muted border-border min-h-[110px]"
+        />
+      </ParameterCard>
+
+      <ParameterCard icon={<Link className="w-4 h-4" />} title="Link da Especificação Funcional">
+        <Input
+          value={inputs.linkEspecificacao}
+          onChange={(e) => update("linkEspecificacao", e.target.value)}
+          placeholder="https://..."
+          className="bg-muted border-border"
         />
       </ParameterCard>
 
@@ -226,7 +235,7 @@ const AIBasicInfoSection = ({ inputs, update }: Props) => {
             value={inputs.passoAPasso}
             onChange={(e) => update("passoAPasso", e.target.value)}
             placeholder="Descreva o passo a passo do processo..."
-            className="bg-muted border-border min-h-[100px]"
+            className="bg-muted border-border min-h-[160px]"
           />
         </ParameterCard>
       </div>

@@ -160,7 +160,7 @@ const AIEstimatePanel = ({ inputs, update, results }: Props) => (
         <CurrencyInput value={inputs.custoImplantacao} onChange={(v) => update("custoImplantacao", v)} className="bg-muted border-border" />
       </ParameterCard>
       <ParameterCard icon={<MessageSquare className="w-4 h-4" />} title="Comentários Adicionais">
-        <Textarea value={inputs.comentarios} onChange={(e) => update("comentarios", e.target.value)} placeholder="Observações..." className="bg-muted border-border min-h-[60px]" />
+        <Textarea value={inputs.comentarios} onChange={(e) => update("comentarios", e.target.value)} placeholder="Observações..." className="bg-muted border-border min-h-[100px]" />
       </ParameterCard>
     </div>
 

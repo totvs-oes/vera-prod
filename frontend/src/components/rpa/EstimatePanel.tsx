@@ -213,7 +213,7 @@ const EstimatePanel = ({ inputs, update, results }: Props) => (
           value={inputs.comentarios}
           onChange={(e) => update("comentarios", e.target.value)}
           placeholder="Observações..."
-          className="bg-muted border-border min-h-[60px]"
+          className="bg-muted border-border min-h-[100px]"
         />
       </ParameterCard>
     </div>

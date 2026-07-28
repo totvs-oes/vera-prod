@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import AppLayout from '@/components/AppLayout';
 import { ClientComboboxField } from '@/components/ClientComboboxField';
-import { apiGetClientEstimates, apiGetPremises } from '@/lib/api';
+import { apiGetClientEstimates, apiGetPremises, apiListWordTemplates, apiGetWordTemplate, WordTemplateInfo } from '@/lib/api';
 import { buildEstimateItems, generatePDF, generateWord, generatePPT, ProposalData, EstimateItem } from '@/lib/proposal-generators';
 import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
@@ -25,11 +25,13 @@ function PropostasContent() {
   const [introducao, setIntroducao] = useState('');
   const [condicoesComerciais, setCondicoesComerciais] = useState('');
   const [premissasAdicionais, setPremissasAdicionais] = useState('');
-  const [generating, setGenerating] = useState<'pdf' | 'word' | 'ppt' | null>(null);
+  const [generating, setGenerating] = useState<string | null>(null);
   const [premises, setPremises] = useState<string[]>([]);
+  const [wordTemplates, setWordTemplates] = useState<WordTemplateInfo[]>([]);
 
   useEffect(() => {
     apiGetPremises().then(setPremises).catch(() => {});
+    apiListWordTemplates().then(setWordTemplates).catch(() => {});
   }, []);
 
   // Carrega estimates ao selecionar cliente
@@ -44,7 +46,8 @@ function PropostasContent() {
       .then(rows => {
         const items = buildEstimateItems(rows);
         setAllItems(items);
-        setSelected(new Set(items.map(i => i.id)));
+        // Seleção inicial reflete o campo `ativo` do banco; marcar/desmarcar aqui é só local, não grava no banco.
+        setSelected(new Set(items.filter(i => i.row.ativo !== false).map(i => i.id)));
       })
       .catch(() => toast.error('Erro ao carregar dimensionamentos'))
       .finally(() => setLoadingEstimates(false));
@@ -88,17 +91,20 @@ function PropostasContent() {
     return true;
   };
 
-  const handleGenerate = async (type: 'pdf' | 'word' | 'ppt') => {
+  const handleGenerate = async (type: 'pdf' | 'word' | 'ppt', wordTemplate?: WordTemplateInfo) => {
     if (!validate()) return;
-    setGenerating(type);
+    const key = type === 'word' ? `word-${wordTemplate?.id ?? 'default'}` : type;
+    setGenerating(key);
     try {
       const data = buildData();
       if (type === 'pdf') await generatePDF(data);
-      else if (type === 'word') await generateWord(data);
-      else await generatePPT(data);
-      toast.success(`${type.toUpperCase()} gerado com sucesso`);
+      else if (type === 'word') {
+        const tpl = wordTemplate ? await apiGetWordTemplate(wordTemplate.id) : null;
+        await generateWord(data, tpl);
+      } else await generatePPT(data);
+      toast.success(`${wordTemplate?.name ?? type.toUpperCase()} gerado com sucesso`);
     } catch (err: any) {
-      toast.error(`Erro ao gerar ${type.toUpperCase()}: ${err?.message ?? ''}`);
+      toast.error(`Erro ao gerar ${wordTemplate?.name ?? type.toUpperCase()}: ${err?.message ?? ''}`);
     } finally {
       setGenerating(null);
     }
@@ -308,7 +314,7 @@ function PropostasContent() {
         <section className="space-y-3">
           <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
             <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center shrink-0">4</span>
-            Gerar Proposta
+            Gerar Documentos
           </h2>
 
           <div className="flex flex-wrap gap-3">
@@ -323,15 +329,30 @@ function PropostasContent() {
               Gerar PDF
             </button>
 
-            <button
-              type="button"
-              onClick={() => handleGenerate('word')}
-              disabled={!!generating || selected.size === 0}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-colors"
-            >
-              {generating === 'word' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileType className="w-4 h-4" />}
-              Gerar Word
-            </button>
+            {wordTemplates.length > 0 ? (
+              wordTemplates.map(t => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => handleGenerate('word', t)}
+                  disabled={!!generating || selected.size === 0}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                >
+                  {generating === `word-${t.id}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileType className="w-4 h-4" />}
+                  {t.name}
+                </button>
+              ))
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleGenerate('word')}
+                disabled={!!generating || selected.size === 0}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-colors"
+              >
+                {generating === 'word-default' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileType className="w-4 h-4" />}
+                Gerar Word
+              </button>
+            )}
 
             <button
               type="button"

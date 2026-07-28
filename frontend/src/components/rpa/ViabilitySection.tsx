@@ -1,5 +1,4 @@
-import { Scale, FileInput, RefreshCw, Monitor, ShieldAlert, Link } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { Scale, FileInput, RefreshCw, Monitor, ShieldAlert } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -45,15 +44,6 @@ function ResultBadge({ value }: { value: string | number }) {
 const ViabilitySection = ({ inputs, update, results }: Props) => (
   <div className="space-y-4">
     <div className="grid sm:grid-cols-2 gap-4">
-      <ParameterCard icon={<Link className="w-4 h-4" />} title="Link da Especificação Funcional">
-        <Input
-          value={inputs.linkEspecificacao}
-          onChange={(e) => update("linkEspecificacao", e.target.value)}
-          placeholder="https://..."
-          className="bg-muted border-border"
-        />
-      </ParameterCard>
-
       <ParameterCard icon={<Scale className="w-4 h-4" />} title="Tipo de Decisão">
         <Select value={inputs.decisaoRegras} onValueChange={(v) => update("decisaoRegras", v)}>
           <SelectTrigger className="bg-muted border-border">
