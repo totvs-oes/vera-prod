@@ -178,6 +178,7 @@ export function useDashboardIndicators(filters: DashboardFilters): DashboardIndi
 
     const byClient = new Map<string, any[]>();
     estimates.forEach(row => {
+      if (row.ativo === false) return; // estimativa desativada: fora dos indicadores 
       const clientId = row.client_id != null ? String(row.client_id) : null;
       if (!clientId) return;
       if (!byClient.has(clientId)) byClient.set(clientId, []);

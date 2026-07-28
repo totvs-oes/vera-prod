@@ -63,7 +63,7 @@ function MeetingDetail({ ev, onClose }: { ev: MeetingEvent; onClose: () => void 
 
         {ev.fastAssessmentResponsible && (
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1">Resp. Fast Assessment</p>
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1">Resp. V.E.R.A</p>
             <p className="text-sm text-foreground">{ev.fastAssessmentResponsible}</p>
           </div>
         )}

@@ -19,6 +19,7 @@ import {
 import { calculateRPA } from '@/lib/rpa-calculator';
 import { calculateAI } from '@/lib/ai-calculator';
 import { MonthPicker } from '@/components/pipeline/MonthPicker';
+import { LookupComboboxField } from '@/components/LookupComboboxField';
 import { usePipeline } from '@/context/PipelineContext';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
@@ -46,7 +47,6 @@ const PRIORITY_OPTIONS: { value: Priority; label: string; active: string }[] = [
 ];
 
 const TECH_OPTIONS: { value: Technology; label: string; active: string }[] = [
-  { value: 'RPA', label: 'RPA', active: 'bg-blue-100 text-blue-700 border-blue-200' },
   { value: 'IA', label: 'IA', active: 'bg-purple-100 text-purple-700 border-purple-200' },
 ];
 
@@ -706,20 +706,19 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                     </select>
                   </Field>
 
-                  <div className="grid grid-cols-2 gap-3 items-end">
-                    <div className="flex items-center gap-3 h-8">
-                      <input
-                        type="checkbox"
-                        id="clienteTCloud"
-                        checked={form.clienteTCloud}
-                        onChange={e => set('clienteTCloud', e.target.checked)}
-                        className="w-4 h-4 accent-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Cliente no T-Cloud">
+                      <select
+                        className={cn(inputCls, 'bg-background', isChanged('clienteTCloud') && 'text-red-500')}
+                        value={form.clienteTCloud === null ? '' : form.clienteTCloud ? 'sim' : 'nao'}
+                        onChange={e => set('clienteTCloud', e.target.value === '' ? null : e.target.value === 'sim')}
                         disabled={isReadOnly}
-                      />
-                      <label htmlFor="clienteTCloud" className="text-sm font-medium text-foreground cursor-pointer select-none">
-                        Cliente no T-Cloud
-                      </label>
-                    </div>
+                      >
+                        <option value="">— Selecionar —</option>
+                        <option value="sim">Sim</option>
+                        <option value="nao">Não</option>
+                      </select>
+                    </Field>
                     <Field label="Código T">
                       <input
                         className={cn(inputCls, isChanged('codigoT') && 'text-red-500')}
@@ -731,18 +730,35 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                     </Field>
                   </div>
 
-                  <Field label="Cliente é de unidade?">
-                    <select
-                      className={cn(inputCls, 'bg-background', isChanged('clienteUnidade') && 'text-red-500')}
-                      value={form.clienteUnidade === null ? '' : form.clienteUnidade ? 'sim' : 'nao'}
-                      onChange={e => set('clienteUnidade', e.target.value === '' ? null : e.target.value === 'sim')}
-                      disabled={isReadOnly}
-                    >
-                      <option value="">— Selecionar —</option>
-                      <option value="sim">Sim</option>
-                      <option value="nao">Não</option>
-                    </select>
-                  </Field>
+                  <div className={cn("grid gap-3", form.clienteUnidade === true ? "grid-cols-2" : "grid-cols-1")}>
+                    <Field label="Cliente é de unidade?">
+                      <select
+                        className={cn(inputCls, 'bg-background', isChanged('clienteUnidade') && 'text-red-500')}
+                        value={form.clienteUnidade === null ? '' : form.clienteUnidade ? 'sim' : 'nao'}
+                        onChange={e => {
+                          const next = e.target.value === '' ? null : e.target.value === 'sim';
+                          setForm(prev => ({ ...prev, clienteUnidade: next, ...(next !== true ? { unidadeNome: '' } : {}) }));
+                        }}
+                        disabled={isReadOnly}
+                      >
+                        <option value="">— Selecionar —</option>
+                        <option value="sim">Sim</option>
+                        <option value="nao">Não</option>
+                      </select>
+                    </Field>
+
+                    {form.clienteUnidade === true && (
+                      <Field label="Unidade">
+                        <LookupComboboxField
+                          type="unidade"
+                          value={form.unidadeNome}
+                          onChange={(name) => set('unidadeNome', name)}
+                          placeholder="Buscar ou selecionar unidade..."
+                          disabled={isReadOnly}
+                        />
+                      </Field>
+                    )}
+                  </div>
                 </CollapsibleSection>
 
                 <CollapsibleSection label="Equipe">
@@ -755,7 +771,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                     />
                   </Field>
 
-                  <Field label="Responsável Fast Assessment">
+                  <Field label="Responsável V.E.R.A">
                     <select
                       className={cn(inputCls, 'bg-background', isChanged('fastAssessmentResponsible') && 'text-red-500')}
                       value={form.fastAssessmentResponsible}

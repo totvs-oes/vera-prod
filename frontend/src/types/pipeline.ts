@@ -45,10 +45,11 @@ export interface PipelineCard {
   lastContactAt: string | null;
   fastAssessmentResponsible: string;
   nomeFantasia: string;
-  clienteTCloud: boolean;
+  clienteTCloud: boolean | null;
   codigoT: string;
   probableSaleDate: string | null;
   clienteUnidade: boolean | null;
+  unidadeNome: string;
   segmento: string | null;
   createdAt: string;
   updatedAt: string;
@@ -113,7 +114,7 @@ export const emptyCard = (columnId: string): Omit<PipelineCard, 'id' | 'createdA
   responsible: '',
   temperature: 'morno',
   priority: 'media',
-  technology: 'RPA',
+  technology: 'IA',
   currentStatus: '',
   blocked: false,
   blockedReason: '',
@@ -131,9 +132,10 @@ export const emptyCard = (columnId: string): Omit<PipelineCard, 'id' | 'createdA
   lastContactAt: null,
   fastAssessmentResponsible: '',
   nomeFantasia: '',
-  clienteTCloud: false,
+  clienteTCloud: null,
   codigoT: '',
   probableSaleDate: null,
   clienteUnidade: null,
+  unidadeNome: '',
   segmento: null,
 });

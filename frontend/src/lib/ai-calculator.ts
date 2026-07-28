@@ -445,7 +445,7 @@ export const DEFAULT_AI_INPUTS: AIInputs = {
   acrescimoHoras: 0,
   margemPercentual: 15,
   percentualSustentacao: 5,
-  custoMedioRPA: 200,
+  custoMedioRPA: 0,
   custoImplantacao: 0,
   comentarios: "",
 };

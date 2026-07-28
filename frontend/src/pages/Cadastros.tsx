@@ -10,10 +10,10 @@ import {
 } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import {
-  LookupItem, AppSetting,
+  LookupItem, AppSetting, WordTemplateInfo,
   apiGetLookup, apiCreateLookup, apiDeleteLookup,
   apiGetSettings, apiUpdateSetting,
-  apiGetWordTemplate, apiUploadWordTemplate, apiDeleteWordTemplate,
+  apiListWordTemplates, apiGetWordTemplate, apiUploadWordTemplate, apiDeleteWordTemplate,
   apiGetPPTXTemplate, apiUploadPPTXTemplate, apiDeletePPTXTemplate,
   apiGetPremises, apiSavePremises,
 } from "@/lib/api";
@@ -789,21 +789,28 @@ function fmtBytes(b: number) {
 }
 
 function TemplateSection() {
-  const [template, setTemplate] = useState<{ name: string; size: number; uploadedAt: string | null; uploadedBy: string | null } | null>(null);
+  const [templates, setTemplates] = useState<WordTemplateInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [uploadPct, setUploadPct] = useState(0);
-  const [deleting, setDeleting] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    apiGetWordTemplate()
-      .then(t => setTemplate(t ? { name: t.name, size: t.size, uploadedAt: t.uploadedAt, uploadedBy: t.uploadedBy } : null))
+  const loadTemplates = () =>
+    apiListWordTemplates()
+      .then(setTemplates)
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, []);
+
+  useEffect(() => { loadTemplates(); }, []);
 
   const handleFile = async (file: File) => {
+    if (!newName.trim()) {
+      toast({ title: 'Nome obrigatório', description: 'Dê um nome ao template antes de selecionar o arquivo.', variant: 'destructive' });
+      return;
+    }
     if (!file.name.endsWith('.docx') && !file.name.endsWith('.doc')) {
       toast({ title: 'Arquivo inválido', description: 'Selecione um arquivo .docx ou .doc', variant: 'destructive' });
       return;
@@ -832,9 +839,12 @@ function TemplateSection() {
         reader.onerror = reject;
         reader.readAsDataURL(file);
       });
-      await apiUploadWordTemplate(file.name, base64, setUploadPct);
-      setTemplate({ name: file.name, size: file.size, uploadedAt: new Date().toISOString(), uploadedBy: null });
-      toast({ title: 'Template salvo!', description: `"${file.name}" configurado com sucesso.` });
+      const name = newName.trim();
+      await apiUploadWordTemplate(name, file.name, base64, setUploadPct);
+      toast({ title: 'Template salvo!', description: `"${name}" configurado com sucesso.` });
+      setAdding(false);
+      setNewName('');
+      loadTemplates();
     } catch (err: any) {
       toast({ title: 'Erro', description: err.message, variant: 'destructive' });
     } finally {
@@ -843,18 +853,17 @@ function TemplateSection() {
     }
   };
 
-  const handleDownload = async () => {
+  const handleDownload = async (t: WordTemplateInfo) => {
     try {
-      const t = await apiGetWordTemplate();
-      if (!t) return;
-      const byteChars = atob(t.base64);
+      const full = await apiGetWordTemplate(t.id);
+      const byteChars = atob(full.base64);
       const bytes = new Uint8Array(byteChars.length);
       for (let i = 0; i < byteChars.length; i++) bytes[i] = byteChars.charCodeAt(i);
       const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = t.name;
+      a.download = full.fileName;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err: any) {
@@ -862,86 +871,121 @@ function TemplateSection() {
     }
   };
 
-  const handleDelete = async () => {
-    setDeleting(true);
+  const handleDelete = async (id: number) => {
+    setDeletingId(id);
     try {
-      await apiDeleteWordTemplate();
-      setTemplate(null);
+      await apiDeleteWordTemplate(id);
+      setTemplates(prev => prev.filter(t => t.id !== id));
       toast({ title: 'Template removido' });
     } catch (err: any) {
       toast({ title: 'Erro', description: err.message, variant: 'destructive' });
     } finally {
-      setDeleting(false);
+      setDeletingId(null);
     }
   };
 
   return (
     <div className="space-y-8">
       <p className="text-xs text-muted-foreground">
-        Faça upload de um arquivo <strong>.docx</strong> com variáveis no padrão{' '}
+        Cadastre um ou mais templates <strong>.docx</strong> com variáveis no padrão{' '}
         <code className="bg-secondary px-1 rounded text-xs">{'{{variavel}}'}</code>.
-        Ao gerar o Word na tela de Propostas, o template será usado e as variáveis substituídas automaticamente.
+        Dê um nome a cada template — esse nome vira o botão de geração na tela de Propostas.
         Arquivos <strong>.doc</strong> (formato antigo) precisam ser convertidos para <strong>.docx</strong> no Word antes do upload.
       </p>
 
-      {/* Upload area */}
+      {/* Lista de templates */}
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground border-b border-border pb-2 mb-4">
-          Template Atual
-        </h3>
+        <div className="flex items-center justify-between border-b border-border pb-2 mb-4">
+          <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+            Templates Cadastrados
+          </h3>
+          {!adding && (
+            <button
+              onClick={() => setAdding(true)}
+              className="flex items-center gap-1.5 px-3 h-7 rounded-md border border-primary/40 text-xs text-primary hover:bg-primary/5 transition-colors"
+            >
+              <Plus className="w-3 h-3" />
+              Adicionar Template
+            </button>
+          )}
+        </div>
 
-        {loading ? (
-          <Skeleton className="h-16 w-full rounded-lg" />
-        ) : template ? (
-          <div className="flex items-center gap-3 p-4 rounded-lg border border-border bg-muted/30">
-            <FileText className="w-5 h-5 text-primary shrink-0" />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-foreground truncate">{template.name}</p>
-              <p className="text-xs text-muted-foreground">
-                Template ativo · {fmtBytes(template.size)}
-                {template.uploadedAt && <> · {new Date(template.uploadedAt).toLocaleDateString('pt-BR')}</>}
-                {template.uploadedBy && <> · {template.uploadedBy}</>}
-              </p>
+        <div className="space-y-2">
+          {loading ? (
+            <Skeleton className="h-16 w-full rounded-lg" />
+          ) : (
+            <>
+              {templates.map(t => (
+                <div key={t.id} className="flex items-center gap-3 p-4 rounded-lg border border-border bg-muted/30">
+                  <FileText className="w-5 h-5 text-primary shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">{t.name}</p>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {t.fileName} · {fmtBytes(t.size)}
+                      {t.uploadedAt && <> · {new Date(t.uploadedAt).toLocaleDateString('pt-BR')}</>}
+                      {t.uploadedBy && <> · {t.uploadedBy}</>}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => handleDownload(t)}
+                    className="flex items-center gap-1.5 px-3 h-7 rounded-md border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  >
+                    <Download className="w-3 h-3" />
+                    Baixar
+                  </button>
+                  <button
+                    onClick={() => handleDelete(t.id)}
+                    disabled={deletingId === t.id}
+                    className="flex items-center gap-1.5 px-3 h-7 rounded-md border border-red-200 text-xs text-red-500 hover:bg-red-50 disabled:opacity-50 transition-colors"
+                  >
+                    {deletingId === t.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <XIcon className="w-3 h-3" />}
+                    Remover
+                  </button>
+                </div>
+              ))}
+
+              {templates.length === 0 && !adding && (
+                <p className="text-xs text-muted-foreground py-4 text-center">
+                  Nenhum template cadastrado ainda.
+                </p>
+              )}
+            </>
+          )}
+
+          {adding && (
+            <div className="p-4 rounded-lg border-2 border-dashed border-primary/40 bg-primary/5 space-y-3">
+              <div>
+                <label className="text-xs text-muted-foreground block mb-1">Nome do template (aparecerá como botão em Propostas)</label>
+                <Input
+                  value={newName}
+                  onChange={e => setNewName(e.target.value)}
+                  placeholder="Ex.: Proposta Padrão"
+                  disabled={uploading}
+                  autoFocus
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => inputRef.current?.click()}
+                  disabled={uploading || !newName.trim()}
+                  className="flex items-center gap-1.5 px-3 h-8 rounded-md border border-border text-xs text-foreground hover:bg-muted disabled:opacity-50 transition-colors"
+                >
+                  {uploading
+                    ? <><Loader2 className="w-3 h-3 animate-spin" /> Enviando... {uploadPct}%</>
+                    : <><Upload className="w-3 h-3" /> Selecionar arquivo .docx</>
+                  }
+                </button>
+                <button
+                  onClick={() => { setAdding(false); setNewName(''); }}
+                  disabled={uploading}
+                  className="flex items-center gap-1.5 px-3 h-8 rounded-md text-xs text-muted-foreground hover:text-foreground disabled:opacity-50 transition-colors"
+                >
+                  Cancelar
+                </button>
+              </div>
             </div>
-            <button
-              onClick={handleDownload}
-              className="flex items-center gap-1.5 px-3 h-7 rounded-md border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            >
-              <Download className="w-3 h-3" />
-              Baixar
-            </button>
-            <button
-              onClick={handleDelete}
-              disabled={deleting}
-              className="flex items-center gap-1.5 px-3 h-7 rounded-md border border-red-200 text-xs text-red-500 hover:bg-red-50 disabled:opacity-50 transition-colors"
-            >
-              {deleting ? <Loader2 className="w-3 h-3 animate-spin" /> : <XIcon className="w-3 h-3" />}
-              Remover
-            </button>
-            <button
-              onClick={() => inputRef.current?.click()}
-              disabled={uploading}
-              className="flex items-center gap-1.5 px-3 h-7 rounded-md border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-50 transition-colors"
-            >
-              {uploading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Upload className="w-3 h-3" />}
-              Trocar
-            </button>
-          </div>
-        ) : (
-          <button
-            onClick={() => inputRef.current?.click()}
-            disabled={uploading}
-            className="w-full flex flex-col items-center gap-2 p-8 rounded-lg border-2 border-dashed border-border hover:border-primary/50 hover:bg-primary/5 disabled:opacity-50 transition-colors"
-          >
-            {uploading
-              ? <Loader2 className="w-6 h-6 text-primary animate-spin" />
-              : <Upload className="w-6 h-6 text-muted-foreground" />
-            }
-            <span className="text-sm text-muted-foreground">
-              {uploading ? `Enviando... ${uploadPct}%` : 'Clique para selecionar o template .docx'}
-            </span>
-          </button>
-        )}
+          )}
+        </div>
 
         <input
           ref={inputRef}
@@ -1282,10 +1326,18 @@ export function CadastrosContent() {
 
         <TabsContent value="pipeline">
           <div className="glass-card p-6">
-            <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground border-b border-border pb-2 mb-5">
-              Motivo de Vitória / Perda
-            </h3>
-            <LookupSection type="motivo_resultado" />
+            <Tabs defaultValue="motivo">
+              <TabsList className="mb-6">
+                <TabsTrigger value="motivo" className="font-display text-xs">Motivo de Vitória / Perda</TabsTrigger>
+                <TabsTrigger value="unidade" className="font-display text-xs">Unidade</TabsTrigger>
+              </TabsList>
+              <TabsContent value="motivo">
+                <LookupSection type="motivo_resultado" />
+              </TabsContent>
+              <TabsContent value="unidade">
+                <LookupSection type="unidade" />
+              </TabsContent>
+            </Tabs>
           </div>
         </TabsContent>
       </Tabs>

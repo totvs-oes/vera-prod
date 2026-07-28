@@ -63,8 +63,8 @@ const AppSidebar = () => {
         <Bot className="w-5 h-5 text-sidebar-primary shrink-0" />
         {!collapsed && (
           <div className="flex flex-col min-w-0">
-            <span className="font-bold text-xs text-sidebar-primary tracking-wide uppercase leading-tight">TOTVS</span>
-            <span className="font-medium text-[10px] text-sidebar-foreground/70 truncate leading-tight">Fast Assessment</span>
+            <span className="font-bold text-xs text-sidebar-primary tracking-wide uppercase leading-tight">V.E.R.A</span>
+            <span className="font-medium text-[10px] text-sidebar-foreground/70 truncate leading-tight">Value Engineering & Return Analysis</span>
           </div>
         )}
       </div>

@@ -287,12 +287,12 @@ function Cell({
   const baseClass = cn(
     'w-full bg-transparent text-xs outline-none border-0 py-1.5',
     'focus:ring-1 focus:ring-inset focus:ring-primary/60',
-    dirty && 'bg-amber-50 dark:bg-amber-950/20',
+    dirty && 'bg-amber-400/20',
   );
 
   return (
     <td
-      className={cn('p-0 border-r border-border last:border-r-0 relative', dirty && 'bg-amber-50 dark:bg-amber-950/20')}
+      className={cn('p-0 border-r border-border last:border-r-0 relative', dirty && 'bg-amber-400/20')}
       style={{ minWidth: col.width, maxWidth: col.width }}
     >
       <div className="flex items-center">

@@ -1,5 +1,4 @@
-import { Scale, FileInput, RefreshCw, Monitor, ShieldAlert, Link, BrainCircuit } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { Scale, FileInput, RefreshCw, Monitor, ShieldAlert, BrainCircuit } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -42,15 +41,6 @@ function ResultBadge({ value }: { value: string | number }) {
 const AIViabilitySection = ({ inputs, update, results }: Props) => (
   <div className="space-y-4">
     <div className="grid sm:grid-cols-2 gap-4">
-      <ParameterCard icon={<Link className="w-4 h-4" />} title="Link da Especificação Funcional">
-        <Input
-          value={inputs.linkEspecificacao}
-          onChange={(e) => update("linkEspecificacao", e.target.value)}
-          placeholder="https://..."
-          className="bg-muted border-border"
-        />
-      </ParameterCard>
-
       <ParameterCard icon={<BrainCircuit className="w-4 h-4" />} title="H. Nível de Raciocínio Necessário">
         <Select value={inputs.nivelRaciocinio} onValueChange={(v) => update("nivelRaciocinio", v)}>
           <SelectTrigger className="bg-muted border-border">

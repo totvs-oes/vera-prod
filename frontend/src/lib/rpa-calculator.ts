@@ -571,7 +571,7 @@ export const DEFAULT_RPA_INPUTS: RPAInputs = {
   acrescimoHoras: 0,
   margemPercentual: 15,
   percentualSustentacao: 5,
-  custoMedioRPA: 200,
+  custoMedioRPA: 0,
   custoImplantacao: 0,
   comentarios: "",
 };

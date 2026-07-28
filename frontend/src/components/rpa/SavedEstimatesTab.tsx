@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Save, Pencil, Trash2, Calendar, Building2, Bot, Filter, User, FolderOpen, BrainCircuit, ChevronsUpDown, Check, ChevronDown, ChevronRight, TableProperties } from "lucide-react";
+import { Save, Pencil, Trash2, Calendar, Building2, Bot, Filter, User, FolderOpen, BrainCircuit, ChevronsUpDown, Check, ChevronDown, ChevronRight, TableProperties, Power } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import {
@@ -17,7 +18,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { RPAInputs, calculateRPA, AREA_OPTIONS } from "@/lib/rpa-calculator";
 import { AIInputs, calculateAI } from "@/lib/ai-calculator";
-import { apiGetEstimates, apiDeleteEstimate } from "@/lib/api";
+import { apiGetEstimates, apiDeleteEstimate, apiSetEstimateAtivo } from "@/lib/api";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/utils";
@@ -145,7 +146,7 @@ function ComboboxFilter({ icon: Icon, placeholder, value, onChange, options, all
 
 // ── Client group ─────────────────────────────────────────────────────────────
 
-function ClientGroup({ clienteName, rows, user, isAdmin, canEdit, canDelete, onEdit, onDelete, onBulkEdit }: {
+function ClientGroup({ clienteName, rows, user, isAdmin, canEdit, canDelete, onEdit, onDelete, onBulkEdit, onToggleAtivo, onToggleAtivoAll }: {
   clienteName: string;
   rows: any[];
   user: any;
@@ -155,8 +156,14 @@ function ClientGroup({ clienteName, rows, user, isAdmin, canEdit, canDelete, onE
   onEdit: (est: any) => void;
   onDelete: (id: string) => void;
   onBulkEdit: (rows: any[]) => void;
+  onToggleAtivo: (id: string, value: boolean) => void;
+  onToggleAtivoAll: (rows: any[], value: boolean) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+
+  const allChecked = rows.length > 0 && rows.every((r) => r.ativo !== false);
+  const ativasCount = rows.filter((r) => r.ativo !== false).length;
+  const inativasCount = rows.length - ativasCount;
 
   return (
     <div className="glass-card overflow-hidden">
@@ -172,11 +179,23 @@ function ClientGroup({ clienteName, rows, user, isAdmin, canEdit, canDelete, onE
           <Badge variant="secondary" className="text-xs font-display">
             {rows.length} {rows.length === 1 ? "estimativa" : "estimativas"}
           </Badge>
+          <Badge variant="outline" className="text-xs font-display border-primary/40 text-primary">
+            {ativasCount} {ativasCount === 1 ? "ativa" : "ativas"}
+          </Badge>
+          <Badge variant="outline" className="text-xs font-display border-muted-foreground/40 text-muted-foreground">
+            {inativasCount} {inativasCount === 1 ? "inativa" : "inativas"}
+          </Badge>
           {expanded
             ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
             : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
           }
         </button>
+        <div className="flex items-center gap-1.5 shrink-0" title="Ativar/desativar todas as estimativas deste cliente">
+          <span className="text-xs text-muted-foreground font-display hidden sm:inline">
+            {allChecked ? "Todas ativas" : "Ativar todas"}
+          </span>
+          <Switch checked={allChecked} onCheckedChange={(value) => onToggleAtivoAll(rows, value)} />
+        </div>
         <button
           type="button"
           onClick={() => onBulkEdit(rows)}
@@ -226,6 +245,15 @@ function ClientGroup({ clienteName, rows, user, isAdmin, canEdit, canDelete, onE
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-1.5" title="Ativar/desativar esta estimativa">
+                      <span className="text-xs text-muted-foreground font-display">
+                        {est.ativo !== false ? "Ativa" : "Inativa"}
+                      </span>
+                      <Switch
+                        checked={est.ativo !== false}
+                        onCheckedChange={(value) => onToggleAtivo(est.id, value)}
+                      />
+                    </div>
                     {(isOwner || canEdit || canDelete) && (
                       <>
                         {(isOwner || canEdit) && (
@@ -270,6 +298,7 @@ const SavedEstimatesTab = ({ onEdit, initialCliente }: Props) => {
   const [filterArea, setFilterArea] = useState("");
   const [filterResponsavel, setFilterResponsavel] = useState("");
   const [filterTecnologia, setFilterTecnologia] = useState("");
+  const [filterAtivo, setFilterAtivo] = useState("");
   const [bulkEdit, setBulkEdit] = useState<{ clienteName: string; rows: any[] } | null>(null);
 
   const loadEstimates = () =>
@@ -296,15 +325,52 @@ const SavedEstimatesTab = ({ onEdit, initialCliente }: Props) => {
     onEdit(dbRowToInputs(row), row.id);
   };
 
+  const handleToggleAtivo = async (id: string, value: boolean) => {
+    const previous = estimates;
+    const est = estimates.find((e) => e.id === id);
+    setEstimates((prev) => prev.map((e) => (e.id === id ? { ...e, ativo: value } : e)));
+    try {
+      await apiSetEstimateAtivo(id, value);
+      const nomePart = est?.nome ? `"${est.nome}" foi ${value ? "ativada" : "desativada"}.` : "";
+      toast({
+        title: value ? "Estimativa ativada" : "Estimativa desativada",
+        description: value
+          ? nomePart || undefined
+          : `${nomePart} Ela não será considerada nos filtros e indicadores.`.trim(),
+      });
+    } catch (err: any) {
+      setEstimates(previous);
+      toast({ title: "Erro", description: err.message ?? "Não foi possível atualizar o status da estimativa.", variant: "destructive" });
+    }
+  };
+
+  const handleToggleAtivoAll = async (rows: any[], value: boolean) => {
+    const ids = new Set(rows.map((r) => r.id));
+    const previous = estimates;
+    setEstimates((prev) => prev.map((e) => (ids.has(e.id) ? { ...e, ativo: value } : e)));
+    try {
+      await Promise.all(rows.map((r) => apiSetEstimateAtivo(r.id, value)));
+      const countPart = `${rows.length} ${rows.length === 1 ? "estimativa foi" : "estimativas foram"} ${value ? "ativadas" : "desativadas"}.`;
+      toast({
+        title: value ? "Estimativas ativadas" : "Estimativas desativadas",
+        description: value ? countPart : `${countPart} Elas não serão consideradas nos filtros e indicadores.`,
+      });
+    } catch (err: any) {
+      setEstimates(previous);
+      toast({ title: "Erro", description: err.message ?? "Não foi possível atualizar o status das estimativas.", variant: "destructive" });
+    }
+  };
+
   const filtered = useMemo(() => {
     return estimates.filter((est) => {
       const matchCliente = !filterCliente || est.cliente === filterCliente;
       const matchArea = !filterArea || est.area === filterArea;
       const matchResp = !filterResponsavel || est.responsavel === filterResponsavel;
       const matchTecnologia = !filterTecnologia || est.type === filterTecnologia;
-      return matchCliente && matchArea && matchResp && matchTecnologia;
+      const matchAtivo = !filterAtivo || (filterAtivo === "ativas" ? est.ativo !== false : est.ativo === false);
+      return matchCliente && matchArea && matchResp && matchTecnologia && matchAtivo;
     });
-  }, [estimates, filterCliente, filterArea, filterResponsavel, filterTecnologia]);
+  }, [estimates, filterCliente, filterArea, filterResponsavel, filterTecnologia, filterAtivo]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, any[]>();
@@ -334,7 +400,12 @@ const SavedEstimatesTab = ({ onEdit, initialCliente }: Props) => {
     { value: "ai", label: "LYNN - IA" },
   ];
 
-  const hasFilters = filterCliente || filterArea || filterResponsavel || filterTecnologia;
+  const ativoOptions = [
+    { value: "ativas", label: "Ativas" },
+    { value: "inativas", label: "Inativas" },
+  ];
+
+  const hasFilters = filterCliente || filterArea || filterResponsavel || filterTecnologia || filterAtivo;
 
   if (loading) {
     return (
@@ -351,12 +422,12 @@ const SavedEstimatesTab = ({ onEdit, initialCliente }: Props) => {
           <Filter className="w-4 h-4 text-muted-foreground" />
           <span className="text-xs font-display font-semibold uppercase tracking-widest text-muted-foreground">Filtros</span>
           {hasFilters && (
-            <Button variant="ghost" size="sm" className="text-xs h-6 ml-auto" onClick={() => { setFilterCliente(""); setFilterArea(""); setFilterResponsavel(""); setFilterTecnologia(""); }}>
+            <Button variant="ghost" size="sm" className="text-xs h-6 ml-auto" onClick={() => { setFilterCliente(""); setFilterArea(""); setFilterResponsavel(""); setFilterTecnologia(""); setFilterAtivo(""); }}>
               Limpar
             </Button>
           )}
         </div>
-        <div className="grid sm:grid-cols-4 gap-3">
+        <div className="grid sm:grid-cols-5 gap-3">
           <ComboboxFilter
             icon={BrainCircuit}
             placeholder="Tecnologia"
@@ -389,6 +460,14 @@ const SavedEstimatesTab = ({ onEdit, initialCliente }: Props) => {
             options={responsavelOptions}
             allLabel="Todos"
           />
+          <ComboboxFilter
+            icon={Power}
+            placeholder="Status"
+            value={filterAtivo}
+            onChange={setFilterAtivo}
+            options={ativoOptions}
+            allLabel="Todos"
+          />
         </div>
       </div>
 
@@ -417,6 +496,8 @@ const SavedEstimatesTab = ({ onEdit, initialCliente }: Props) => {
               onEdit={handleEdit}
               onDelete={(id) => setDeleteId(id)}
               onBulkEdit={(r) => setBulkEdit({ clienteName, rows: r })}
+              onToggleAtivo={handleToggleAtivo}
+              onToggleAtivoAll={handleToggleAtivoAll}
             />
           ))}
         </div>

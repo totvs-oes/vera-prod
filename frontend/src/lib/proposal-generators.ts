@@ -8,7 +8,7 @@ import mammoth from 'mammoth';
 import html2canvas from 'html2canvas';
 import { calculateRPA } from './rpa-calculator';
 import { calculateAI } from './ai-calculator';
-import { apiGetWordTemplate, apiGetPPTXTemplate, apiAIChat } from './api';
+import { apiGetPPTXTemplate, apiAIChat } from './api';
 
 export interface ProposalData {
   clientName: string;
@@ -216,9 +216,7 @@ async function generatePDFFromTemplate(data: ProposalData, template: { name: str
 
 // ── PDF ───────────────────────────────────────────────────────────────────────
 
-export async function generatePDF(data: ProposalData) {
-  // Use template if available
-  const template = await apiGetWordTemplate().catch(() => null);
+export async function generatePDF(data: ProposalData, template?: { name: string; base64: string } | null) {
   if (template) {
     await generatePDFFromTemplate(data, template);
     return;
@@ -488,9 +486,7 @@ async function generateWordFromTemplate(data: ProposalData, template: { name: st
   URL.revokeObjectURL(url);
 }
 
-export async function generateWord(data: ProposalData) {
-  // Use template if available
-  const template = await apiGetWordTemplate().catch(() => null);
+export async function generateWord(data: ProposalData, template?: { name: string; base64: string } | null) {
   if (template) {
     await generateWordFromTemplate(data, template);
     return;

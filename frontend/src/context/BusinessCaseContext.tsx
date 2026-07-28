@@ -200,7 +200,9 @@ export function BusinessCaseProvider({ children, isReadOnly = false }: { childre
           avgWorkDays: Number(row.media_dias_mes ?? 22),
           goLiveDate: existing?.goLiveDate ?? '',
           automationCompression: existing?.automationCompression ?? percentualAutomacao,
-          enabled: existing?.enabled !== false,
+          // Sem estado prévio (primeiro carregamento): reflete o campo `ativo` do banco.
+          // Com estado prévio: preserva a marcação que o usuário já fez (local, não grava `ativo`).
+          enabled: existing ? existing.enabled !== false : row.ativo !== false,
         };
       });
     });

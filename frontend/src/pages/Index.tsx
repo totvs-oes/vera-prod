@@ -114,8 +114,8 @@ const Index = () => {
                     <SelectValue placeholder="Selecione o tipo de automação..." />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="rpa">
-                      <span className="flex items-center gap-2 hidden" >
+                    <SelectItem value="rpa" className="hidden">
+                      <span className="flex items-center gap-2">
                         <Bot className="w-4 h-4" />
                         RPA - (Descontinuado)
                       </span>
