@@ -338,8 +338,14 @@ export function useCalculations(
 
     // TIR precisa de ao menos uma troca de sinal na série: sem um Ano 0 negativo (investimento inicial),
     // os fluxos anuais são só positivos e o método de Newton-Raphson não converge (retorna null).
+    // FC_0 = -(OPEX TI Inicial + Consultoria + Custo Rescisório), onde OPEX TI Inicial e Custo
+    // Rescisório são os valores do Ano 1 — esses mesmos valores já estão dentro do fluxo de caixa
+    // livre do Ano 1, então FC_1 soma de volta |FC_0| pra não contar esse investimento duas vezes.
     const totalConsulting = annualSummaries.reduce((s, a) => s + a.consultingCosts, 0);
-    const annualCFs = [-totalConsulting, ...annualSummaries.map(a => a.freeCashFlow)];
+    const ano1 = annualSummaries[0];
+    const fc0 = -((ano1?.opexIT ?? 0) + totalConsulting + (ano1?.terminationCosts ?? 0));
+    const fc1 = (ano1?.freeCashFlow ?? 0) + Math.abs(fc0);
+    const annualCFs = [fc0, fc1, ...annualSummaries.slice(1).map(a => a.freeCashFlow)];
     const irr = calculateIRR(annualCFs);
 
     let paybackMonths: number | null = null;
