@@ -260,7 +260,7 @@ export function MemoriaTab() {
         </div>
         <Row
           label="TIR"
-          formula="Taxa r tal que Σ FC_n ÷ (1+r)^n = 0, n = 0…7, com FC_0 = −Consultoria Total (investimento inicial)  [Newton-Raphson]"
+          formula="Taxa r tal que Σ FC_n ÷ (1+r)^n = 0, n = 0…7, com FC_0 = −(OPEX TI Inicial + Consultoria + Custo Rescisório) e FC_1 = Fluxo de Caixa Livre do Ano 1 + |FC_0|  [Newton-Raphson]"
           value={metrics.irr !== null ? `${(metrics.irr * 100).toFixed(2)}% a.a.` : 'Não convergiu'}
           highlight
         />
