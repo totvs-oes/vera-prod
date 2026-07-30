@@ -26,6 +26,7 @@ import {
   Collapsible, CollapsibleContent, CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import AppLayout from "@/components/AppLayout";
+import { PageTitle } from "@/components/PageTitle";
 import { ClientComboboxField } from "@/components/ClientComboboxField";
 import { apiGetEstimates, apiUpdateEstimate, apiGetClientComments, apiAddClientComment, apiDeleteClientComment, ClientComment } from "@/lib/api";
 import { exportAIBatchToCSV } from "@/lib/export-utils";
@@ -33,7 +34,7 @@ import { calculateRPA, FREQUENCIA_OPTIONS } from "@/lib/rpa-calculator";
 import { calculateAI, AIInputs, AIResults } from "@/lib/ai-calculator";
 import { dbRowToInputs } from "@/lib/estimate-metrics";
 import { useAuth } from "@/context/AuthContext";
-import { toast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -205,7 +206,7 @@ function CommentsPanel({ clientName, currentUserId, isAdmin, canWrite, canDelete
     setLoading(true);
     apiGetClientComments(clientName)
       .then(setComments)
-      .catch(() => toast({ title: 'Erro', description: 'Não foi possível carregar os comentários.', variant: 'destructive' }))
+      .catch(() => toast.error('Erro', { description: 'Não foi possível carregar os comentários.' }))
       .finally(() => setLoading(false));
   }, [clientName]);
 
@@ -218,7 +219,7 @@ function CommentsPanel({ clientName, currentUserId, isAdmin, canWrite, canDelete
       setText('');
       textareaRef.current?.focus();
     } catch (err: any) {
-      toast({ title: 'Erro', description: err.message ?? 'Não foi possível salvar.', variant: 'destructive' });
+      toast.error('Erro', { description: err.message ?? 'Não foi possível salvar.' });
     } finally {
       setSubmitting(false);
     }
@@ -230,7 +231,7 @@ function CommentsPanel({ clientName, currentUserId, isAdmin, canWrite, canDelete
       await apiDeleteClientComment(id);
       setComments(prev => prev.filter(c => c.id !== id));
     } catch (err: any) {
-      toast({ title: 'Erro', description: err.message ?? 'Não foi possível excluir.', variant: 'destructive' });
+      toast.error('Erro', { description: err.message ?? 'Não foi possível excluir.' });
     } finally {
       setDeletingId(null);
     }
@@ -393,7 +394,7 @@ const ClientAnalysis = () => {
       .then((data) => {
         setAllEstimates(data);
       })
-      .catch(() => toast({ title: "Erro", description: "Não foi possível carregar as estimativas.", variant: "destructive" }))
+      .catch(() => toast.error("Erro", { description: "Não foi possível carregar as estimativas." }))
       .finally(() => setLoading(false));
   }, []);
 
@@ -536,9 +537,9 @@ const ClientAnalysis = () => {
       setAllEstimates((prev) =>
         prev.map((e) => e.id === id ? { ...e, percentual_sustentacao: inputs.percentualSustentacao } : e)
       );
-      toast({ title: "Salvo", description: "% Sustentação atualizado." });
+      toast.success("Salvo", { description: "% Sustentação atualizado." });
     } catch (err: any) {
-      toast({ title: "Erro ao salvar", description: err.message ?? "Não foi possível salvar.", variant: "destructive" });
+      toast.error("Erro ao salvar", { description: err.message ?? "Não foi possível salvar." });
     } finally {
       setSavingIds((prev) => { const s = new Set(prev); s.delete(id); return s; });
     }
@@ -552,9 +553,9 @@ const ClientAnalysis = () => {
       setAllEstimates((prev) =>
         prev.map((e) => e.id === id ? { ...e, margem_percentual: inputs.margemPercentual } : e)
       );
-      toast({ title: "Salvo", description: "Margem (%) atualizada." });
+      toast.success("Salvo", { description: "Margem (%) atualizada." });
     } catch (err: any) {
-      toast({ title: "Erro ao salvar", description: err.message ?? "Não foi possível salvar.", variant: "destructive" });
+      toast.error("Erro ao salvar", { description: err.message ?? "Não foi possível salvar." });
     } finally {
       setSavingIds((prev) => { const s = new Set(prev); s.delete(id); return s; });
     }
@@ -568,9 +569,9 @@ const ClientAnalysis = () => {
       setAllEstimates((prev) =>
         prev.map((e) => e.id === id ? { ...e, custo_medio_rpa: custoRecorrente } : e)
       );
-      toast({ title: "Salvo", description: "Valor recorrente atualizado com sucesso." });
+      toast.success("Salvo", { description: "Valor recorrente atualizado com sucesso." });
     } catch (err: any) {
-      toast({ title: "Erro ao salvar", description: err.message ?? "Não foi possível salvar.", variant: "destructive" });
+      toast.error("Erro ao salvar", { description: err.message ?? "Não foi possível salvar." });
     } finally {
       setSavingIds((prev) => { const s = new Set(prev); s.delete(id); return s; });
     }
@@ -584,9 +585,9 @@ const ClientAnalysis = () => {
       setAllEstimates((prev) =>
         prev.map((e) => e.id === id ? { ...e, margem_recorrente: inputs.margemRecorrente } : e)
       );
-      toast({ title: "Salvo", description: "Margem recorrente (%) atualizada." });
+      toast.success("Salvo", { description: "Margem recorrente (%) atualizada." });
     } catch (err: any) {
-      toast({ title: "Erro ao salvar", description: err.message ?? "Não foi possível salvar.", variant: "destructive" });
+      toast.error("Erro ao salvar", { description: err.message ?? "Não foi possível salvar." });
     } finally {
       setSavingIds((prev) => { const s = new Set(prev); s.delete(id); return s; });
     }
@@ -600,9 +601,9 @@ const ClientAnalysis = () => {
       setAllEstimates((prev) =>
         prev.map((e) => e.id === id ? { ...e, custo_implantacao: inputs.custoImplantacao } : e)
       );
-      toast({ title: "Salvo", description: "Custo de implantação atualizado." });
+      toast.success("Salvo", { description: "Custo de implantação atualizado." });
     } catch (err: any) {
-      toast({ title: "Erro ao salvar", description: err.message ?? "Não foi possível salvar.", variant: "destructive" });
+      toast.error("Erro ao salvar", { description: err.message ?? "Não foi possível salvar." });
     } finally {
       setSavingIds((prev) => { const s = new Set(prev); s.delete(id); return s; });
     }
@@ -827,13 +828,11 @@ const ClientAnalysis = () => {
   return (
     <AppLayout>
       <div className="max-w-7xl mx-auto w-full px-4 py-10 space-y-8">
-        {/* Header */}
-        <div className="space-y-1 text-center">
-          <div className="flex items-center justify-center gap-2 text-primary">
-            <h1 className="text-xl font-display font-bold glow-text">Análise por Cliente</h1>
-          </div>
-          <p className="text-sm text-muted-foreground">Visão consolidada de todas as automações vinculadas ao cliente selecionado.</p>
-        </div>
+        <PageTitle
+          className="text-center"
+          title="Análise por Cliente"
+          description="Visão consolidada de todas as automações vinculadas ao cliente selecionado."
+        />
 
         {/* Client selector */}
         {loading ? (

@@ -2,13 +2,14 @@ import { useState, useEffect, useRef } from "react";
 import { ClipboardList, Plus, Trash2, Loader2, Save, Upload, FileText, X as XIcon, Pencil, Check, Download } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import AppLayout from "@/components/AppLayout";
+import { PageTitle } from "@/components/PageTitle";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { toast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import {
   LookupItem, AppSetting, WordTemplateInfo,
   apiGetLookup, apiCreateLookup, apiDeleteLookup,
@@ -49,7 +50,7 @@ function LookupSection({ type }: { type: string }) {
   const fetchItems = async () => {
     setLoading(true);
     try { setItems(await apiGetLookup(type)); }
-    catch (err: any) { toast({ title: "Erro", description: err.message, variant: "destructive" }); }
+    catch (err: any) { toast.error("Erro", { description: err.message }); }
     finally { setLoading(false); }
   };
 
@@ -57,7 +58,7 @@ function LookupSection({ type }: { type: string }) {
     const label = newLabel.trim();
     if (!label) return;
     if (items.some((i) => i.label.toLowerCase() === label.toLowerCase())) {
-      toast({ title: "Duplicado", description: `"${label}" já está cadastrado.`, variant: "destructive" });
+      toast.error("Duplicado", { description: `"${label}" já está cadastrado.` });
       return;
     }
     setSaving(true);
@@ -66,9 +67,9 @@ function LookupSection({ type }: { type: string }) {
       setItems((prev) => [...prev, created].sort((a, b) => a.label.localeCompare(b.label)));
       setNewLabel("");
       inputRef.current?.focus();
-      toast({ title: "Cadastrado!", description: `"${label}" adicionado.` });
+      toast.success("Cadastrado!", { description: `"${label}" adicionado.` });
     } catch (err: any) {
-      toast({ title: "Erro", description: err.message, variant: "destructive" });
+      toast.error("Erro", { description: err.message });
     } finally { setSaving(false); }
   };
 
@@ -77,9 +78,9 @@ function LookupSection({ type }: { type: string }) {
     try {
       await apiDeleteLookup(item.id);
       setItems((prev) => prev.filter((i) => i.id !== item.id));
-      toast({ title: "Removido", description: `"${item.label}" foi removido.` });
+      toast.success("Removido", { description: `"${item.label}" foi removido.` });
     } catch (err: any) {
-      toast({ title: "Erro", description: err.message, variant: "destructive" });
+      toast.error("Erro", { description: err.message });
     } finally { setDeletingId(null); }
   };
 
@@ -246,7 +247,7 @@ function SettingsSection() {
         setValues(map);
         setOriginal(map);
       })
-      .catch(() => toast({ title: "Erro", description: "Falha ao carregar configurações.", variant: "destructive" }))
+      .catch(() => toast.error("Erro", { description: "Falha ao carregar configurações." }))
       .finally(() => setLoading(false));
   }, []);
 
@@ -259,9 +260,9 @@ function SettingsSection() {
       const changed = Object.entries(values).filter(([k, v]) => original[k] !== v);
       await Promise.all(changed.map(([k, v]) => apiUpdateSetting(k, v)));
       setOriginal({ ...values });
-      toast({ title: "Salvo!", description: "Configurações atualizadas com sucesso." });
+      toast.success("Salvo!", { description: "Configurações atualizadas com sucesso." });
     } catch (err: any) {
-      toast({ title: "Erro", description: err.message, variant: "destructive" });
+      toast.error("Erro", { description: err.message });
     } finally {
       setSaving(false);
     }
@@ -369,7 +370,7 @@ function BCSettingsSection() {
         setValues(map);
         setOriginal(map);
       })
-      .catch(() => toast({ title: "Erro", description: "Falha ao carregar configurações do BC.", variant: "destructive" }))
+      .catch(() => toast.error("Erro", { description: "Falha ao carregar configurações do BC." }))
       .finally(() => setLoading(false));
   }, []);
 
@@ -389,9 +390,9 @@ function BCSettingsSection() {
       const changed = Object.entries(values).filter(([k, v]) => original[k] !== v);
       await Promise.all(changed.map(([k, v]) => apiUpdateSetting(k, v)));
       setOriginal({ ...values });
-      toast({ title: "Salvo!", description: "Configurações do BC atualizadas." });
+      toast.success("Salvo!", { description: "Configurações do BC atualizadas." });
     } catch (err: any) {
-      toast({ title: "Erro", description: err.message, variant: "destructive" });
+      toast.error("Erro", { description: err.message });
     } finally { setSaving(false); }
   };
 
@@ -478,7 +479,7 @@ function AISettingsSection() {
         setValues(map);
         setOriginal(map);
       })
-      .catch(() => toast({ title: "Erro", description: "Falha ao carregar configurações da IA.", variant: "destructive" }))
+      .catch(() => toast.error("Erro", { description: "Falha ao carregar configurações da IA." }))
       .finally(() => setLoading(false));
   }, []);
 
@@ -492,9 +493,9 @@ function AISettingsSection() {
       const changed = Object.entries(values).filter(([k, v]) => original[k] !== v && v.trim() !== '');
       await Promise.all(changed.map(([k, v]) => apiUpdateSetting(k, v)));
       setOriginal({ ...values });
-      toast({ title: "Salvo!", description: "Configurações da IA atualizadas." });
+      toast.success("Salvo!", { description: "Configurações da IA atualizadas." });
     } catch (err: any) {
-      toast({ title: "Erro", description: err.message, variant: "destructive" });
+      toast.error("Erro", { description: err.message });
     } finally { setSaving(false); }
   };
 
@@ -588,7 +589,7 @@ function PremissasSection() {
   useEffect(() => {
     apiGetPremises()
       .then(setItems)
-      .catch(() => toast({ title: 'Erro', description: 'Falha ao carregar premissas.', variant: 'destructive' }))
+      .catch(() => toast.error('Erro', { description: 'Falha ao carregar premissas.' }))
       .finally(() => setLoading(false));
   }, []);
 
@@ -597,7 +598,7 @@ function PremissasSection() {
     try {
       await apiSavePremises(next);
     } catch (err: any) {
-      toast({ title: 'Erro ao salvar', description: err.message, variant: 'destructive' });
+      toast.error('Erro ao salvar', { description: err.message });
     } finally { setSaving(false); }
   };
 
@@ -808,11 +809,11 @@ function TemplateSection() {
 
   const handleFile = async (file: File) => {
     if (!newName.trim()) {
-      toast({ title: 'Nome obrigatório', description: 'Dê um nome ao template antes de selecionar o arquivo.', variant: 'destructive' });
+      toast.error('Nome obrigatório', { description: 'Dê um nome ao template antes de selecionar o arquivo.' });
       return;
     }
     if (!file.name.endsWith('.docx') && !file.name.endsWith('.doc')) {
-      toast({ title: 'Arquivo inválido', description: 'Selecione um arquivo .docx ou .doc', variant: 'destructive' });
+      toast.error('Arquivo inválido', { description: 'Selecione um arquivo .docx ou .doc' });
       return;
     }
 
@@ -822,10 +823,8 @@ function TemplateSection() {
     const bytes = new Uint8Array(header);
     const isZip = bytes[0] === 0x50 && bytes[1] === 0x4B; // PK magic
     if (!isZip) {
-      toast({
-        title: 'Formato não suportado',
+      toast.error('Formato não suportado', {
         description: 'Arquivos .doc (formato antigo) não são compatíveis. Abra o arquivo no Word, salve como "Documento Word (.docx)" e faça o upload novamente.',
-        variant: 'destructive',
       });
       return;
     }
@@ -841,12 +840,12 @@ function TemplateSection() {
       });
       const name = newName.trim();
       await apiUploadWordTemplate(name, file.name, base64, setUploadPct);
-      toast({ title: 'Template salvo!', description: `"${name}" configurado com sucesso.` });
+      toast.success('Template salvo!', { description: `"${name}" configurado com sucesso.` });
       setAdding(false);
       setNewName('');
       loadTemplates();
     } catch (err: any) {
-      toast({ title: 'Erro', description: err.message, variant: 'destructive' });
+      toast.error('Erro', { description: err.message });
     } finally {
       setUploading(false);
       setUploadPct(0);
@@ -867,7 +866,7 @@ function TemplateSection() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err: any) {
-      toast({ title: 'Erro', description: err.message, variant: 'destructive' });
+      toast.error('Erro', { description: err.message });
     }
   };
 
@@ -876,9 +875,9 @@ function TemplateSection() {
     try {
       await apiDeleteWordTemplate(id);
       setTemplates(prev => prev.filter(t => t.id !== id));
-      toast({ title: 'Template removido' });
+      toast.success('Template removido');
     } catch (err: any) {
-      toast({ title: 'Erro', description: err.message, variant: 'destructive' });
+      toast.error('Erro', { description: err.message });
     } finally {
       setDeletingId(null);
     }
@@ -1066,14 +1065,14 @@ function PPTXTemplateSection() {
 
   const handleFile = async (file: File) => {
     if (!file.name.endsWith('.pptx')) {
-      toast({ title: 'Arquivo inválido', description: 'Selecione um arquivo .pptx', variant: 'destructive' });
+      toast.error('Arquivo inválido', { description: 'Selecione um arquivo .pptx' });
       return;
     }
     const header = await file.slice(0, 4).arrayBuffer();
     const bytes = new Uint8Array(header);
     const isZip = bytes[0] === 0x50 && bytes[1] === 0x4B;
     if (!isZip) {
-      toast({ title: 'Formato não suportado', description: 'O arquivo não é um .pptx válido.', variant: 'destructive' });
+      toast.error('Formato não suportado', { description: 'O arquivo não é um .pptx válido.' });
       return;
     }
     setUploading(true);
@@ -1087,9 +1086,9 @@ function PPTXTemplateSection() {
       });
       await apiUploadPPTXTemplate(file.name, base64, setUploadPct);
       setTemplate({ name: file.name, size: file.size, uploadedAt: new Date().toISOString(), uploadedBy: null });
-      toast({ title: 'Template salvo!', description: `"${file.name}" configurado com sucesso.` });
+      toast.success('Template salvo!', { description: `"${file.name}" configurado com sucesso.` });
     } catch (err: any) {
-      toast({ title: 'Erro', description: err.message, variant: 'destructive' });
+      toast.error('Erro', { description: err.message });
     } finally {
       setUploading(false);
       setUploadPct(0);
@@ -1111,7 +1110,7 @@ function PPTXTemplateSection() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err: any) {
-      toast({ title: 'Erro', description: err.message, variant: 'destructive' });
+      toast.error('Erro', { description: err.message });
     }
   };
 
@@ -1120,9 +1119,9 @@ function PPTXTemplateSection() {
     try {
       await apiDeletePPTXTemplate();
       setTemplate(null);
-      toast({ title: 'Template removido' });
+      toast.success('Template removido');
     } catch (err: any) {
-      toast({ title: 'Erro', description: err.message, variant: 'destructive' });
+      toast.error('Erro', { description: err.message });
     } finally {
       setDeleting(false);
     }
@@ -1347,13 +1346,11 @@ export function CadastrosContent() {
 const Cadastros = () => (
   <AppLayout>
     <div className="max-w-4xl mx-auto px-6 py-12 space-y-8">
-      <header className="space-y-1">
-        <div className="flex items-center gap-2 text-primary">
-          <ClipboardList className="w-5 h-5" />
-          <h1 className="text-xl font-bold tracking-tight text-foreground font-display">Cadastros</h1>
-        </div>
-        <p className="text-muted-foreground text-sm">Gerencie as opções e configurações dos formulários.</p>
-      </header>
+      <PageTitle
+        icon={ClipboardList}
+        title="Cadastros"
+        description="Gerencie as opções e configurações dos formulários."
+      />
       <CadastrosContent />
     </div>
   </AppLayout>

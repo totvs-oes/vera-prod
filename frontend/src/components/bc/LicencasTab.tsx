@@ -2,8 +2,7 @@ import { useRef } from 'react';
 import { useBusinessCase } from '@/context/BusinessCaseContext';
 import { CurrencyInput } from '@/components/ui/currency-input';
 import { DecimalInput } from '@/components/ui/decimal-input';
-import { ToastAction } from '@/components/ui/toast';
-import { toast } from '@/hooks/use-toast';
+import { toast } from 'sonner';
 
 export function LicencasTab() {
   const { recurringCosts, addRecurringCost, updateRecurringCost, removeRecurringCost, isReadOnly } = useBusinessCase();
@@ -23,19 +22,14 @@ export function LicencasTab() {
     if (lastPromptedValue.current === value) return;
     lastPromptedValue.current = value;
 
-    toast({
-      title: 'Replicar valor?',
+    toast('Replicar valor?', {
       description: `Deseja aplicar R$ ${value.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} aos demais anos de licenciamento?`,
-      action: (
-        <ToastAction
-          altText="Replicar para os anos seguintes"
-          onClick={() => {
-            licenseRows.slice(1).forEach(rc => updateRecurringCost(rc.id, { monthlyValue: value }));
-          }}
-        >
-          Sim, replicar
-        </ToastAction>
-      ),
+      action: {
+        label: 'Sim, replicar',
+        onClick: () => {
+          licenseRows.slice(1).forEach(rc => updateRecurringCost(rc.id, { monthlyValue: value }));
+        },
+      },
     });
   };
 

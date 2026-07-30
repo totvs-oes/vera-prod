@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
 import AppLayout from '@/components/AppLayout';
+import { PageTitle } from '@/components/PageTitle';
 import { cn } from '@/lib/utils';
 
 interface UserRow {
@@ -440,7 +441,7 @@ export function UsuariosTab() {
 const AdminPanel = () => (
   <AppLayout>
     <div className="max-w-5xl mx-auto w-full px-4 py-10 space-y-6">
-      <h1 className="text-xl font-bold glow-text">Painel Admin</h1>
+      <PageTitle title="Painel Admin" />
       <UsuariosTab />
     </div>
   </AppLayout>

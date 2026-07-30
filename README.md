@@ -1,4 +1,4 @@
-# fast-assessment
+# V.E.R.A
 
 Plataforma de gestão comercial e de automações. Centraliza o pipeline de vendas, reuniões, propostas, business cases e análise de viabilidade de projetos de RPA e IA.
 
@@ -22,7 +22,7 @@ Plataforma de gestão comercial e de automações. Centraliza o pipeline de vend
 | Banco de dados | PostgreSQL |
 | Autenticação | JWT + bcryptjs |
 | IA | Anthropic Claude API |
-| Deploy | Vercel |
+| Deploy | Docker Compose (via SSH + GitHub Actions) |
 
 ## Pré-requisitos
 
@@ -91,9 +91,9 @@ fast-assessment/
 │       ├── middleware/      # Auth e outros middlewares
 │       └── index.ts        # Entry point do servidor
 ├── package.json            # Scripts raiz (concurrently)
-└── vercel.json             # Configuração de deploy
+└── docker-compose.yml      # Orquestração dos containers (frontend, backend, banco)
 ```
 
-## Deploy (Vercel)
+## Deploy
 
-O projeto está configurado para deploy na Vercel via `vercel.json`. Configure as variáveis de ambiente no painel da Vercel antes do primeiro deploy.
+O deploy é feito via Docker Compose em um servidor próprio, acionado por SSH através do GitHub Actions (`.github/workflows/deploy.yml`) a cada push na branch `develop`. Veja [README-DOCKER.md](./README-DOCKER.md) para detalhes de como rodar os containers localmente ou em produção.

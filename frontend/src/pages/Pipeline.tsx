@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import AppLayout from '@/components/AppLayout';
+import { PageTitle } from '@/components/PageTitle';
 import { useLocation } from 'react-router-dom';
 import { usePipeline } from '@/context/PipelineContext';
 import { KanbanBoard } from '@/components/pipeline/KanbanBoard';
@@ -300,10 +301,7 @@ function PipelineContent() {
     <div className="flex flex-col h-full gap-4 p-6 min-h-0">
       {/* Page header */}
       <div className="flex items-center justify-between shrink-0">
-        <div>
-          <h1 className="text-xl font-bold text-foreground">Pipeline</h1>
-          <p className="text-xs text-muted-foreground mt-0.5">Gestão visual de clientes por etapa</p>
-        </div>
+        <PageTitle title="Pipeline" description="Gestão visual de clientes por etapa" />
         <div className="flex items-center gap-2">
           <button
             onClick={handleExport}

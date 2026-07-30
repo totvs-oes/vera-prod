@@ -19,7 +19,7 @@ import {
 import { RPAInputs, calculateRPA, AREA_OPTIONS } from "@/lib/rpa-calculator";
 import { AIInputs, calculateAI } from "@/lib/ai-calculator";
 import { apiGetEstimates, apiDeleteEstimate, apiSetEstimateAtivo } from "@/lib/api";
-import { toast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/utils";
 import { EstimateBulkEditModal } from "@/components/rpa/EstimateBulkEditModal";
@@ -304,7 +304,7 @@ const SavedEstimatesTab = ({ onEdit, initialCliente }: Props) => {
   const loadEstimates = () =>
     apiGetEstimates()
       .then(setEstimates)
-      .catch(() => toast({ title: "Erro", description: "Não foi possível carregar as estimativas.", variant: "destructive" }))
+      .catch(() => toast.error("Erro", { description: "Não foi possível carregar as estimativas." }))
       .finally(() => setLoading(false));
 
   useEffect(() => { loadEstimates(); }, []);
@@ -315,7 +315,7 @@ const SavedEstimatesTab = ({ onEdit, initialCliente }: Props) => {
       await apiDeleteEstimate(deleteId);
       setEstimates((prev) => prev.filter((e) => e.id !== deleteId));
     } catch (err: any) {
-      toast({ title: "Erro", description: err.message, variant: "destructive" });
+      toast.error("Erro", { description: err.message });
     } finally {
       setDeleteId(null);
     }
@@ -332,15 +332,14 @@ const SavedEstimatesTab = ({ onEdit, initialCliente }: Props) => {
     try {
       await apiSetEstimateAtivo(id, value);
       const nomePart = est?.nome ? `"${est.nome}" foi ${value ? "ativada" : "desativada"}.` : "";
-      toast({
-        title: value ? "Estimativa ativada" : "Estimativa desativada",
+      toast.success(value ? "Estimativa ativada" : "Estimativa desativada", {
         description: value
           ? nomePart || undefined
           : `${nomePart} Ela não será considerada nos filtros e indicadores.`.trim(),
       });
     } catch (err: any) {
       setEstimates(previous);
-      toast({ title: "Erro", description: err.message ?? "Não foi possível atualizar o status da estimativa.", variant: "destructive" });
+      toast.error("Erro", { description: err.message ?? "Não foi possível atualizar o status da estimativa." });
     }
   };
 
@@ -351,13 +350,12 @@ const SavedEstimatesTab = ({ onEdit, initialCliente }: Props) => {
     try {
       await Promise.all(rows.map((r) => apiSetEstimateAtivo(r.id, value)));
       const countPart = `${rows.length} ${rows.length === 1 ? "estimativa foi" : "estimativas foram"} ${value ? "ativadas" : "desativadas"}.`;
-      toast({
-        title: value ? "Estimativas ativadas" : "Estimativas desativadas",
+      toast.success(value ? "Estimativas ativadas" : "Estimativas desativadas", {
         description: value ? countPart : `${countPart} Elas não serão consideradas nos filtros e indicadores.`,
       });
     } catch (err: any) {
       setEstimates(previous);
-      toast({ title: "Erro", description: err.message ?? "Não foi possível atualizar o status das estimativas.", variant: "destructive" });
+      toast.error("Erro", { description: err.message ?? "Não foi possível atualizar o status das estimativas." });
     }
   };
 

@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Save, Loader2, Bot, BrainCircuit } from 'lucide-react';
 import { apiUpdateEstimate } from '@/lib/api';
-import { toast } from '@/hooks/use-toast';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import {
   DECISAO_OPTIONS,
@@ -473,15 +473,14 @@ export function EstimateBulkEditModal({ clienteName, rows, open, onClose, onSave
         })
       );
 
-      toast({
-        title: 'Estimativas salvas',
+      toast.success('Estimativas salvas', {
         description: `${dirtyIds.length} ${dirtyIds.length === 1 ? 'estimativa atualizada' : 'estimativas atualizadas'}.`,
       });
       setEdits({});
       onSaved();
       onClose();
     } catch (err: any) {
-      toast({ title: 'Erro', description: err.message, variant: 'destructive' });
+      toast.error('Erro', { description: err.message });
     } finally {
       setSaving(false);
     }
