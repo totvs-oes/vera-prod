@@ -7,6 +7,7 @@ import {
   DollarSign, CheckCircle2, Percent, CalendarCheck, Users,
 } from 'lucide-react';
 import AppLayout from '@/components/AppLayout';
+import { PageTitle } from '@/components/PageTitle';
 import { useAuth } from '@/context/AuthContext';
 import { usePipeline } from '@/context/PipelineContext';
 import { calcScore } from '@/types/pipeline';
@@ -157,15 +158,10 @@ export default function AdminHome() {
     <AppLayout>
       <div className="max-w-6xl mx-auto px-6 py-8 space-y-8">
 
-        {/* Saudação */}
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
-            {loading ? 'Carregando…' : greeting(user?.name ?? 'usuário')}
-          </h1>
-          <p className="text-sm mt-0.5">
-            {new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-          </p>
-        </div>
+        <PageTitle
+          title={loading ? 'Carregando…' : greeting(user?.name ?? 'usuário')}
+          description={new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+        />
 
         {/* Filtros globais */}
         <DashboardFiltersBar filters={filters} onChange={setFilters} options={indicators.filterOptions} />

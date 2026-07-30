@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Search, Plus, Pencil, Trash2, Loader2, X, Users, Check, RefreshCw } from 'lucide-react';
 import AppLayout from '@/components/AppLayout';
+import { PageTitle } from '@/components/PageTitle';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -345,10 +346,7 @@ export function ClientsPanelContent() {
     <div className="space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-bold glow-text">Gerenciar Clientes</h1>
-            <p className="text-xs mt-0.5">Cadastro completo de clientes e seus contatos</p>
-          </div>
+          <PageTitle title="Gerenciar Clientes" description="Cadastro completo de clientes e seus contatos" />
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => fetchClients(search)} disabled={loading} className="gap-1.5 text-xs">
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />

@@ -13,6 +13,7 @@ import RPACalculatorForm from "@/components/RPACalculatorForm";
 import AICalculatorForm from "@/components/AICalculatorForm";
 import SavedEstimatesTab from "@/components/rpa/SavedEstimatesTab";
 import AppLayout from "@/components/AppLayout";
+import { PageTitle } from "@/components/PageTitle";
 import { DEFAULT_RPA_INPUTS } from "@/lib/rpa-calculator";
 import { DEFAULT_AI_INPUTS } from "@/lib/ai-calculator";
 import { useAuth } from "@/context/AuthContext";
@@ -78,14 +79,11 @@ const Index = () => {
   return (
     <AppLayout>
       <div className="max-w-6xl mx-auto w-full px-4 py-12 space-y-10">
-        <header className="space-y-3 text-center">
-          <h1 className="text-xl font-display font-bold tracking-tight text-foreground glow-text">
-            Calculadora de Viabilidade
-          </h1>
-          <p className="max-w-lg mx-auto text-sm">
-            Avalie a viabilidade, complexidade e ROI da automação de processos.
-          </p>
-        </header>
+        <PageTitle
+          className="text-center"
+          title="Calculadora de Viabilidade"
+          description="Avalie a viabilidade, complexidade e ROI da automação de processos."
+        />
 
         <Tabs value={mainTab} onValueChange={setMainTab} className="space-y-6">
           <TabsList className="mx-auto flex w-fit">

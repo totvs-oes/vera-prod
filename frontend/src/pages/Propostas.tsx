@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import AppLayout from '@/components/AppLayout';
+import { PageTitle } from '@/components/PageTitle';
 import { ClientComboboxField } from '@/components/ClientComboboxField';
 import { apiGetClientEstimates, apiGetPremises, apiListWordTemplates, apiGetWordTemplate, WordTemplateInfo } from '@/lib/api';
 import { buildEstimateItems, generatePDF, generateWord, generatePPT, ProposalData, EstimateItem } from '@/lib/proposal-generators';
@@ -116,11 +117,7 @@ function PropostasContent() {
 
   return (
     <div className="max-w-3xl mx-auto px-6 py-8 space-y-8">
-      {/* Header */}
-      <div>
-        <h1 className="text-xl font-bold text-foreground">Propostas</h1>
-        <p className="text-xs text-muted-foreground mt-0.5">Gere propostas comerciais profissionais para seus clientes</p>
-      </div>
+      <PageTitle title="Propostas" description="Gere propostas comerciais profissionais para seus clientes" />
 
       {/* Etapa 1: Cliente */}
       <section className="space-y-3">

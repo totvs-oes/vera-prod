@@ -1,0 +1,818 @@
+<title>Levantamento — Padronização &amp; Segurança · V.E.R.A</title>
+<style>
+  :root {
+    --bg: #0A1220;
+    --card: #111E30;
+    --card-2: #142035;
+    --border: #1C3050;
+    --primary: #009EE3;
+    --glow: #00DBFF;
+    --text: #EDEFF2;
+    --text-dim: #9AA7BD;
+    --text-faint: #6B7C97;
+
+    --crit: #FF5C7A;
+    --crit-bg: rgba(255, 92, 122, 0.12);
+    --high: #FF9F45;
+    --high-bg: rgba(255, 159, 69, 0.12);
+    --med: #FFC94D;
+    --med-bg: rgba(255, 201, 77, 0.12);
+    --low: #4FD1AE;
+    --low-bg: rgba(79, 209, 174, 0.12);
+
+    --radius: 10px;
+    --font-display: 'Inter', -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'Roboto Mono', Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    background-image:
+      linear-gradient(180deg, rgba(0,158,227,0.06), transparent 320px),
+      radial-gradient(circle at 12% 8%, rgba(0,219,255,0.05), transparent 45%);
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: 14.5px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3 { text-wrap: balance; font-family: var(--font-display); }
+
+  a { color: var(--primary); }
+
+  code, .mono { font-family: var(--font-mono); }
+
+  ::selection { background: rgba(0,219,255,0.25); }
+
+  .shell {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 40px 24px 100px;
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  @media (max-width: 880px) {
+    .shell { grid-template-columns: 1fr; }
+    .rail { display: none; }
+  }
+
+  /* ── Header ── */
+  .hero {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-bottom: 28px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .eyebrow .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--glow);
+    box-shadow: 0 0 8px 1px rgba(0,219,255,0.7);
+  }
+
+  .hero h1 {
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin: 0;
+    color: var(--glow);
+  }
+
+  .hero p.lede {
+    max-width: 62ch;
+    color: var(--text-dim);
+    margin: 0;
+    font-size: 15px;
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-top: 8px;
+  }
+
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+  }
+
+  .stat .n {
+    font-family: var(--font-mono);
+    font-size: 26px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .stat.crit .n { color: var(--crit); }
+  .stat.high .n { color: var(--high); }
+  .stat.med  .n { color: var(--med); }
+  .stat .lbl {
+    margin-top: 6px;
+    font-size: 11.5px;
+    color: var(--text-dim);
+  }
+
+  /* ── Rail nav ── */
+  .rail {
+    position: sticky;
+    top: 40px;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .rail .rail-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin: 0 0 10px 10px;
+  }
+
+  .rail a {
+    text-decoration: none;
+    color: var(--text-dim);
+    font-size: 13px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.15s, color 0.15s;
+  }
+  .rail a:hover { background: var(--card); color: var(--text); }
+  .rail a .count {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-faint);
+  }
+
+  .legend {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .legend .row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-dim); padding-left: 10px; }
+  .chip-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ── Main content ── */
+  main { min-width: 0; display: flex; flex-direction: column; gap: 52px; }
+
+  section { scroll-margin-top: 24px; }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+  }
+  .section-head .idx {
+    font-family: var(--font-mono);
+    color: var(--text-faint);
+    font-size: 13px;
+  }
+  .section-head h2 {
+    font-size: 19px;
+    margin: 0;
+    font-weight: 700;
+  }
+  .section-note {
+    color: var(--text-dim);
+    font-size: 13.5px;
+    max-width: 74ch;
+    margin: 0 0 20px;
+  }
+
+  .findings { display: flex; flex-direction: column; gap: 14px; }
+
+  .finding {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border-l, var(--border));
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .finding.crit { --border-l: var(--crit); }
+  .finding.high { --border-l: var(--high); }
+  .finding.med  { --border-l: var(--med); }
+  .finding.low  { --border-l: var(--low); }
+
+  .finding-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .chip {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .chip.crit { color: var(--crit); background: var(--crit-bg); }
+  .chip.high { color: var(--high); background: var(--high-bg); }
+  .chip.med  { color: var(--med);  background: var(--med-bg); }
+  .chip.low  { color: var(--low);  background: var(--low-bg); }
+
+  .finding-title {
+    font-weight: 600;
+    font-size: 14.5px;
+    color: var(--text);
+  }
+
+  .finding-path {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-faint);
+  }
+
+  .finding p {
+    margin: 0;
+    color: var(--text-dim);
+    font-size: 13.5px;
+  }
+  .finding p strong { color: var(--text); font-weight: 600; }
+
+  pre {
+    margin: 2px 0 0;
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 10px 12px;
+    overflow-x: auto;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  pre code { color: #C9D6EA; }
+  .tok-file { color: var(--text-faint); }
+  .tok-str  { color: #7EE0C0; }
+  .tok-kw   { color: var(--glow); }
+  .tok-com  { color: var(--text-faint); font-style: italic; }
+
+  /* comparison grid for the "Cliente field" example */
+  .compare {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+  }
+  .compare .col {
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .compare .col h4 {
+    margin: 0 0 8px;
+    font-size: 12px;
+    color: var(--text-dim);
+    font-weight: 600;
+  }
+  .compare .col .file { font-family: var(--font-mono); font-size: 11px; color: var(--text-faint); margin-bottom: 6px; display: block; }
+
+  /* table for width/padding audit */
+  .tablewrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  th, td { text-align: left; padding: 9px 14px; white-space: nowrap; }
+  thead th {
+    background: var(--card-2);
+    color: var(--text-faint);
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid var(--border);
+  }
+  tbody tr { border-bottom: 1px solid var(--border); }
+  tbody tr:last-child { border-bottom: none; }
+  tbody td { color: var(--text-dim); }
+  tbody td.page { color: var(--text); font-weight: 500; }
+  tbody td.code { font-family: var(--font-mono); color: #C9D6EA; }
+
+  /* ── Component roadmap ── */
+  .roadmap { display: flex; flex-direction: column; gap: 14px; }
+
+  .comp-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .comp-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+  .comp-order {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--bg);
+    background: var(--glow);
+    min-width: 22px; height: 22px;
+    padding: 0 5px;
+    border-radius: 11px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .comp-name { font-size: 15px; font-weight: 700; color: var(--text); }
+  .comp-path { font-family: var(--font-mono); font-size: 12px; color: var(--text-faint); }
+
+  .resolves {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .resolves a {
+    font-size: 10.5px;
+    text-decoration: none;
+    color: var(--text-dim);
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .resolves a:hover { color: var(--glow); border-color: var(--glow); }
+
+  .comp-card p { margin: 0; color: var(--text-dim); font-size: 13.5px; }
+  .comp-card p strong { color: var(--text); font-weight: 600; }
+
+  .status-badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+    color: var(--primary);
+    background: rgba(0, 158, 227, 0.14);
+    border: 1px solid rgba(0, 158, 227, 0.3);
+  }
+
+  .resolved-note {
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--primary);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .resolved-note strong { color: var(--text); }
+  .resolved-note code { font-size: 12px; }
+
+  td.page.done { color: var(--primary); }
+  td.page.done::before { content: "✓ "; }
+
+  footer {
+    grid-column: 1 / -1;
+    margin-top: 12px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    color: var(--text-faint);
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="shell">
+
+  <div class="hero">
+    <div class="eyebrow"><span class="dot"></span> V.E.R.A · Auditoria interna · frontend + backend</div>
+    <h1>Levantamento de padronização &amp; segurança</h1>
+    <p class="lede">
+      Mapeamento do estado atual do código antes de decidirmos o padrão-alvo das telas.
+      Todos os achados abaixo vêm de leitura direta do repositório nesta sessão — arquivos,
+      linhas e contagens reais, não uma lista genérica.
+    </p>
+
+    <div class="stats">
+      <div class="stat crit"><div class="n">1</div><div class="lbl">achado crítico de segurança</div></div>
+      <div class="stat high"><div class="n">3</div><div class="lbl">achados de alta urgência</div></div>
+      <div class="stat med"><div class="n">5</div><div class="lbl">divergências de padrão (média)</div></div>
+      <div class="stat"><div class="n">5</div><div class="lbl">arquivos de código morto</div></div>
+      <div class="stat"><div class="n">2/6</div><div class="lbl">componentes implementados</div></div>
+    </div>
+  </div>
+
+  <nav class="rail">
+    <p class="rail-title">Neste levantamento</p>
+    <a href="#seguranca">Segurança do backend <span class="count">5</span></a>
+    <a href="#codigo-morto">Código morto <span class="count">5</span></a>
+    <a href="#toast">Sistema de toast duplo <span class="count">✓</span></a>
+    <a href="#campo-cliente">Campo &quot;Cliente&quot; <span class="count">3</span></a>
+    <a href="#container">Largura de container <span class="count">8</span></a>
+    <a href="#titulo">Título de página <span class="count">✓</span></a>
+    <a href="#loading">Loading / empty state <span class="count">3</span></a>
+    <a href="#componentes">Componentes propostos <span class="count">1 ✓ / 6</span></a>
+
+    <div class="legend">
+      <p class="rail-title" style="margin-bottom:8px;">Urgência</p>
+      <div class="row"><span class="chip-dot" style="background:var(--crit)"></span> Crítica — agir antes de qualquer refactor</div>
+      <div class="row"><span class="chip-dot" style="background:var(--high)"></span> Alta — próximas semanas</div>
+      <div class="row"><span class="chip-dot" style="background:var(--med)"></span> Média — planejar</div>
+      <div class="row"><span class="chip-dot" style="background:var(--low)"></span> Baixa — oportunista</div>
+    </div>
+  </nav>
+
+  <main>
+
+    <section id="seguranca">
+      <div class="section-head"><span class="idx">01</span><h2>Segurança do backend</h2></div>
+      <p class="section-note">
+        Achados concretos lidos em <code>backend/src/routes/*.ts</code> e <code>backend/src/middleware/auth.ts</code> —
+        crescimento da aplicação tornou isso urgente porque mais telas e usuários aumentam a superfície exposta a estes pontos.
+      </p>
+
+      <div class="findings">
+        <div class="finding crit">
+          <div class="finding-top"><span class="chip crit">Crítica</span><span class="finding-title">Reset de senha devolve a senha em texto puro na resposta</span></div>
+          <div class="finding-path">backend/src/routes/auth.ts · <code>POST /api/auth/forgot-password</code> · ~L120–150</div>
+          <p>Não existe envio por e-mail: a rota gera uma senha nova e a retorna <strong>diretamente no JSON</strong>. Não há verificação de posse do e-mail — qualquer pessoa que saiba o e-mail cadastrado de alguém consegue assumir a conta na hora, sem qualquer interação do dono.</p>
+          <pre><code><span class="tok-com">// routes/auth.ts</span>
+<span class="tok-kw">const</span> newPassword = <span class="tok-kw">Array</span>.from({ length: <span class="tok-str">10</span> }, () =&gt; ...).join(<span class="tok-str">''</span>);
+<span class="tok-com">// ...salva o hash no banco...</span>
+res.json({ newPassword }); <span class="tok-com">// ← devolvida em claro pra quem chamou o endpoint</span></code></pre>
+        </div>
+
+        <div class="finding high">
+          <div class="finding-top"><span class="chip high">Alta</span><span class="finding-title">Nenhuma rota tem rate limiting</span></div>
+          <div class="finding-path">backend/package.json · nenhuma dependência <code>helmet</code> ou <code>express-rate-limit</code></div>
+          <p><code>/login</code>, <code>/register</code> e <code>/forgot-password</code> são públicas e ficam abertas a força bruta, credential stuffing e enumeração de e-mail — o que agrava ainda mais o item crítico acima.</p>
+        </div>
+
+        <div class="finding high">
+          <div class="finding-top"><span class="chip high">Alta / Média</span><span class="finding-title">JWT não revalida status/role no banco a cada request</span></div>
+          <div class="finding-path">backend/src/middleware/auth.ts · <code>authenticate()</code> · token expira em <code>7d</code></div>
+          <p>O token carrega <code>role</code> e <code>status</code> congelados no momento do login. <code>authenticate</code> só verifica a assinatura — nunca reconsulta o banco. Se um admin desativa, rejeita ou muda a permissão de alguém, a sessão já emitida continua válida do jeito antigo <strong>por até 7 dias</strong>.</p>
+        </div>
+
+        <div class="finding med">
+          <div class="finding-top"><span class="chip med">Média</span><span class="finding-title">Permissão de criação só é checada no frontend</span></div>
+          <div class="finding-path">backend/src/routes/clients.ts:61 · backend/src/routes/estimates.ts:37</div>
+          <p><code>POST /api/clients</code> e <code>POST /api/estimates</code> não chamam <code>hasScreenPermission</code>/<code>requireAdmin</code> — só os <code>PUT</code>/<code>DELETE</code> equivalentes chamam. A trava de "quem pode criar" hoje é só o botão escondido pelo <code>can('screen','write')</code> no React; quem chamar a API direto passa reto.</p>
+        </div>
+
+        <div class="finding low">
+          <div class="finding-top"><span class="chip low">Baixa</span><span class="finding-title">Sem headers de segurança e CORS morto em produção</span></div>
+          <div class="finding-path">backend/src/index.ts · L22–29</div>
+          <p>Sem <code>helmet</code>. <code>express.json({ limit: '50mb' })</code> sem diferenciação por rota. O <code>CORS origin</code> em produção está fixado literalmente em <code>'http://localhost'</code> — configuração morta, já que o próprio backend serve o build do frontend no mesmo domínio (same-origin).</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="codigo-morto">
+      <div class="section-head"><span class="idx">02</span><h2>Código morto</h2></div>
+      <p class="section-note">Arquivos com zero referências fora deles mesmos, confirmado por busca em todo o <code>frontend/src</code>.</p>
+
+      <div class="findings">
+        <div class="finding med">
+          <div class="finding-top"><span class="chip med">Média</span><span class="finding-title">Calculadora legada inteira (pré divisão RPA/IA)</span></div>
+          <div class="finding-path">components/CalculatorForm.tsx · components/ResultsPanel.tsx · lib/calculator.ts</div>
+          <p>Os três arquivos só se referenciam entre si. A rota real <code>/calculadora</code> (<code>pages/Index.tsx</code>) usa <code>RPACalculatorForm</code> e <code>AICalculatorForm</code>. É o bloco morto mais pesado — inclui uma lógica de cálculo inteira duplicada da atual.</p>
+        </div>
+        <div class="finding low">
+          <div class="finding-top"><span class="chip low">Baixa</span><span class="finding-title">AppHeader.tsx nunca importado</span></div>
+          <div class="finding-path">components/AppHeader.tsx</div>
+          <p>Header completo (logo, navegação, logout) substituído pelo header minimalista embutido em <code>AppLayout.tsx</code>. Nenhuma página importa este arquivo.</p>
+        </div>
+        <div class="finding low">
+          <div class="finding-top"><span class="chip low">Baixa</span><span class="finding-title">NavLink.tsx sem nenhuma referência</span></div>
+          <div class="finding-path">components/NavLink.tsx</div>
+          <p>Zero imports em todo o projeto. <code>AppSidebar.tsx</code> define seu próprio <code>NavItem</code> internamente em vez de usar este.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="toast">
+      <div class="section-head">
+        <span class="idx">03</span><h2>Dois sistemas de toast coexistindo</h2>
+        <span class="status-badge">✓ Padronizado</span>
+      </div>
+      <p class="section-note">
+        <code>sonner</code> e o hook shadcn <code>use-toast</code> eram usados de forma intercambiável — inclusive dentro do mesmo arquivo.
+      </p>
+
+      <div class="resolved-note">
+        <strong>Resolvido</strong> — critério: manter o mais usado. <code>sonner</code> tinha 11 usos reais contra 8 do
+        <code>use-toast</code>. Migrados os 8 arquivos (<code>Cadastros</code>, <code>ClientAnalysis</code>,
+        <code>BusinessCase</code>, <code>RPACalculatorForm</code>, <code>AICalculatorForm</code>, <code>LicencasTab</code>,
+        <code>EstimateBulkEditModal</code>, <code>SavedEstimatesTab</code>) para <code>sonner</code> — regra de conversão:
+        <code>variant: 'destructive'</code> → <code>toast.error(...)</code>, sem variant → <code>toast.success(...)</code>.
+        Removido o <code>&lt;Toaster /&gt;</code> do shadcn em <code>App.tsx</code> (ficou só o <code>&lt;Sonner /&gt;</code>) e
+        deletados os 4 arquivos que ficaram órfãos: <code>hooks/use-toast.ts</code>, <code>components/ui/use-toast.ts</code>,
+        <code>components/ui/toast.tsx</code>, <code>components/ui/toaster.tsx</code>.
+      </div>
+
+      <div class="findings">
+        <div class="finding low">
+          <div class="finding-top"><span class="chip low">Resolvido</span><span class="finding-title">Caso especial: toast com botão de ação</span></div>
+          <div class="finding-path">components/bc/LicencasTab.tsx</div>
+          <p>Era o único uso do recurso de "ação" do <code>use-toast</code> (<code>&lt;ToastAction&gt;</code> como JSX). O sonner
+          também suporta ação, só que como objeto <code>{ label, onClick }</code> em vez de componente — a migração trocou a forma, manteve o comportamento.</p>
+          <div class="compare">
+            <div class="col">
+              <h4>Antes (use-toast)</h4>
+              <pre><code>toast({
+  title: <span class="tok-str">'Replicar valor?'</span>,
+  action: (
+    &lt;ToastAction onClick={fn}&gt;
+      Sim, replicar
+    &lt;/ToastAction&gt;
+  ),
+});</code></pre>
+            </div>
+            <div class="col">
+              <h4>Depois (sonner)</h4>
+              <pre><code>toast(<span class="tok-str">'Replicar valor?'</span>, {
+  action: { label: <span class="tok-str">'Sim, replicar'</span>, onClick: fn },
+});</code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="campo-cliente">
+      <div class="section-head"><span class="idx">04</span><h2>Exemplo concreto: o campo &quot;Cliente&quot;</h2></div>
+      <p class="section-note">
+        Existe um componente compartilhado para escolher cliente — mas ele é usado (e embrulhado) de formas diferentes,
+        e em um lugar sequer é reaproveitado.
+      </p>
+      <div class="findings">
+        <div class="finding med">
+          <div class="finding-top"><span class="chip med">Média</span><span class="finding-title">ClientComboboxField é reusado, mas embrulhado 3 formas diferentes</span></div>
+          <div class="finding-path">components/ClientComboboxField.tsx · usado em 5 arquivos</div>
+          <div class="compare">
+            <div class="col">
+              <h4>Dentro de ParameterCard + ícone</h4>
+              <span class="file">components/rpa/BasicInfoSection.tsx · components/ai/AIBasicInfoSection.tsx</span>
+              <pre><code>&lt;ParameterCard icon={&lt;Building2 /&gt;} title=<span class="tok-str">"Cliente"</span>&gt;
+  &lt;ClientComboboxField ... /&gt;
+&lt;/ParameterCard&gt;</code></pre>
+            </div>
+            <div class="col">
+              <h4>Label manual solto</h4>
+              <span class="file">components/bc/PremissasTab.tsx</span>
+              <pre><code>&lt;label class=<span class="tok-str">"text-xs ..."</span>&gt;Nome do Cliente&lt;/label&gt;
+&lt;ClientComboboxField ... /&gt;</code></pre>
+            </div>
+            <div class="col">
+              <h4>Centralizado, sem label</h4>
+              <span class="file">pages/ClientAnalysis.tsx</span>
+              <pre><code>&lt;label class=<span class="tok-str">"... uppercase"</span>&gt;Cliente&lt;/label&gt;
+&lt;div class=<span class="tok-str">"max-w-sm"</span>&gt;&lt;ClientComboboxField ... /&gt;&lt;/div&gt;</code></pre>
+            </div>
+          </div>
+        </div>
+        <div class="finding high">
+          <div class="finding-top"><span class="chip high">Alta</span><span class="finding-title">Pipeline reimplementa o mesmo campo do zero</span></div>
+          <div class="finding-path">components/pipeline/CardDetailModal.tsx · ~L154–230</div>
+          <p><code>CardDetailModal</code> <strong>não usa</strong> <code>ClientComboboxField</code> — tem sua própria busca-com-debounce, dropdown e "adicionar cliente" reimplementados linha por linha, cumprindo exatamente o mesmo papel. Duas implementações da mesma funcionalidade evoluindo em paralelo: um bugfix num lado (ex: o commit recente de campo Unidade) não chega automaticamente no outro.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="container">
+      <div class="section-head"><span class="idx">05</span><h2>Largura e padding de container</h2></div>
+      <p class="section-note">Cada página escolhe seu próprio <code>max-w-*</code> e padding dentro do <code>AppLayout</code>, sem componente compartilhado.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Página</th><th>Wrapper</th></tr></thead>
+          <tbody>
+            <tr><td class="page">Ajuda</td><td class="code">max-w-3xl px-4 py-8</td></tr>
+            <tr><td class="page">Propostas</td><td class="code">max-w-3xl px-6 py-8</td></tr>
+            <tr><td class="page">Cadastros</td><td class="code">max-w-4xl px-6 py-12</td></tr>
+            <tr><td class="page">AdminPanel</td><td class="code">max-w-5xl px-4 py-10</td></tr>
+            <tr><td class="page">Configurações</td><td class="code">max-w-5xl px-4 py-10</td></tr>
+            <tr><td class="page">ClientsPanel</td><td class="code">max-w-5xl px-4 py-10</td></tr>
+            <tr><td class="page">AdminHome</td><td class="code">max-w-6xl px-6 py-8</td></tr>
+            <tr><td class="page">Index (Calculadora)</td><td class="code">max-w-6xl px-4 py-12</td></tr>
+            <tr><td class="page">ClientAnalysis</td><td class="code">max-w-7xl px-4 py-10</td></tr>
+            <tr><td class="page">Pipeline / Reuniões</td><td class="code">full-bleed (sem max-w)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="titulo">
+      <div class="section-head">
+        <span class="idx">06</span><h2>Título de página (&lt;h1&gt;)</h2>
+        <span class="status-badge">✓ Padronizado</span>
+      </div>
+      <p class="section-note">
+        <code>glow-text</code> (cor de marca <span class="mono" style="color:var(--glow)">#00DBFF</span>, definida em <code>index.css</code>) e
+        <code>font-display</code> são tokens reais do design system — estavam aplicados sem critério de página pra página.
+      </p>
+
+      <div class="resolved-note">
+        <strong>Resolvido</strong> — criado <code>frontend/src/components/PageTitle.tsx</code>: um componente único
+        (título + ícone opcional + descrição opcional) que decide sozinho as classes (<code>text-xl font-display
+        font-bold tracking-tight glow-text</code>). Alterar o estilo agora é mudar em um lugar só. Migradas as 10
+        páginas abaixo; <code>BusinessCase</code> não tem <code>&lt;h1&gt;</code> (só abas) e <code>Reunioes</code> usa
+        um toolbar de calendário — nenhuma das duas se encaixa nesse componente, ficam de fora por enquanto.
+      </div>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Página</th><th>Antes</th><th>Agora</th></tr></thead>
+          <tbody>
+            <tr><td class="page done">Ajuda</td><td class="code">text-2xl font-bold tracking-tight</td><td class="code">&lt;PageTitle title description /&gt;</td></tr>
+            <tr><td class="page done">AdminHome</td><td class="code">text-xl font-bold tracking-tight font-display</td><td class="code">&lt;PageTitle title description /&gt;</td></tr>
+            <tr><td class="page done">Cadastros</td><td class="code">text-xl font-bold tracking-tight font-display + ícone</td><td class="code">&lt;PageTitle icon title description /&gt;</td></tr>
+            <tr><td class="page done">Propostas</td><td class="code">text-xl font-bold text-foreground</td><td class="code">&lt;PageTitle title description /&gt;</td></tr>
+            <tr><td class="page done">Pipeline</td><td class="code">text-xl font-bold text-foreground</td><td class="code">&lt;PageTitle title description /&gt;</td></tr>
+            <tr><td class="page done">AdminPanel</td><td class="code">text-xl font-bold glow-text</td><td class="code">&lt;PageTitle title /&gt;</td></tr>
+            <tr><td class="page done">Configurações</td><td class="code">text-xl font-bold glow-text</td><td class="code">&lt;PageTitle icon title /&gt;</td></tr>
+            <tr><td class="page done">ClientsPanel</td><td class="code">text-xl font-bold glow-text</td><td class="code">&lt;PageTitle title description /&gt;</td></tr>
+            <tr><td class="page done">Index</td><td class="code">text-xl font-display font-bold glow-text</td><td class="code">&lt;PageTitle title description /&gt;</td></tr>
+            <tr><td class="page done">ClientAnalysis</td><td class="code">text-xl font-display font-bold glow-text</td><td class="code">&lt;PageTitle title description /&gt;</td></tr>
+            <tr><td class="page">BusinessCase</td><td class="code">— (sem h1)</td><td class="code">fora do escopo</td></tr>
+            <tr><td class="page">Reunioes</td><td class="code">toolbar de calendário</td><td class="code">fora do escopo</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="loading">
+      <div class="section-head"><span class="idx">07</span><h2>Loading &amp; empty state</h2></div>
+      <p class="section-note">Três abordagens diferentes convivendo, cada página escolhendo uma sem critério explícito.</p>
+      <div class="compare">
+        <div class="col"><h4>Texto simples</h4><span class="file">vários arquivos</span><pre><code>&lt;p&gt;Carregando...&lt;/p&gt;</code></pre></div>
+        <div class="col"><h4>animate-pulse cru</h4><span class="file">Pipeline, ClientsPanel</span><pre><code>&lt;div class=<span class="tok-str">"animate-pulse ..."</span>&gt;</code></pre></div>
+        <div class="col"><h4>Skeleton (shadcn)</h4><span class="file">Propostas, ClientAnalysis</span><pre><code>&lt;Skeleton class=<span class="tok-str">"h-9 w-full"</span> /&gt;</code></pre></div>
+      </div>
+    </section>
+
+    <section id="componentes">
+      <div class="section-head"><span class="idx">08</span><h2>Componentes propostos — fundação antes de crescer</h2></div>
+      <p class="section-note">
+        A ideia é o projeto crescer bastante, então vale investir numa base compartilhada agora — antes de mais
+        telas serem escritas do zero — em vez de migrar tudo depois. Ordem sugerida de construção (cada uma
+        destrava a próxima); os links levam de volta ao achado que o componente resolve.
+      </p>
+
+      <div class="roadmap">
+
+        <div class="comp-card">
+          <div class="comp-top">
+            <span class="comp-order">1</span>
+            <span class="comp-name">PageTitle</span>
+            <span class="comp-path">frontend/src/components/PageTitle.tsx</span>
+            <span class="status-badge">✓ Implementado</span>
+          </div>
+          <p>
+            Primeira fatia construída: título + ícone opcional + descrição, com as classes de estilo
+            (<code>glow-text</code>, <code>font-display</code>, tamanho) decididas dentro do componente. Já migrado
+            nas 10 páginas com título — ver detalhe na seção <a href="#titulo">06</a>.
+          </p>
+          <pre><code>&lt;PageTitle
+  icon={ClipboardList}
+  title=<span class="tok-str">"Cadastros"</span>
+  description=<span class="tok-str">"Gerencie as opções e configurações dos formulários."</span>
+/&gt;</code></pre>
+          <div class="resolves"><a href="#titulo">título de página</a></div>
+        </div>
+
+        <div class="comp-card">
+          <div class="comp-top">
+            <span class="comp-order">1b</span>
+            <span class="comp-name">Próximo passo: largura do container</span>
+            <span class="comp-path">absorver em PageTitle ou extrair PageContainer</span>
+          </div>
+          <p>
+            <code>PageTitle</code> ainda não decide a largura do <code>&lt;div max-w-*&gt;</code> que embrulha cada
+            página — isso continua igual em cada arquivo por enquanto. Quando entrarmos nesse ponto, dá pra decidir
+            entre uma prop <code>width</code> no próprio <code>PageTitle</code> (aplicada no wrapper pai) ou um
+            componente <code>PageContainer</code> separado.
+          </p>
+          <div class="resolves"><a href="#container">largura de container</a></div>
+        </div>
+
+        <div class="comp-card">
+          <div class="comp-top">
+            <span class="comp-order">2</span>
+            <span class="comp-name">Consolidar toast em cima de sonner</span>
+            <span class="comp-path">frontend/src/App.tsx · 8 arquivos migrados</span>
+            <span class="status-badge">✓ Implementado</span>
+          </div>
+          <p>
+            <code>sonner</code> era o mais usado (11 vs 8) e tinha API mais simples — critério de desempate: manter o
+            que já estava mais espalhado. Migrados os 8 arquivos, removido o <code>&lt;Toaster /&gt;</code> do shadcn de
+            <code>App.tsx</code> e deletados os 4 arquivos órfãos (<code>hooks/use-toast.ts</code>,
+            <code>components/ui/use-toast.ts</code>, <code>components/ui/toast.tsx</code>,
+            <code>components/ui/toaster.tsx</code>). Detalhe em <a href="#toast">03</a>.
+          </p>
+          <div class="resolves"><a href="#toast">toast duplo</a></div>
+        </div>
+
+        <div class="comp-card">
+          <div class="comp-top">
+            <span class="comp-order">3</span>
+            <span class="comp-name">SearchCombobox (primitivo genérico)</span>
+            <span class="comp-path">frontend/src/components/ui/search-combobox.tsx</span>
+          </div>
+          <p>
+            Hoje existem <strong>três</strong> implementações praticamente iguais de "campo de busca com debounce +
+            dropdown + selecionar": <code>ClientComboboxField</code>, <code>LookupComboboxField</code> e a busca de
+            cliente reescrita à mão dentro de <code>CardDetailModal</code>. Extrair o miolo (debounce, abrir/fechar,
+            teclado, estado de loading) num primitivo genérico e reescrever os três por cima dele — o Pipeline passa
+            a <strong>reusar</strong> <code>ClientComboboxField</code> em vez de duplicá-lo.
+          </p>
+          <pre><code>&lt;SearchCombobox
+  value={cliente}
+  onSearch={apiSearchClients}
+  onSelect={(c) =&gt; setCliente(c)}
+  renderItem={(c) =&gt; &lt;&gt;{c.name} {c.cnpj}&lt;/&gt;}
+  placeholder=<span class="tok-str">"Buscar ou selecionar cliente..."</span>
+  footer={&lt;button onClick={openNewClientModal}&gt;Adicionar cliente&lt;/button&gt;}
+/&gt;</code></pre>
+          <div class="resolves"><a href="#campo-cliente">campo Cliente duplicado</a></div>
+        </div>
+
+        <div class="comp-card">
+          <div class="comp-top">
+            <span class="comp-order">4</span>
+            <span class="comp-name">LoadingState / EmptyState</span>
+            <span class="comp-path">frontend/src/components/ui/loading-state.tsx · empty-state.tsx</span>
+          </div>
+          <p>
+            Dois componentes pequenos por cima do <code>&lt;Skeleton&gt;</code> que já existe no design system — um pra
+            "carregando" (label + skeleton padrão) e outro pra "vazio" (ícone + título + descrição + ação opcional,
+            tipo "Nenhum cliente encontrado" / "Nenhum dimensionamento encontrado"). Fecha a divergência entre texto
+            solto, <code>animate-pulse</code> cru e <code>Skeleton</code>.
+          </p>
+          <div class="resolves"><a href="#loading">loading / empty state</a></div>
+        </div>
+
+        <div class="comp-card">
+          <div class="comp-top">
+            <span class="comp-order">5</span>
+            <span class="comp-name">Adotar o Table que já existe (e está parado)</span>
+            <span class="comp-path">frontend/src/components/ui/table.tsx</span>
+          </div>
+          <p>
+            Achado extra: o shadcn já gerou um componente <code>Table</code> completo neste projeto — e
+            <strong> nenhuma das 14 telas com tabela o usa</strong>. Todas escrevem <code>&lt;table&gt;</code> cru com
+            classes repetidas na mão (<code>ClientsPanel</code>, <code>ClientAnalysis</code>, <code>AdminPanel</code>,
+            e as 9 abas de <code>Business Case</code>, entre outras). Antes de criar componente novo aqui, é só passar
+            a usar o que já existe.
+          </p>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <span>Levantamento gerado por leitura direta do repositório · nenhum código do app foi alterado nesta etapa.</span>
+    <span>V.E.R.A · fast-assessment</span>
+  </footer>
+
+</div>

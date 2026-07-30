@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Settings, Users, Shield, ClipboardList, UsersRound } from 'lucide-react';
 import AppLayout from '@/components/AppLayout';
+import { PageTitle } from '@/components/PageTitle';
 import { cn } from '@/lib/utils';
 import { UsuariosTab, PapeisTab } from '@/pages/AdminPanel';
 import { CadastrosContent } from '@/pages/Cadastros';
@@ -21,11 +22,7 @@ export default function Configuracoes() {
   return (
     <AppLayout>
       <div className="max-w-5xl mx-auto w-full px-4 py-10 space-y-6">
-        {/* Header */}
-        <div className="flex items-center gap-3">
-          <Settings className="w-5 h-5 text-primary" />
-          <h1 className="text-xl font-bold glow-text">Configurações</h1>
-        </div>
+        <PageTitle icon={Settings} title="Configurações" />
 
         {/* Tabs */}
         <div className="flex gap-1 border-b border-border">

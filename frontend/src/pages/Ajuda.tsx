@@ -1,4 +1,5 @@
 import AppLayout from '@/components/AppLayout';
+import { PageTitle } from '@/components/PageTitle';
 import {
   Accordion, AccordionContent, AccordionItem, AccordionTrigger,
 } from '@/components/ui/accordion';
@@ -180,13 +181,10 @@ export default function Ajuda() {
   return (
     <AppLayout>
       <div className="max-w-3xl mx-auto px-4 py-8 space-y-8">
-        {/* Header */}
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight">Central de Ajuda</h1>
-          <p className="text-muted-foreground text-sm">
-            {totalItems} perguntas frequentes sobre as funcionalidades do sistema.
-          </p>
-        </div>
+        <PageTitle
+          title="Central de Ajuda"
+          description={`${totalItems} perguntas frequentes sobre as funcionalidades do sistema.`}
+        />
 
         {/* Search */}
         <div className="relative">

@@ -4,7 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { toast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import AIBasicInfoSection from "./ai/AIBasicInfoSection";
 import AIViabilitySection from "./ai/AIViabilitySection";
 import AIMetricsSection from "./ai/AIMetricsSection";
@@ -99,7 +99,7 @@ const AICalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
 
   const handleExport = () => {
     exportAIToCSV(inputs, results);
-    toast({ title: "Exportado!", description: "Arquivo CSV gerado com sucesso." });
+    toast.success("Exportado!", { description: "Arquivo CSV gerado com sucesso." });
   };
 
   const validateAI = (): string[] => {
@@ -118,11 +118,7 @@ const AICalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
   const handleSave = async () => {
     const errors = validateAI();
     if (errors.length > 0) {
-      toast({
-        title: "Campos obrigatórios não preenchidos",
-        description: errors.join(" • "),
-        variant: "destructive",
-      });
+      toast.error("Campos obrigatórios não preenchidos", { description: errors.join(" • ") });
       return;
     }
     if (saving) return;
@@ -132,16 +128,16 @@ const AICalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
       if (editingId) {
         await apiUpdateEstimate(editingId, payload);
         setEditingId(null);
-        toast({ title: "Salvo!", description: "Estimativa atualizada com sucesso." });
+        toast.success("Salvo!", { description: "Estimativa atualizada com sucesso." });
       } else {
         await apiSaveEstimate(payload);
-        toast({ title: "Salvo!", description: "Estimativa salva com sucesso." });
+        toast.success("Salvo!", { description: "Estimativa salva com sucesso." });
         setInputs(blankInputs());
         setActiveTab("info");
       }
       setSavedKey((k) => k + 1);
     } catch (err: any) {
-      toast({ title: "Erro", description: err.message, variant: "destructive" });
+      toast.error("Erro", { description: err.message });
     } finally {
       setSaving(false);
     }
@@ -151,7 +147,7 @@ const AICalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
     setInputs({ ...DEFAULT_AI_INPUTS, ...savedInputs });
     setEditingId(estimateId);
     setActiveTab("info");
-    toast({ title: "Estimativa carregada", description: "Edite os parâmetros. Ao salvar, o registro será sobrescrito." });
+    toast.success("Estimativa carregada", { description: "Edite os parâmetros. Ao salvar, o registro será sobrescrito." });
   };
 
   useEffect(() => {
@@ -180,7 +176,7 @@ const AICalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
         </Button>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="outline" size="sm" onClick={() => { setInputs(buildMock(user?.email ?? "")); toast({ title: "Campos preenchidos", description: "Os valores padrão foram aplicados. Revise antes de salvar." }); }} className="font-display text-xs border-dashed">
+            <Button variant="outline" size="sm" onClick={() => { setInputs(buildMock(user?.email ?? "")); toast.success("Campos preenchidos", { description: "Os valores padrão foram aplicados. Revise antes de salvar." }); }} className="font-display text-xs border-dashed">
               <FlaskConical className="w-3.5 h-3.5 mr-1.5" />
               Preencher campos
             </Button>
