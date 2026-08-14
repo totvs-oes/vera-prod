@@ -3,6 +3,7 @@ import { useCalculations } from '@/hooks/useCalculations';
 import { formatCurrency, formatNumber } from '@/utils/bc-formatters';
 import { useState } from 'react';
 import { VplMemoriaModal } from './VplMemoriaModal';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 
 export function FluxoCaixaTab() {
   const { premises, automations, recurringCosts, perpetuityGrowth } = useBusinessCase();
@@ -46,14 +47,14 @@ export function FluxoCaixaTab() {
 
       {/* Toggle + Memória de Cálculo */}
       <div className="flex items-center gap-2 flex-wrap">
-        <button onClick={() => setShowMonthly(false)}
-          className={`px-3 py-1.5 rounded text-sm font-medium ${!showMonthly ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}>
-          Visão Anual
-        </button>
-        <button onClick={() => setShowMonthly(true)}
-          className={`px-3 py-1.5 rounded text-sm font-medium ${showMonthly ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}>
-          Visão Mensal
-        </button>
+        <SegmentedControl
+          value={showMonthly ? 'monthly' : 'annual'}
+          onChange={(v) => setShowMonthly(v === 'monthly')}
+          options={[
+            { value: 'annual', label: 'Visão Anual' },
+            { value: 'monthly', label: 'Visão Mensal' },
+          ]}
+        />
         <button
           onClick={() => setShowMemoria(true)}
           className="ml-auto px-3 py-1.5 rounded text-sm font-medium border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"

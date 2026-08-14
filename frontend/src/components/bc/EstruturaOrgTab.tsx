@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useBusinessCase } from '@/context/BusinessCaseContext';
 import { useCalculations, calcAutomation } from '@/hooks/useCalculations';
 import { formatNumber } from '@/utils/bc-formatters';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 
 export function EstruturaOrgTab() {
   const { premises, automations, recurringCosts, perpetuityGrowth, isReadOnly } = useBusinessCase();
@@ -37,16 +38,15 @@ export function EstruturaOrgTab() {
     <div className="space-y-4">
       <h3 className="bc-section-title">Estrutura Organizacional - FTE por Processo</h3>
 
-      <div className="flex gap-2 mb-4">
-        <button onClick={() => setShowMonthly(false)}
-          className={`px-3 py-1.5 rounded text-sm font-medium ${!showMonthly ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}>
-          Visão Anual
-        </button>
-        <button onClick={() => setShowMonthly(true)}
-          className={`px-3 py-1.5 rounded text-sm font-medium ${showMonthly ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}>
-          Visão Mensal
-        </button>
-      </div>
+      <SegmentedControl
+        className="mb-4"
+        value={showMonthly ? 'monthly' : 'annual'}
+        onChange={(v) => setShowMonthly(v === 'monthly')}
+        options={[
+          { value: 'annual', label: 'Visão Anual' },
+          { value: 'monthly', label: 'Visão Mensal' },
+        ]}
+      />
 
       {automationCalcs.length === 0 ? (
         <div className="bc-card text-center text-muted-foreground py-12">

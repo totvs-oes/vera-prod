@@ -26,7 +26,7 @@ const Index = () => {
   const canWrite = isAdmin || can('calculadora', 'write');
   const location = useLocation();
   const [mainTab, setMainTab] = useState<string>("calc");
-  const [automationType, setAutomationType] = useState<string>("");
+  const [automationType, setAutomationType] = useState<string>("ai");
   const [pendingRPAEdit, setPendingRPAEdit] = useState<PendingEdit>(null);
   const [pendingAIEdit, setPendingAIEdit] = useState<PendingEdit>(null);
   const [savedFilterCliente, setSavedFilterCliente] = useState<string>("");

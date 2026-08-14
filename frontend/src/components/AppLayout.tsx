@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import AppSidebar from "./AppSidebar";
 import { AIChatModal } from "./AIChatModal";
 import { NotificationBell } from "./NotificationBell";
+import { ThemeToggle } from "./ThemeToggle";
 import { Bot } from "lucide-react";
 
 interface AppLayoutProps {
@@ -17,7 +18,8 @@ const AppLayout = ({ children }: AppLayoutProps) => {
 
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Header */}
-        <header className="h-11 shrink-0 border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-30 flex items-center justify-end px-4 gap-2">
+        <header className="h-11 shrink-0 border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-30 flex items-center justify-end px-4 gap-1">
+          <ThemeToggle />
           <NotificationBell />
         </header>
 

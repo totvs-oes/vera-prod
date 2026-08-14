@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useBusinessCase } from '@/context/BusinessCaseContext';
 import { useCalculations, calcAutomation } from '@/hooks/useCalculations';
 import { formatCurrency } from '@/utils/bc-formatters';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 
 function parseLocalDate(dateStr: string): Date | null {
   if (!dateStr) return null;
@@ -79,16 +80,15 @@ export function OutrosCustosTab() {
     <div className="space-y-6">
       <h3 className="bc-section-title">Outros Custos</h3>
 
-      <div className="flex gap-2 mb-4">
-        <button onClick={() => setShowMonthly(false)}
-          className={`px-3 py-1.5 rounded text-sm font-medium ${!showMonthly ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}>
-          Visão Anual
-        </button>
-        <button onClick={() => setShowMonthly(true)}
-          className={`px-3 py-1.5 rounded text-sm font-medium ${showMonthly ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}>
-          Visão Mensal
-        </button>
-      </div>
+      <SegmentedControl
+        className="mb-4"
+        value={showMonthly ? 'monthly' : 'annual'}
+        onChange={(v) => setShowMonthly(v === 'monthly')}
+        options={[
+          { value: 'annual', label: 'Visão Anual' },
+          { value: 'monthly', label: 'Visão Mensal' },
+        ]}
+      />
 
       {/* OPEX TI */}
       <div className="bc-card">

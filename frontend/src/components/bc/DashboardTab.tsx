@@ -4,6 +4,16 @@ import { formatCurrency, formatNumber, formatPercent } from '@/utils/bc-formatte
 import { PercentageInput } from '@/components/ui/percentage-input';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 
+const chartGridStroke = 'hsl(var(--border))';
+const chartTickStyle = { fill: 'hsl(var(--muted-foreground))', fontSize: 11 };
+const chartTooltipStyle = {
+  background: 'hsl(var(--popover))',
+  color: 'hsl(var(--popover-foreground))',
+  border: '1px solid hsl(var(--border))',
+  borderRadius: 6,
+  fontSize: 12,
+};
+
 export function DashboardTab() {
   const { premises, automations, recurringCosts, perpetuityGrowth, setPerpetuityGrowth, isReadOnly } = useBusinessCase();
   const { annualSummaries, metrics, automationCalcs } = useCalculations(premises, automations, recurringCosts, perpetuityGrowth);
@@ -22,11 +32,11 @@ export function DashboardTab() {
   }));
 
   const costBreakdown = [
-    { name: 'Folha To-Be', value: metrics.totalPayrollToBe || 0, color: 'hsl(217, 91%, 60%)' },
-    { name: 'OPEX TI', value: annualSummaries.reduce((s, a) => s + a.opexIT, 0), color: 'hsl(262, 80%, 50%)' },
-    { name: 'Rescisório', value: metrics.totalTermination || 0, color: 'hsl(38, 92%, 50%)' },
-    { name: 'Consultoria', value: metrics.totalConsulting || 0, color: 'hsl(0, 72%, 51%)' },
-    { name: 'Impostos (TAX)', value: metrics.totalTax || 0, color: 'hsl(340, 82%, 52%)' },
+    { name: 'Folha To-Be', value: metrics.totalPayrollToBe || 0, color: 'hsl(var(--chart-1))' },
+    { name: 'OPEX TI', value: annualSummaries.reduce((s, a) => s + a.opexIT, 0), color: 'hsl(var(--chart-2))' },
+    { name: 'Rescisório', value: metrics.totalTermination || 0, color: 'hsl(var(--chart-3))' },
+    { name: 'Consultoria', value: metrics.totalConsulting || 0, color: 'hsl(var(--chart-4))' },
+    { name: 'Impostos (TAX)', value: metrics.totalTax || 0, color: 'hsl(var(--chart-5))' },
   ].filter(d => d.value > 0);
 
   const valClass = (v: number) => v > 0 ? 'value-positive' : v < 0 ? 'value-negative' : '';
@@ -110,14 +120,14 @@ export function DashboardTab() {
           <h4 className="text-sm font-semibold text-muted-foreground mb-3">Fluxo de Caixa</h4>
           <ResponsiveContainer width="100%" height={280}>
             <BarChart data={cfChartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(220, 15%, 18%)" />
-              <XAxis dataKey="name" tick={{ fill: 'hsl(215, 20%, 55%)', fontSize: 11 }} />
-              <YAxis tick={{ fill: 'hsl(215, 20%, 55%)', fontSize: 11 }} tickFormatter={v => `${(v / 1000).toFixed(0)}k`} />
-              <Tooltip contentStyle={{ background: 'hsl(222, 25%, 9%)', border: '1px solid hsl(220, 15%, 18%)', borderRadius: 6, fontSize: 12 }}
+              <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} />
+              <XAxis dataKey="name" tick={chartTickStyle} />
+              <YAxis tick={chartTickStyle} tickFormatter={v => `${(v / 1000).toFixed(0)}k`} />
+              <Tooltip contentStyle={chartTooltipStyle}
                 formatter={(v: number) => formatCurrency(v)} />
               <Legend wrapperStyle={{ fontSize: 11 }} />
-              <Bar dataKey="FC Livre" fill="hsl(217, 91%, 60%)" radius={[2, 2, 0, 0]} />
-              <Line type="monotone" dataKey="FC Acumulado" stroke="hsl(142, 71%, 45%)" strokeWidth={2} />
+              <Bar dataKey="FC Livre" fill="hsl(var(--chart-1))" radius={[2, 2, 0, 0]} />
+              <Line type="monotone" dataKey="FC Acumulado" stroke="hsl(var(--chart-2))" strokeWidth={2} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -126,10 +136,10 @@ export function DashboardTab() {
           <h4 className="text-sm font-semibold text-muted-foreground mb-3">Comparativo FTE</h4>
           <ResponsiveContainer width="100%" height={280}>
             <BarChart data={fteData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(220, 15%, 18%)" />
-              <XAxis dataKey="name" tick={{ fill: 'hsl(215, 20%, 55%)', fontSize: 11 }} />
-              <YAxis tick={{ fill: 'hsl(215, 20%, 55%)', fontSize: 11 }} />
-              <Tooltip contentStyle={{ background: 'hsl(222, 25%, 9%)', border: '1px solid hsl(220, 15%, 18%)', borderRadius: 6, fontSize: 12 }}
+              <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} />
+              <XAxis dataKey="name" tick={chartTickStyle} />
+              <YAxis tick={chartTickStyle} />
+              <Tooltip contentStyle={chartTooltipStyle}
                 formatter={(v: number) => formatNumber(v)} />
               <Legend wrapperStyle={{ fontSize: 11 }} />
               <Bar dataKey="FTE As-Is" fill="hsl(0, 72%, 51%)" radius={[2, 2, 0, 0]} />
@@ -142,12 +152,12 @@ export function DashboardTab() {
           <h4 className="text-sm font-semibold text-muted-foreground mb-3">Fluxo de Caixa Descontado Acumulado</h4>
           <ResponsiveContainer width="100%" height={280}>
             <LineChart data={cfChartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(220, 15%, 18%)" />
-              <XAxis dataKey="name" tick={{ fill: 'hsl(215, 20%, 55%)', fontSize: 11 }} />
-              <YAxis tick={{ fill: 'hsl(215, 20%, 55%)', fontSize: 11 }} tickFormatter={v => `${(v / 1000).toFixed(0)}k`} />
-              <Tooltip contentStyle={{ background: 'hsl(222, 25%, 9%)', border: '1px solid hsl(220, 15%, 18%)', borderRadius: 6, fontSize: 12 }}
+              <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} />
+              <XAxis dataKey="name" tick={chartTickStyle} />
+              <YAxis tick={chartTickStyle} tickFormatter={v => `${(v / 1000).toFixed(0)}k`} />
+              <Tooltip contentStyle={chartTooltipStyle}
                 formatter={(v: number) => formatCurrency(v)} />
-              <Line type="monotone" dataKey="FC Descontado Acum." stroke="hsl(38, 92%, 50%)" strokeWidth={2} dot />
+              <Line type="monotone" dataKey="FC Descontado Acum." stroke="hsl(var(--chart-4))" strokeWidth={2} dot />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -159,7 +169,7 @@ export function DashboardTab() {
               <Pie data={costBreakdown} dataKey="value" nameKey="name" cx="50%" cy="45%" outerRadius={80}>
                 {costBreakdown.map((entry, i) => <Cell key={i} fill={entry.color} />)}
               </Pie>
-              <Tooltip contentStyle={{ background: 'hsla(0, 0%, 100%, 1.00)', border: '1px solid hsl(220, 15%, 18%)', borderRadius: 6, fontSize: 12 }}
+              <Tooltip contentStyle={chartTooltipStyle}
                 formatter={(v: number) => formatCurrency(v)} />
               <Legend wrapperStyle={{ fontSize: 11, paddingTop: 4 }} formatter={(value, entry: any) => `${value}: ${(entry.payload.percent * 100).toFixed(0)}%`} />
             </PieChart>
