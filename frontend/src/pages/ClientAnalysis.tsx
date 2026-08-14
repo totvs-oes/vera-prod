@@ -136,7 +136,7 @@ const CustomDot = (props: any) => {
         cx={cx} cy={cy} r={payload.r}
         fill={payload.color}
         fillOpacity={isDimmed ? 0.25 : 0.85}
-        stroke="#fff"
+        stroke="hsl(var(--card))"
         strokeWidth={isSelected ? 2.5 : 1.5}
         style={{ transition: "fill-opacity 0.15s, stroke-width 0.15s" }}
       />
@@ -997,18 +997,18 @@ const ClientAnalysis = () => {
                     <div className="flex-1 min-w-0">
                       <ResponsiveContainer width="100%" height={380}>
                         <ScatterChart margin={{ top: 24, right: 24, bottom: 40, left: 16 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                           <XAxis
                             type="number" dataKey="x" name="Esforço (h)"
                             tickFormatter={(v) => `${v}h`}
-                            label={{ value: "Esforço (horas)", position: "insideBottom", offset: -20, fill: "#94a3b8", fontSize: 11 }}
-                            stroke="#475569" tick={{ fill: "#94a3b8", fontSize: 11 }}
+                            label={{ value: "Esforço (horas)", position: "insideBottom", offset: -20, fill: "hsl(var(--muted-foreground))", fontSize: 11 }}
+                            stroke="hsl(var(--border))" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }}
                           />
                           <YAxis
                             type="number" dataKey="y" name="Retorno Anual (R$)"
                             tickFormatter={(v) => `R$${(v / 1000).toFixed(0)}k`}
                             width={72}
-                            stroke="#475569" tick={{ fill: "#94a3b8", fontSize: 11 }}
+                            stroke="hsl(var(--border))" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }}
                           />
                           <Tooltip content={<CustomTooltip />} />
                           <Scatter data={chartData} shape={<CustomDot data={chartData} selectedIdx={selectedLegendIdx} />}>

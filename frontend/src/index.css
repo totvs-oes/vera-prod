@@ -4,53 +4,112 @@
 
 @layer base {
   :root {
-    /* ── Fundo navy TOTVS ── */
-    --background: 218 50% 8%;          /* #0A1220 — dark navy */
-    --foreground: 0 0% 93%;
+    /* ── shadcn/ui — Neutral (light) ── */
+    --background: 0 0% 98%;            /* #FAFAFA — mesma cor do menu */
+    --foreground: 0 0% 3.9%;
 
-    --card: 218 44% 13%;               /* #111E30 — card navy */
-    --card-foreground: 0 0% 93%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 3.9%;
 
-    --popover: 218 44% 13%;
-    --popover-foreground: 0 0% 93%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 3.9%;
 
-    /* ── TOTVS Azul Claro — cor interativa principal ── */
-    --primary: 198 100% 45%;           /* #009EE3 */
-    --primary-foreground: 0 0% 100%;
+    --primary: 0 0% 9%;
+    --primary-foreground: 0 0% 98%;
 
-    --secondary: 218 38% 19%;          /* #182840 */
-    --secondary-foreground: 0 0% 78%;
+    --secondary: 0 0% 96.1%;
+    --secondary-foreground: 0 0% 9%;
 
-    --muted: 218 38% 16%;              /* #142035 */
-    --muted-foreground: 0 0% 100%;
+    --muted: 0 0% 96.1%;
+    --muted-foreground: 0 0% 45.1%;
 
-    --accent: 198 100% 45%;            /* #009EE3 */
-    --accent-foreground: 0 0% 100%;
+    --accent: 0 0% 96.1%;
+    --accent-foreground: 0 0% 9%;
 
-    --destructive: 0 65% 50%;
+    --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 218 40% 22%;             /* #1C3050 */
-    --input: 218 40% 22%;
-    --ring: 198 100% 45%;
+    --border: 0 0% 89.8%;
+    --input: 0 0% 89.8%;
+    --ring: 0 0% 3.9%;
 
     --radius: 0.5rem;
 
-    /* ── Sidebar — TOTVS Azul Escuro (#0E2245) ── */
-    --sidebar-background: 218 66% 14%;     /* #0B1C3C — TOTVS dark blue */
-    --sidebar-foreground: 0 0% 100%;
-    --sidebar-primary: 198 100% 55%;       /* azul claro vibrante p/ item ativo */
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 218 55% 22%;         /* hover: #173060 */
-    --sidebar-accent-foreground: 0 0% 92%;
-    --sidebar-border: 218 50% 20%;         /* #142A52 */
-    --sidebar-ring: 198 100% 45%;
+    /* ── Sidebar (light) ── */
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 0 0% 26.1%;
+    --sidebar-primary: 0 0% 9%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 0 0% 94.9%;
+    --sidebar-accent-foreground: 0 0% 9%;
+    --sidebar-border: 0 0% 91%;
+    --sidebar-ring: 0 0% 3.9%;
+
+    /* ── Cores semânticas (mantidas — não são cor de marca) ── */
+    --warning: 38 92% 50%;
+    --info: 217 91% 60%;
+    --success: 142 71% 45%;
+
+    /* ── Séries de gráfico (shadcn/charts) ── */
+    --chart-1: 12 76% 61%;
+    --chart-2: 173 58% 39%;
+    --chart-3: 197 37% 24%;
+    --chart-4: 43 74% 66%;
+    --chart-5: 27 87% 67%;
+
+    --font-body: 'Inter', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  .dark {
+    /* ── shadcn/ui — Neutral (dark) ── */
+    --background: 0 0% 3.9%;
+    --foreground: 0 0% 98%;
+
+    --card: 0 0% 6.5%;
+    --card-foreground: 0 0% 98%;
+
+    --popover: 0 0% 6.5%;
+    --popover-foreground: 0 0% 98%;
+
+    --primary: 0 0% 98%;
+    --primary-foreground: 0 0% 9%;
+
+    --secondary: 0 0% 14.9%;
+    --secondary-foreground: 0 0% 98%;
+
+    --muted: 0 0% 14.9%;
+    --muted-foreground: 0 0% 63.9%;
+
+    --accent: 0 0% 14.9%;
+    --accent-foreground: 0 0% 98%;
+
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 0 0% 14.9%;
+    --input: 0 0% 14.9%;
+    --ring: 0 0% 83.1%;
+
+    /* ── Sidebar (dark) ── */
+    --sidebar-background: 0 0% 5.9%;
+    --sidebar-foreground: 0 0% 95.9%;
+    --sidebar-primary: 0 0% 98%;
+    --sidebar-primary-foreground: 0 0% 9%;
+    --sidebar-accent: 0 0% 15.9%;
+    --sidebar-accent-foreground: 0 0% 95.9%;
+    --sidebar-border: 0 0% 15.9%;
+    --sidebar-ring: 0 0% 83.1%;
 
     --warning: 38 92% 55%;
-    --info: 198 100% 45%;
-    --success: 142 68% 42%;
+    --info: 217 91% 65%;
+    --success: 142 68% 50%;
 
-    --font-body: 'Verdana', Verdana, Geneva, sans-serif;
+    /* ── Séries de gráfico (shadcn/charts, dark) ── */
+    --chart-1: 220 70% 50%;
+    --chart-2: 160 60% 45%;
+    --chart-3: 30 80% 55%;
+    --chart-4: 280 65% 60%;
+    --chart-5: 340 75% 55%;
   }
 }
 
@@ -72,15 +131,15 @@
 
 @layer utilities {
   .glass-card {
-    @apply bg-card border border-border rounded-md;
+    @apply bg-card border border-border rounded-lg shadow-sm;
   }
 
   .glow-text {
-    color: #00DBFF;  /* TOTVS azul claro */
+    @apply text-foreground;
   }
 
   .grid-bg {
-    background-color: hsl(218 50% 8%);
+    @apply bg-background;
   }
 }
 
@@ -91,11 +150,11 @@
   .bc-table tr:hover td { @apply bg-secondary/30; }
   .bc-input { @apply bg-input border border-border rounded-md px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring w-full; }
   .bc-select { @apply bg-input border border-border rounded-md px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring w-full appearance-none; }
-  .bc-card { @apply bg-card border border-border rounded-lg p-4; }
-  .bc-section-title { @apply text-sm font-semibold text-primary uppercase tracking-wider mb-3; }
-  .value-positive { @apply text-green-400; }
+  .bc-card { @apply bg-card border border-border rounded-lg shadow-sm p-4; }
+  .bc-section-title { @apply text-sm font-semibold text-foreground uppercase tracking-wider mb-3; }
+  .value-positive { @apply text-green-500 dark:text-green-400; }
   .value-negative { @apply text-destructive; }
-  .metric-card { @apply bg-card border border-border rounded-lg p-4 flex flex-col gap-1; }
+  .metric-card { @apply bg-card border border-border rounded-lg shadow-sm p-4 flex flex-col gap-1; }
   .metric-label { @apply text-xs text-muted-foreground uppercase tracking-wider font-medium; }
   .metric-value { @apply text-xl font-bold; }
 }
