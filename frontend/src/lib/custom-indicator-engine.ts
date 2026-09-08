@@ -1,7 +1,7 @@
 import { PipelineCard, PipelineColumn } from '@/types/pipeline';
 import {
   CustomIndicatorConfig, IndicatorFilters, IndicatorField, GroupByDimension,
-  BLOCK_LABELS, TEMPERATURE_LABELS, PRIORITY_LABELS, IndicatorTemperature,
+  BLOCK_LABELS, TEMPERATURE_LABELS, PRIORITY_LABELS, IndicatorTemperature, EMPTY_FILTERS,
 } from '@/types/customIndicator';
 import { makeCardBlockKeyResolver, makeCardColumnNameResolver } from './pipeline-blocks';
 import { estimateRecorrenteComMargem, enrichEstimateRow } from './estimate-metrics';
@@ -72,16 +72,23 @@ type Matches =
   | { kind: 'estimates'; matched: { row: any; card: PipelineCard }[]; universe: number; universeRows: any[] };
 
 // Resolve os cards (ou pares linha+card, pra estimativas) que passam nos filtros — base
-// compartilhada tanto pro valor único quanto pra série agrupada do gráfico. Os filtros são
-// globais da tela "Meus Indicadores" (não fazem parte da config de cada indicador).
+// compartilhada tanto pro valor único quanto pra série agrupada do gráfico. Um card só entra
+// se passar nos filtros globais da tela E nos filtros próprios do indicador (config.filters)
+// — os dois são aplicados juntos, não um no lugar do outro.
 function resolveMatches(
   config: CustomIndicatorConfig,
-  filters: IndicatorFilters,
+  pageFilters: IndicatorFilters,
   input: EngineInput,
   blockKeyOf: (card: PipelineCard) => string | undefined
 ): Matches {
+  // Indicadores salvos antes do filtro por indicador existir têm `config.filters` ausente —
+  // cai pra "sem filtro próprio" em vez de quebrar.
+  const indicatorFilters = config.filters ?? EMPTY_FILTERS;
+  const passesFilters = (card: PipelineCard) =>
+    cardMatchesFilters(card, pageFilters, blockKeyOf) && cardMatchesFilters(card, indicatorFilters, blockKeyOf);
+
   if (config.source === 'cards') {
-    const matched = input.cards.filter(c => cardMatchesFilters(c, filters, blockKeyOf));
+    const matched = input.cards.filter(passesFilters);
     return { kind: 'cards', matched, universe: input.cards.length, universeRows: [] };
   }
 
@@ -103,7 +110,7 @@ function resolveMatches(
     if (!clientId) return;
     const card = latestCardByClientId.get(clientId);
     if (!card) return;
-    if (!cardMatchesFilters(card, filters, blockKeyOf)) return;
+    if (!passesFilters(card)) return;
     matched.push({ row, card });
   });
   return { kind: 'estimates', matched, universe: activeRows.length, universeRows: activeRows };
@@ -128,11 +135,12 @@ function aggregate(config: CustomIndicatorConfig, matchedCount: number, rows: an
   return 0;
 }
 
-// Calcula o valor único de um indicador (visualização "Número"). `filters` são os filtros
-// globais da tela — os mesmos pra todos os indicadores, não uma config por indicador.
-export function calculateCustomIndicator(config: CustomIndicatorConfig, filters: IndicatorFilters, input: EngineInput): number {
+// Calcula o valor único de um indicador (visualização "Número"). `pageFilters` são os
+// filtros globais da tela (iguais pra todos os indicadores); `config.filters` é o filtro
+// próprio desse indicador — os dois se combinam (E lógico), não um substitui o outro.
+export function calculateCustomIndicator(config: CustomIndicatorConfig, pageFilters: IndicatorFilters, input: EngineInput): number {
   const blockKeyOf = makeCardBlockKeyResolver(input.columns);
-  const res = resolveMatches(config, filters, input, blockKeyOf);
+  const res = resolveMatches(config, pageFilters, input, blockKeyOf);
   const rows = res.kind === 'estimates' ? res.matched.map(m => m.row) : [];
   return aggregate(config, res.matched.length, rows, res.universe, res.universeRows);
 }
@@ -184,13 +192,13 @@ function groupKeyOf(
 }
 
 // Calcula a série agrupada de um indicador (visualização "Gráfico") — mesma agregação da
-// config, uma vez por grupo da dimensão escolhida em `groupBy`. `filters` são os filtros
-// globais da tela, iguais pra todos os indicadores. Sem `groupBy` (agrupamento "Nenhum"),
+// config, uma vez por grupo da dimensão escolhida em `groupBy`. `pageFilters` (globais da
+// tela) e `config.filters` (do indicador) se combinam. Sem `groupBy` (agrupamento "Nenhum"),
 // devolve um único ponto com o total — útil pra ver o indicador inteiro como gráfico.
-export function calculateCustomIndicatorSeries(config: CustomIndicatorConfig, filters: IndicatorFilters, input: EngineInput): SeriesPoint[] {
+export function calculateCustomIndicatorSeries(config: CustomIndicatorConfig, pageFilters: IndicatorFilters, input: EngineInput): SeriesPoint[] {
   const blockKeyOf = makeCardBlockKeyResolver(input.columns);
   const columnNameOf = makeCardColumnNameResolver(input.columns);
-  const res = resolveMatches(config, filters, input, blockKeyOf);
+  const res = resolveMatches(config, pageFilters, input, blockKeyOf);
 
   if (!config.groupBy) {
     const rows = res.kind === 'estimates' ? res.matched.map(m => m.row) : [];
@@ -230,4 +238,18 @@ export function calculateCustomIndicatorSeries(config: CustomIndicatorConfig, fi
     entries.sort((a, b) => b.value - a.value);
   }
   return entries;
+}
+
+// Resolve o valor de um indicador "Número" — se tiver `groupBy` (e `groupValue`), pega o
+// ponto correspondente da série agrupada; senão, calcula o total normal. `seriesOverride`
+// evita recalcular a série quando quem chama já tem ela pronta (ex.: a listagem da página).
+export function resolveIndicatorValue(
+  config: CustomIndicatorConfig,
+  pageFilters: IndicatorFilters,
+  input: EngineInput,
+  seriesOverride?: SeriesPoint[]
+): number {
+  if (!config.groupBy) return calculateCustomIndicator(config, pageFilters, input);
+  const series = seriesOverride ?? calculateCustomIndicatorSeries(config, pageFilters, input);
+  return series.find(p => p.key === config.groupValue)?.value ?? 0;
 }

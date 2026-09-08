@@ -25,8 +25,15 @@ export interface CustomIndicatorConfig {
   source: IndicatorSource;
   aggregation: IndicatorAggregation;
   field: IndicatorField | null;
+  // Filtro próprio do indicador — combinado (E lógico) com os filtros globais da tela "Meus
+  // Indicadores": um card só entra se passar nos dois ao mesmo tempo.
+  filters: IndicatorFilters;
   visualization: IndicatorVisualization;
   groupBy: GroupByDimension | null;
+  // Só usado quando visualization === 'number' e groupBy está setado: qual valor do
+  // agrupamento (a `key` do SeriesPoint) o número deve mostrar — ex.: groupBy "block" +
+  // groupValue "proposta" mostra só a contagem/soma do bloco Proposta como um número único.
+  groupValue: string | null;
   chartType: ChartType | null;
 }
 
@@ -83,8 +90,10 @@ export const EMPTY_CONFIG: CustomIndicatorConfig = {
   source: 'cards',
   aggregation: 'count',
   field: null,
+  filters: EMPTY_FILTERS,
   visualization: 'number',
   groupBy: null,
+  groupValue: null,
   chartType: null,
 };
 
