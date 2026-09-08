@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Select as ShadcnSelect, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { MultiSelectFilter } from '@/components/dashboard/MultiSelectFilter';
 import { DateRangeFilter } from '@/components/dashboard/DateRangeFilter';
 import { AtivoFilterSelect } from './AtivoFilterSelect';
@@ -68,6 +69,8 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
   const [name, setName] = useState(editing?.name ?? '');
   const [icon, setIcon] = useState<IconOption>((editing?.icon as IconOption) ?? ICON_OPTIONS[0]);
   const [color, setColor] = useState<ColorOption>((editing?.color as ColorOption) ?? COLOR_OPTIONS[0]);
+  // Privado por padrão — só marca compartilhado se a pessoa pedir explicitamente.
+  const [shared, setShared] = useState(editing?.shared ?? false);
   const [config, setConfig] = useState<CustomIndicatorConfig>(() => {
     const base = editing?.config ?? EMPTY_CONFIG;
     return {
@@ -156,7 +159,7 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
     if (!canSave) return;
     setSaving(true);
     try {
-      const payload = { name: name.trim(), icon, color, config };
+      const payload = { name: name.trim(), icon, color, config, shared };
       if (editing) {
         await apiUpdateCustomIndicator(editing.id, payload);
         toast.success('Indicador atualizado');
@@ -220,6 +223,17 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
           <div className="space-y-1.5">
             <Label htmlFor="indicator-name" className="text-xs">Nome</Label>
             <Input id="indicator-name" value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Leads quentes na Proposta" className="h-9 text-sm" />
+          </div>
+
+          {/* Compartilhar — privado por padrão, só quem criou vê */}
+          <div className="flex items-center justify-between rounded-md border border-border px-3 py-2.5">
+            <div>
+              <Label htmlFor="indicator-shared" className="text-xs">Compartilhar com todo mundo</Label>
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                {shared ? 'Visível pra qualquer pessoa que acessa esta tela.' : 'Privado — só você vê esse indicador.'}
+              </p>
+            </div>
+            <Switch id="indicator-shared" checked={shared} onCheckedChange={setShared} />
           </div>
 
           {/* Tipo de visualização */}

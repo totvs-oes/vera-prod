@@ -12,8 +12,7 @@ interface Props {
 }
 
 // Filtros globais da tela "Meus Indicadores" — aplicam nos dados de todos os indicadores
-// mostrados, em vez de cada um carregar seu próprio filtro (mesmo padrão do DashboardFiltersBar
-// na Home).
+// mostrados, em vez de cada um carregar seu próprio filtro.
 export function IndicatorFiltersBar({ filters, onChange, segments }: Props) {
   const hasActiveFilters =
     filters.blocks.length > 0 || filters.temperature.length > 0 || filters.segments.length > 0 ||
