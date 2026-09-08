@@ -7,9 +7,17 @@
     "dev:frontend": "npm run dev --prefix frontend",
     "dev:backend": "npm run dev --prefix backend",
     "build": "npm run build --prefix frontend",
-    "install:all": "npm install --prefix frontend && npm install --prefix backend"
+    "install:all": "npm install --prefix frontend && npm install --prefix backend",
+    "test": "node --test test/*.test.js",
+    "lint": "biome lint src test .cursor/hooks",
+    "format": "biome format --write src test .cursor/hooks",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run lint && npm run typecheck && npm test"
   },
   "devDependencies": {
-    "concurrently": "^9.0.0"
+    "@biomejs/biome": "2.5.3",
+    "@types/node": "24.13.3",
+    "concurrently": "^9.0.0",
+    "typescript": "5.9.3"
   }
 }

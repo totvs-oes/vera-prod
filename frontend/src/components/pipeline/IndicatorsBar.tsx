@@ -48,7 +48,7 @@ export function IndicatorsBar({ columns, cards, activeFilter, onFilter }: Props)
   };
 
   return (
-    <div className="flex gap-3 flex-wrap">
+    <div className="flex items-center gap-2 flex-wrap bg-card border border-border rounded-lg px-3 py-1.5">
       {indicators.map(ind => {
         const isActive = ind.key !== null && activeFilter === ind.key;
         return (
@@ -57,25 +57,14 @@ export function IndicatorsBar({ columns, cards, activeFilter, onFilter }: Props)
               <button
                 onClick={() => handleClick(ind.key)}
                 className={cn(
-                  'flex items-center gap-2.5 bg-card border rounded-lg px-4 py-2.5 flex-1 min-w-32 text-left transition-all',
-                  'hover:border-primary/50 hover:shadow-sm cursor-pointer',
-                  isActive
-                    ? `border-primary/60 ring-1 ${ind.ring} shadow-sm`
-                    : 'border-border'
+                  'flex items-center gap-1.5 rounded-full px-2.5 py-1 text-left transition-colors cursor-pointer',
+                  'hover:bg-muted',
+                  isActive ? `bg-muted ring-1 ${ind.ring}` : ''
                 )}
               >
-                <div className={`p-1.5 rounded-md ${ind.bg}`}>
-                  <ind.icon className={`w-4 h-4 ${ind.color}`} />
-                </div>
-                <div>
-                  <p className="text-lg font-bold text-foreground leading-none">{ind.value}</p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">{ind.label}</p>
-                </div>
-                {isActive && (
-                  <span className="ml-auto text-[10px] font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
-                    Ativo
-                  </span>
-                )}
+                <ind.icon className={`w-3.5 h-3.5 shrink-0 ${ind.color}`} />
+                <span className="text-sm font-bold text-foreground leading-none">{ind.value}</span>
+                <span className="text-xs text-muted-foreground leading-none">{ind.label}</span>
               </button>
             </TooltipTrigger>
             <TooltipContent side="bottom" className="max-w-56 text-xs text-center">

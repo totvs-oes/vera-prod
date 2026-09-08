@@ -2,6 +2,18 @@ export type Temperature = 'quente' | 'morno' | 'frio';
 export type Priority = 'alta' | 'media' | 'baixa';
 export type Technology = 'RPA' | 'IA';
 
+// 5 blocos fixos do Pipeline — nunca criados/editados/excluídos/reordenados pelo usuário.
+// Mantido em sincronia manual com PIPELINE_BLOCKS em backend/src/routes/pipeline.ts.
+export const PIPELINE_BLOCKS = [
+  { key: 'qualificacao', name: 'Qualificação' },
+  { key: 'documentacao', name: 'Documentação' },
+  { key: 'proposta', name: 'Proposta' },
+  { key: 'cancelado', name: 'Cancelado' },
+  { key: 'finalizado', name: 'Finalizado' },
+] as const;
+
+export type BlockKey = typeof PIPELINE_BLOCKS[number]['key'];
+
 export interface PipelineColumn {
   id: string;
   name: string;
@@ -10,6 +22,8 @@ export interface PipelineColumn {
   color: string;
   isDefault: boolean;
   hidden: boolean;
+  blockKey: BlockKey;
+  createdBy: string | null;
 }
 
 export interface PipelineClient {

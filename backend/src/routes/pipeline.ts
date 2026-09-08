@@ -3,6 +3,17 @@ import crypto from 'crypto';
 import { pool } from '../db';
 import { authenticate, requireApproved, AuthRequest } from '../middleware/auth';
 
+// 5 blocos fixos do Pipeline — nunca criados/editados/excluídos/reordenados via API.
+// Mantido em sincronia manual com PIPELINE_BLOCKS em frontend/src/types/pipeline.ts.
+const PIPELINE_BLOCKS = [
+  { key: 'qualificacao', name: 'Qualificação' },
+  { key: 'documentacao', name: 'Documentação' },
+  { key: 'proposta', name: 'Proposta' },
+  { key: 'cancelado', name: 'Cancelado' },
+  { key: 'finalizado', name: 'Finalizado' },
+] as const;
+const BLOCK_KEYS = PIPELINE_BLOCKS.map(b => b.key) as string[];
+
 // Salva contatos na tabela client_contacts (substitui todos os contatos do cliente)
 async function saveContacts(clientId: number, contacts: any[]): Promise<void> {
   await pool.query('DELETE FROM client_contacts WHERE client_id = $1', [clientId]);
@@ -161,8 +172,23 @@ function rowToColumn(r: any) {
     color: r.color,
     isDefault: r.is_default,
     hidden: r.hidden ?? false,
+    blockKey: r.block_key,
+    createdBy: r.created_by,
   };
 }
+
+// Colunas padrão (is_default) nunca podem ser renomeadas, excluídas ou movidas de bloco,
+// por ninguém — nem admin. Colunas criadas por usuário só podem ser editadas/excluídas/movidas
+// pelo próprio criador ou por um admin (bypass já usado no resto do produto).
+function canManageColumn(col: any, user?: AuthRequest['user']): boolean {
+  if (col.is_default) return false;
+  if (user?.role === 'admin') return true;
+  return !!col.created_by && col.created_by === user?.id;
+}
+
+router.get('/blocks', async (_req: AuthRequest, res: Response): Promise<void> => {
+  res.json(PIPELINE_BLOCKS);
+});
 
 router.get('/columns', async (_req: AuthRequest, res: Response): Promise<void> => {
   const result = await pool.query('SELECT * FROM pipeline_columns ORDER BY position ASC');
@@ -170,34 +196,56 @@ router.get('/columns', async (_req: AuthRequest, res: Response): Promise<void> =
 });
 
 router.post('/columns', async (req: AuthRequest, res: Response): Promise<void> => {
-  const { name, color = '#6366f1', description = '' } = req.body;
+  const { name, color = '#6366f1', description = '', blockKey } = req.body;
   if (!name?.trim()) { res.status(400).json({ error: 'Nome é obrigatório.' }); return; }
-  const posRes = await pool.query('SELECT COALESCE(MAX(position), -1) + 1 AS pos FROM pipeline_columns');
+  if (!BLOCK_KEYS.includes(blockKey)) { res.status(400).json({ error: 'Bloco inválido.' }); return; }
+  const posRes = await pool.query(
+    'SELECT COALESCE(MAX(position), -1) + 1 AS pos FROM pipeline_columns WHERE block_key = $1',
+    [blockKey]
+  );
   const position = posRes.rows[0].pos;
   const result = await pool.query(
-    `INSERT INTO pipeline_columns (name, description, position, color)
-     VALUES ($1, $2, $3, $4) RETURNING *`,
-    [name.trim(), description, position, color]
+    `INSERT INTO pipeline_columns (name, description, position, color, block_key, is_default, created_by)
+     VALUES ($1, $2, $3, $4, $5, false, $6) RETURNING *`,
+    [name.trim(), description, position, color, blockKey, req.user?.id]
   );
   res.status(201).json(rowToColumn(result.rows[0]));
 });
 
 router.put('/columns/:id', async (req: AuthRequest, res: Response): Promise<void> => {
   const { id } = req.params;
-  const { name, color, description, hidden, position } = req.body;
+  const { name, color, description, hidden, position, blockKey } = req.body;
   const existing = await pool.query('SELECT * FROM pipeline_columns WHERE id = $1', [id]);
   if (existing.rows.length === 0) { res.status(404).json({ error: 'Coluna não encontrada.' }); return; }
   const r = existing.rows[0];
+
+  if (r.is_default) {
+    // Colunas padrão: só o toggle de visibilidade é permitido, nada de estrutura.
+    if (name !== undefined || description !== undefined || color !== undefined || blockKey !== undefined) {
+      res.status(403).json({ error: 'Colunas padrão do sistema não podem ser renomeadas, recoloridas ou movidas de bloco.' });
+      return;
+    }
+  } else if (!canManageColumn(r, req.user)) {
+    res.status(403).json({ error: 'Você só pode editar colunas criadas por você.' });
+    return;
+  }
+
+  if (blockKey !== undefined && !BLOCK_KEYS.includes(blockKey)) {
+    res.status(400).json({ error: 'Bloco inválido.' });
+    return;
+  }
+
   const result = await pool.query(
     `UPDATE pipeline_columns SET
-       name = $1, color = $2, description = $3, hidden = $4, position = $5
-     WHERE id = $6 RETURNING *`,
+       name = $1, color = $2, description = $3, hidden = $4, position = $5, block_key = $6
+     WHERE id = $7 RETURNING *`,
     [
       name ?? r.name,
       color ?? r.color,
       description ?? r.description,
       hidden !== undefined ? hidden : r.hidden,
       position ?? r.position,
+      blockKey ?? r.block_key,
       id,
     ]
   );
@@ -206,6 +254,19 @@ router.put('/columns/:id', async (req: AuthRequest, res: Response): Promise<void
 
 router.delete('/columns/:id', async (req: AuthRequest, res: Response): Promise<void> => {
   const { id } = req.params;
+  const existing = await pool.query('SELECT * FROM pipeline_columns WHERE id = $1', [id]);
+  if (existing.rows.length === 0) { res.status(404).json({ error: 'Coluna não encontrada.' }); return; }
+  const r = existing.rows[0];
+
+  if (r.is_default) {
+    res.status(403).json({ error: 'Colunas padrão do sistema não podem ser excluídas.' });
+    return;
+  }
+  if (!canManageColumn(r, req.user)) {
+    res.status(403).json({ error: 'Você só pode excluir colunas criadas por você.' });
+    return;
+  }
+
   const cardCount = await pool.query('SELECT COUNT(*) FROM pipeline_cards WHERE column_id = $1', [id]);
   if (Number(cardCount.rows[0].count) > 0) {
     res.status(400).json({ error: 'Não é possível excluir uma coluna com cards. Mova os cards primeiro.' });

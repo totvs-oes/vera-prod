@@ -476,7 +476,7 @@ export async function apiUpdatePipelineCard(id: string, data: Record<string, unk
   return res.json();
 }
 
-export async function apiCreatePipelineColumn(data: { name: string; color?: string; description?: string }): Promise<any> {
+export async function apiCreatePipelineColumn(data: { name: string; color?: string; description?: string; blockKey: string }): Promise<any> {
   const res = await fetch(apiUrl('/api/pipeline/columns'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },

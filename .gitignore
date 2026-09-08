@@ -20,9 +20,16 @@ backend/dist
 
 # Local env files
 .env
+.env.*
+!.env.example
 frontend/.env
 backend/.env
 *.local
+
+# Test coverage
+coverage
+frontend/coverage
+backend/coverage
 
 # Template PPTX (arquivo local, não versionado)
 frontend/public/template.pptx
