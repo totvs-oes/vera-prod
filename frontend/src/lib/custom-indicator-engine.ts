@@ -2,6 +2,7 @@ import { PipelineCard, PipelineColumn } from '@/types/pipeline';
 import {
   CustomIndicatorConfig, IndicatorFilters, IndicatorField, GroupByDimension, AtivoFilter,
   BLOCK_LABELS, TEMPERATURE_LABELS, PRIORITY_LABELS, IndicatorTemperature, EMPTY_FILTERS,
+  FIELD_LABELS,
 } from '@/types/customIndicator';
 import { makeCardBlockKeyResolver, makeCardColumnNameResolver } from './pipeline-blocks';
 import { estimateRecorrenteComMargem, enrichEstimateRow } from './estimate-metrics';
@@ -146,17 +147,19 @@ function resolveMatches(
 // Aplica a agregação escolhida (contagem/soma/média/percentual) sobre um conjunto já
 // filtrado — usado tanto pro total quanto por grupo, no gráfico. Com Campo escolhido,
 // "Percentual" vira soma do filtro ÷ soma do universo (não mais contagem ÷ contagem).
-function aggregate(config: CustomIndicatorConfig, matchedCount: number, rows: any[], universe: number, universeRows: any[]): number {
+// `field` é explícito (não lido de config.field) pra poder reaproveitar a mesma função nos
+// gráficos de bolha/coordenadas paralelas, que agregam VÁRIOS campos por grupo em vez de um só.
+function aggregate(config: CustomIndicatorConfig, field: IndicatorField | null, matchedCount: number, rows: any[], universe: number, universeRows: any[]): number {
   if (config.aggregation === 'count') return matchedCount;
   if (config.aggregation === 'percent') {
-    if (config.field) {
-      const matchedSum = rows.reduce((s, row) => s + fieldValue(row, config.field), 0);
-      const universeSum = universeRows.reduce((s, row) => s + fieldValue(row, config.field), 0);
+    if (field) {
+      const matchedSum = rows.reduce((s, row) => s + fieldValue(row, field), 0);
+      const universeSum = universeRows.reduce((s, row) => s + fieldValue(row, field), 0);
       return universeSum > 0 ? (matchedSum / universeSum) * 100 : 0;
     }
     return universe > 0 ? (matchedCount / universe) * 100 : 0;
   }
-  const values = rows.map(row => fieldValue(row, config.field));
+  const values = rows.map(row => fieldValue(row, field));
   if (config.aggregation === 'sum') return values.reduce((s, v) => s + v, 0);
   if (config.aggregation === 'avg') return values.length > 0 ? values.reduce((s, v) => s + v, 0) / values.length : 0;
   return 0;
@@ -169,7 +172,7 @@ export function calculateCustomIndicator(config: CustomIndicatorConfig, pageFilt
   const blockKeyOf = makeCardBlockKeyResolver(input.columns);
   const res = resolveMatches(config, pageFilters, input, blockKeyOf);
   const rows = res.kind === 'estimates' ? res.matched.map(m => m.row) : [];
-  return aggregate(config, res.matched.length, rows, res.universe, res.universeRows);
+  return aggregate(config, config.field, res.matched.length, rows, res.universe, res.universeRows);
 }
 
 const NONE_KEY = '__none__';
@@ -182,7 +185,9 @@ function monthGroupKey(dateStr: string | null): { key: string; label: string } {
   return { key, label };
 }
 
-function groupKeyOf(
+// Exportada pra ser reaproveitada tanto na série de uma dimensão (abaixo) quanto na matriz de
+// duas dimensões (calculateCustomIndicatorMatrix) — mesma lógica de rótulo, sem duplicar.
+export function groupKeyOf(
   card: PipelineCard,
   groupBy: GroupByDimension,
   blockKeyOf: (card: PipelineCard) => string | undefined,
@@ -218,24 +223,19 @@ function groupKeyOf(
   }
 }
 
-// Calcula a série agrupada de um indicador (visualização "Gráfico") — mesma agregação da
-// config, uma vez por grupo da dimensão escolhida em `groupBy`. `pageFilters` (globais da
-// tela) e `config.filters` (do indicador) se combinam. Sem `groupBy` (agrupamento "Nenhum"),
-// devolve um único ponto com o total — útil pra ver o indicador inteiro como gráfico.
-export function calculateCustomIndicatorSeries(config: CustomIndicatorConfig, pageFilters: IndicatorFilters, input: EngineInput): SeriesPoint[] {
-  const blockKeyOf = makeCardBlockKeyResolver(input.columns);
-  const columnNameOf = makeCardColumnNameResolver(input.columns);
-  const res = resolveMatches(config, pageFilters, input, blockKeyOf);
-
-  if (!config.groupBy) {
-    const rows = res.kind === 'estimates' ? res.matched.map(m => m.row) : [];
-    const value = aggregate(config, res.matched.length, rows, res.universe, res.universeRows);
-    return [{ key: 'total', label: 'Total', value }];
-  }
-
+// Agrupa os itens já filtrados numa única dimensão (ou num grupo "Total" só, sem groupBy) —
+// base compartilhada da série de uma dimensão, do gráfico de bolha e do de coordenadas
+// paralelas. A matriz (duas dimensões) tem sua própria versão cruzada, ver
+// calculateCustomIndicatorMatrix.
+function buildSingleDimensionGroups(
+  res: Matches,
+  groupBy: GroupByDimension | null,
+  blockKeyOf: (card: PipelineCard) => string | undefined,
+  columnNameOf: (card: PipelineCard) => string | undefined
+): Map<string, { label: string; count: number; rows: any[] }> {
   const groups = new Map<string, { label: string; count: number; rows: any[] }>();
   const addToGroup = (card: PipelineCard, row?: any) => {
-    const { key, label } = groupKeyOf(card, config.groupBy!, blockKeyOf, columnNameOf);
+    const { key, label } = groupBy ? groupKeyOf(card, groupBy, blockKeyOf, columnNameOf) : { key: 'total', label: 'Total' };
     if (!groups.has(key)) groups.set(key, { label, count: 0, rows: [] });
     const g = groups.get(key)!;
     g.count += 1;
@@ -247,11 +247,29 @@ export function calculateCustomIndicatorSeries(config: CustomIndicatorConfig, pa
   } else {
     res.matched.forEach(({ card, row }) => addToGroup(card, row));
   }
+  return groups;
+}
 
+// Calcula a série agrupada de um indicador (visualização "Gráfico") — mesma agregação da
+// config, uma vez por grupo da dimensão escolhida em `groupBy`. `pageFilters` (globais da
+// tela) e `config.filters` (do indicador) se combinam. Sem `groupBy` (agrupamento "Nenhum"),
+// devolve um único ponto com o total — útil pra ver o indicador inteiro como gráfico.
+export function calculateCustomIndicatorSeries(config: CustomIndicatorConfig, pageFilters: IndicatorFilters, input: EngineInput): SeriesPoint[] {
+  const blockKeyOf = makeCardBlockKeyResolver(input.columns);
+  const columnNameOf = makeCardColumnNameResolver(input.columns);
+  const res = resolveMatches(config, pageFilters, input, blockKeyOf);
+
+  if (!config.groupBy) {
+    const rows = res.kind === 'estimates' ? res.matched.map(m => m.row) : [];
+    const value = aggregate(config, config.field, res.matched.length, rows, res.universe, res.universeRows);
+    return [{ key: 'total', label: 'Total', value }];
+  }
+
+  const groups = buildSingleDimensionGroups(res, config.groupBy, blockKeyOf, columnNameOf);
   const entries = Array.from(groups.entries()).map(([key, g]) => ({
     key,
     label: g.label,
-    value: aggregate(config, g.count, g.rows, res.universe, res.universeRows),
+    value: aggregate(config, config.field, g.count, g.rows, res.universe, res.universeRows),
   }));
 
   // "Mês" precisa ficar em ordem cronológica (essencial pro gráfico de linha) — as outras
@@ -279,4 +297,204 @@ export function resolveIndicatorValue(
   if (!config.groupBy) return calculateCustomIndicator(config, pageFilters, input);
   const series = seriesOverride ?? calculateCustomIndicatorSeries(config, pageFilters, input);
   return series.find(p => p.key === config.groupValue)?.value ?? 0;
+}
+
+// Limites de visualização da matriz (multi-set/empilhado) — só a APRESENTAÇÃO trunca; a
+// agregação sempre roda sobre o dado completo antes de cortar. MAX_MATRIX_SERIES = 5 porque
+// CHART_PALETTE só tem 5 cores fixas — acima disso a cor começaria a se repetir entre séries.
+const MAX_MATRIX_GROUPS = 8;
+const MAX_MATRIX_SERIES = 5;
+
+export interface MatrixData {
+  // Uma linha por grupo mostrado: { category: <rótulo do grupo>, [rótulo da série]: valor }.
+  // Formato "largo", já pronto pro <BarChart> do Recharts (um <Bar dataKey> por série).
+  rows: Record<string, string | number>[];
+  categoryKey: string;
+  // Rótulos das séries mostradas, na MESMA ordem em toda barra (fixa por indicador, ordenada
+  // pelo total da série) — garante que a legenda e as cores batem em todas as categorias.
+  seriesKeys: string[];
+  truncatedGroups: { shown: number; total: number };
+  truncatedSeries: { shown: number; total: number };
+}
+
+const EMPTY_MATRIX: MatrixData = {
+  rows: [], categoryKey: 'category', seriesKeys: [],
+  truncatedGroups: { shown: 0, total: 0 }, truncatedSeries: { shown: 0, total: 0 },
+};
+
+// Calcula a matriz de duas dimensões (Agrupar por × Quebrar por) de um indicador — base do
+// gráfico de barra multi-set/empilhado. Reaproveita resolveMatches/aggregate/groupKeyOf, os
+// mesmos usados pro valor único e pela série de uma dimensão — não é um motor novo, é a mesma
+// base de cálculo cruzada em duas camadas em vez de uma.
+export function calculateCustomIndicatorMatrix(
+  config: CustomIndicatorConfig,
+  pageFilters: IndicatorFilters,
+  input: EngineInput
+): MatrixData {
+  if (!config.breakdownBy) return EMPTY_MATRIX;
+
+  const blockKeyOf = makeCardBlockKeyResolver(input.columns);
+  const columnNameOf = makeCardColumnNameResolver(input.columns);
+  const res = resolveMatches(config, pageFilters, input, blockKeyOf);
+  const breakdownBy = config.breakdownBy;
+
+  // célula = grupo (linha) × quebra (série) — mesma estrutura {count, rows} que aggregate()
+  // já sabe consumir, só que agora uma por combinação em vez de uma por grupo.
+  const cells = new Map<string, Map<string, { count: number; rows: any[] }>>();
+  const groupLabels = new Map<string, string>();
+  const breakdownLabels = new Map<string, string>();
+
+  const addToCell = (card: PipelineCard, row?: any) => {
+    const g = config.groupBy ? groupKeyOf(card, config.groupBy, blockKeyOf, columnNameOf) : { key: 'total', label: 'Total' };
+    const b = groupKeyOf(card, breakdownBy, blockKeyOf, columnNameOf);
+    groupLabels.set(g.key, g.label);
+    breakdownLabels.set(b.key, b.label);
+    if (!cells.has(g.key)) cells.set(g.key, new Map());
+    const groupMap = cells.get(g.key)!;
+    if (!groupMap.has(b.key)) groupMap.set(b.key, { count: 0, rows: [] });
+    const cell = groupMap.get(b.key)!;
+    cell.count += 1;
+    if (row) cell.rows.push(row);
+  };
+
+  if (res.kind === 'cards') {
+    res.matched.forEach(card => addToCell(card));
+  } else {
+    res.matched.forEach(({ card, row }) => addToCell(card, row));
+  }
+
+  if (groupLabels.size === 0 || breakdownLabels.size === 0) return EMPTY_MATRIX;
+
+  const cellValue = (groupKey: string, breakdownKey: string): number => {
+    const cell = cells.get(groupKey)?.get(breakdownKey);
+    if (!cell) return 0; // combinação sem registro — mostra 0, nunca omite (ver decisão registrada no chat)
+    return aggregate(config, config.field, cell.count, cell.rows, res.universe, res.universeRows);
+  };
+
+  const allGroupKeys = Array.from(groupLabels.keys());
+  const allBreakdownKeys = Array.from(breakdownLabels.keys());
+  const groupTotal = (gKey: string) => allBreakdownKeys.reduce((s, bKey) => s + cellValue(gKey, bKey), 0);
+  const breakdownTotal = (bKey: string) => allGroupKeys.reduce((s, gKey) => s + cellValue(gKey, bKey), 0);
+
+  // Eixo principal: "Mês" cronológico (igual à série de uma dimensão), resto por valor total
+  // decrescente. Séries: sempre por total decrescente, e essa ordem fica fixa em toda barra.
+  const sortedGroupKeys = config.groupBy === 'month'
+    ? allGroupKeys.slice().sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    : allGroupKeys.slice().sort((a, b) => groupTotal(b) - groupTotal(a));
+  const sortedBreakdownKeys = allBreakdownKeys.slice().sort((a, b) => breakdownTotal(b) - breakdownTotal(a));
+
+  const shownGroupKeys = sortedGroupKeys.slice(0, MAX_MATRIX_GROUPS);
+  const shownBreakdownKeys = sortedBreakdownKeys.slice(0, MAX_MATRIX_SERIES);
+  const seriesKeys = shownBreakdownKeys.map(k => breakdownLabels.get(k)!);
+
+  const rows = shownGroupKeys.map(gKey => {
+    const row: Record<string, string | number> = { category: groupLabels.get(gKey)! };
+    shownBreakdownKeys.forEach(bKey => { row[breakdownLabels.get(bKey)!] = cellValue(gKey, bKey); });
+    return row;
+  });
+
+  return {
+    rows,
+    categoryKey: 'category',
+    seriesKeys,
+    truncatedGroups: { shown: shownGroupKeys.length, total: sortedGroupKeys.length },
+    truncatedSeries: { shown: shownBreakdownKeys.length, total: sortedBreakdownKeys.length },
+  };
+}
+
+// Limite de bolhas/linhas mostradas — mesma ideia do MAX_MATRIX_GROUPS: a agregação roda sobre
+// o dado completo, só a apresentação corta (mantendo as maiores, pra não virar uma nuvem ilegível).
+const MAX_BUBBLE_POINTS = 10;
+const MAX_PARALLEL_LINES = 10;
+
+export interface BubblePoint {
+  key: string;
+  label: string;
+  x: number;
+  y: number;
+  size: number;
+}
+
+export interface BubbleData {
+  points: BubblePoint[];
+  truncated: { shown: number; total: number };
+}
+
+const EMPTY_BUBBLE: BubbleData = { points: [], truncated: { shown: 0, total: 0 } };
+
+// Calcula o gráfico de bolha — cada bolha é um grupo de `groupBy` (ou um total só, sem
+// groupBy), com Eixo X/Eixo Y/Tamanho vindos de 3 campos próprios (bubbleXField/Y/Size),
+// cada um agregado pela mesma `aggregation` da config. Reaproveita resolveMatches/aggregate/
+// groupKeyOf/buildSingleDimensionGroups — não é um motor novo, é a mesma base calculando 3
+// campos por grupo em vez de 1.
+export function calculateCustomIndicatorBubble(config: CustomIndicatorConfig, pageFilters: IndicatorFilters, input: EngineInput): BubbleData {
+  if (!config.bubbleXField || !config.bubbleYField || !config.bubbleSizeField) return EMPTY_BUBBLE;
+
+  const blockKeyOf = makeCardBlockKeyResolver(input.columns);
+  const columnNameOf = makeCardColumnNameResolver(input.columns);
+  const res = resolveMatches(config, pageFilters, input, blockKeyOf);
+  const groups = buildSingleDimensionGroups(res, config.groupBy, blockKeyOf, columnNameOf);
+  if (groups.size === 0) return EMPTY_BUBBLE;
+
+  const entries: BubblePoint[] = Array.from(groups.entries()).map(([key, g]) => ({
+    key,
+    label: g.label,
+    x: aggregate(config, config.bubbleXField, g.count, g.rows, res.universe, res.universeRows),
+    y: aggregate(config, config.bubbleYField, g.count, g.rows, res.universe, res.universeRows),
+    size: aggregate(config, config.bubbleSizeField, g.count, g.rows, res.universe, res.universeRows),
+  }));
+
+  // Corta mantendo as maiores bolhas — mais informativo que uma ordem arbitrária ao truncar.
+  entries.sort((a, b) => b.size - a.size);
+  const shown = entries.slice(0, MAX_BUBBLE_POINTS);
+  return { points: shown, truncated: { shown: shown.length, total: entries.length } };
+}
+
+export interface ParallelAxis {
+  field: IndicatorField;
+  label: string;
+}
+
+export interface ParallelLine {
+  key: string;
+  label: string;
+  values: Partial<Record<IndicatorField, number>>;
+}
+
+export interface ParallelData {
+  axes: ParallelAxis[];
+  lines: ParallelLine[];
+  truncated: { shown: number; total: number };
+}
+
+const EMPTY_PARALLEL: ParallelData = { axes: [], lines: [], truncated: { shown: 0, total: 0 } };
+
+// Calcula as coordenadas paralelas — cada eixo é um campo de `parallelFields` (3 a 6), cada
+// linha é um grupo de `groupBy` (ou um total só, sem groupBy) cruzando todos os eixos, cada
+// valor agregado pela mesma `aggregation` da config. Mesma base compartilhada do gráfico de
+// bolha (buildSingleDimensionGroups), só que com N campos por grupo em vez de 3.
+export function calculateCustomIndicatorParallel(config: CustomIndicatorConfig, pageFilters: IndicatorFilters, input: EngineInput): ParallelData {
+  const fields = config.parallelFields ?? [];
+  if (fields.length < 2) return EMPTY_PARALLEL;
+
+  const blockKeyOf = makeCardBlockKeyResolver(input.columns);
+  const columnNameOf = makeCardColumnNameResolver(input.columns);
+  const res = resolveMatches(config, pageFilters, input, blockKeyOf);
+  const groups = buildSingleDimensionGroups(res, config.groupBy, blockKeyOf, columnNameOf);
+  if (groups.size === 0) return EMPTY_PARALLEL;
+
+  const entries: ParallelLine[] = Array.from(groups.entries()).map(([key, g]) => {
+    const values: Partial<Record<IndicatorField, number>> = {};
+    fields.forEach(f => { values[f] = aggregate(config, f, g.count, g.rows, res.universe, res.universeRows); });
+    return { key, label: g.label, values };
+  });
+
+  // Corta mantendo as linhas com maior valor no primeiro eixo — ordem determinística e útil.
+  entries.sort((a, b) => (b.values[fields[0]] ?? 0) - (a.values[fields[0]] ?? 0));
+  const shown = entries.slice(0, MAX_PARALLEL_LINES);
+  return {
+    axes: fields.map(f => ({ field: f, label: FIELD_LABELS[f] })),
+    lines: shown,
+    truncated: { shown: shown.length, total: entries.length },
+  };
 }

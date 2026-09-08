@@ -12,7 +12,7 @@ export type IndicatorVisualization = 'number' | 'chart';
 export type GroupByDimension =
   | 'block' | 'stage' | 'temperature' | 'priority' | 'technology'
   | 'segment' | 'responsible' | 'month';
-export type ChartType = 'bar' | 'pie' | 'line' | 'treemap';
+export type ChartType = 'bar' | 'pie' | 'line' | 'treemap' | 'bubble' | 'parallel';
 // Só vale pra fonte "Estimativas financeiras" (campo `ativo` da tabela estimates) — cards do
 // Pipeline não têm esse conceito. Padrão "ativas" preserva o comportamento de sempre.
 export type AtivoFilter = 'ativas' | 'inativas' | 'todas';
@@ -47,6 +47,20 @@ export interface CustomIndicatorConfig {
   // groupValue "proposta" mostra só a contagem/soma do bloco Proposta como um número único.
   groupValue: string | null;
   chartType: ChartType | null;
+  // Só vale quando chartType === 'bar': segunda dimensão de quebra (multi-set/empilhado).
+  // Não pode ser igual a `groupBy` — cada card só tem um valor por dimensão, então cruzar a
+  // mesma dimensão consigo mesma resultaria numa matriz praticamente vazia (só a diagonal).
+  breakdownBy: GroupByDimension | null;
+  // Só vale com `breakdownBy` setado: barras empilhadas em vez de lado a lado.
+  stacked: boolean;
+  // Só vale quando chartType === 'bubble': cada bolha é um grupo de `groupBy` (ou um total só,
+  // sem groupBy), com X/Y/Tamanho vindos de 3 campos agregados pela mesma `aggregation` da config.
+  bubbleXField: IndicatorField | null;
+  bubbleYField: IndicatorField | null;
+  bubbleSizeField: IndicatorField | null;
+  // Só vale quando chartType === 'parallel': 3 a 6 campos, cada um vira um eixo; cada grupo de
+  // `groupBy` vira uma linha cruzando os eixos, com o valor agregado (mesma `aggregation`).
+  parallelFields: IndicatorField[];
 }
 
 export const GROUP_BY_LABELS: Record<GroupByDimension, string> = {
@@ -65,6 +79,8 @@ export const CHART_TYPE_LABELS: Record<ChartType, string> = {
   pie: 'Pizza',
   line: 'Linha',
   treemap: 'Treemap',
+  bubble: 'Bolha',
+  parallel: 'Coordenadas paralelas',
 };
 
 export const CHART_TYPE_HINTS: Record<ChartType, string> = {
@@ -72,6 +88,8 @@ export const CHART_TYPE_HINTS: Record<ChartType, string> = {
   pie: 'Proporção de cada categoria no total',
   line: 'Evolução ao longo do tempo — ideal com "Mês"',
   treemap: 'Proporção do total, em blocos de área',
+  bubble: 'Compara 3 métricas ao mesmo tempo (X, Y e tamanho), uma bolha por grupo',
+  parallel: 'Compara várias métricas por grupo, uma linha cruzando os eixos',
 };
 
 // Paleta categórica pros gráficos (pizza/treemap) — mesmas variáveis usadas nos outros
@@ -110,6 +128,12 @@ export const EMPTY_CONFIG: CustomIndicatorConfig = {
   groupBy: null,
   groupValue: null,
   chartType: null,
+  breakdownBy: null,
+  stacked: false,
+  bubbleXField: null,
+  bubbleYField: null,
+  bubbleSizeField: null,
+  parallelFields: [],
 };
 
 // Mesma ordem das colunas de detalhe do Painel Executivo (ClientAnalysis.tsx,

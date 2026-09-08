@@ -21,7 +21,10 @@ import {
   formatIndicatorValue,
 } from '@/types/customIndicator';
 import { INDICATOR_ICONS } from '@/lib/custom-indicator-icons';
-import { calculateCustomIndicatorSeries, resolveIndicatorValue } from '@/lib/custom-indicator-engine';
+import {
+  calculateCustomIndicatorSeries, calculateCustomIndicatorMatrix, calculateCustomIndicatorBubble,
+  calculateCustomIndicatorParallel, resolveIndicatorValue,
+} from '@/lib/custom-indicator-engine';
 import { IndicatorChart } from './IndicatorChart';
 
 interface Props {
@@ -48,7 +51,28 @@ const GROUP_BY_OPTIONS: GroupByDimension[] = [
 // Sentinela pro Select — Radix não aceita item com value vazio, então "sem agrupamento"
 // (config.groupBy = null) usa essa string e é convertida na hora de salvar.
 const NO_GROUP_BY = '__none__';
-const CHART_TYPE_OPTIONS: ChartType[] = ['bar', 'pie', 'line', 'treemap'];
+const NO_BREAKDOWN = '__none__';
+// Bolha e coordenadas paralelas dependem de campos numéricos (Eixo X/Y/Tamanho, eixos) que só
+// existem na fonte "Estimativas financeiras" — Cards do Pipeline não tem "Campo" pra oferecer.
+const CHART_TYPE_OPTIONS_BY_SOURCE: Record<IndicatorSource, ChartType[]> = {
+  cards: ['bar', 'pie', 'line', 'treemap'],
+  estimates: ['bar', 'pie', 'line', 'treemap', 'bubble', 'parallel'],
+};
+const PARALLEL_FIELD_MIN = 3;
+const PARALLEL_FIELD_MAX = 6;
+
+// Config extra específica de cada tipo de gráfico — zera a de um tipo ao trocar pra outro (ou
+// ao trocar a fonte de um jeito que invalide o tipo atual), pra nunca salvar estado obsoleto.
+function chartExtrasFor(chartType: ChartType | null, prev: CustomIndicatorConfig) {
+  return {
+    breakdownBy: chartType === 'bar' ? prev.breakdownBy : null,
+    stacked: chartType === 'bar' ? prev.stacked : false,
+    bubbleXField: chartType === 'bubble' ? prev.bubbleXField : null,
+    bubbleYField: chartType === 'bubble' ? prev.bubbleYField : null,
+    bubbleSizeField: chartType === 'bubble' ? prev.bubbleSizeField : null,
+    parallelFields: chartType === 'parallel' ? prev.parallelFields : [],
+  };
+}
 
 const AGGREGATION_OPTIONS: Record<IndicatorSource, { value: IndicatorAggregation; label: string }[]> = {
   cards: [
@@ -79,6 +103,12 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
       // Ativo/Inativo existirem têm esses campos ausentes — cai pro padrão em vez de quebrar.
       chartType: base.visualization === 'chart' && !base.chartType ? 'bar' : base.chartType,
       filters: { ...EMPTY_FILTERS, ...base.filters },
+      breakdownBy: base.breakdownBy ?? null,
+      stacked: base.stacked ?? false,
+      bubbleXField: base.bubbleXField ?? null,
+      bubbleYField: base.bubbleYField ?? null,
+      bubbleSizeField: base.bubbleSizeField ?? null,
+      parallelFields: base.parallelFields ?? [],
     };
   });
   const [saving, setSaving] = useState(false);
@@ -111,18 +141,49 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
     return resolveIndicatorValue(config, EMPTY_FILTERS, { cards, columns, estimates }, previewSeries);
   }, [config, cards, columns, estimates, estimatesLoaded, previewSeries]);
 
+  // Matriz (multi-set/empilhado) — só calculada quando tem "Quebrar por" setado (bar chart).
+  const previewMatrix = useMemo(() => {
+    if (!config.breakdownBy) return null;
+    if (config.source === 'estimates' && !estimatesLoaded) return null;
+    return calculateCustomIndicatorMatrix(config, EMPTY_FILTERS, { cards, columns, estimates });
+  }, [config, cards, columns, estimates, estimatesLoaded]);
+
+  // Bolha — só calculada quando o tipo de gráfico é "Bolha".
+  const previewBubble = useMemo(() => {
+    if (config.chartType !== 'bubble') return null;
+    if (config.source === 'estimates' && !estimatesLoaded) return null;
+    return calculateCustomIndicatorBubble(config, EMPTY_FILTERS, { cards, columns, estimates });
+  }, [config, cards, columns, estimates, estimatesLoaded]);
+
+  // Coordenadas paralelas — só calculada quando o tipo de gráfico é "Coordenadas paralelas".
+  const previewParallel = useMemo(() => {
+    if (config.chartType !== 'parallel') return null;
+    if (config.source === 'estimates' && !estimatesLoaded) return null;
+    return calculateCustomIndicatorParallel(config, EMPTY_FILTERS, { cards, columns, estimates });
+  }, [config, cards, columns, estimates, estimatesLoaded]);
+
   // Campo aparece pra qualquer agregação quando a fonte é financeira — em Contagem ele é só
   // informativo (não muda a conta, que continua sendo "quantos clientes bateram no filtro").
+  // Bolha/Coordenadas paralelas têm seletores de campo próprios (Eixo X/Y/Tamanho, eixos), não
+  // usam o "Campo" genérico — então ele fica escondido pra esses dois tipos.
   const fieldNeededFor = (source: IndicatorSource) => source === 'estimates';
 
   const setSource = (source: IndicatorSource) => {
     const validAggs = AGGREGATION_OPTIONS[source].map(a => a.value);
-    setConfig(prev => ({
-      ...prev,
-      source,
-      aggregation: validAggs.includes(prev.aggregation) ? prev.aggregation : 'count',
-      field: fieldNeededFor(source) ? (prev.field ?? 'recorrenteComMargem') : null,
-    }));
+    const validChartTypes = CHART_TYPE_OPTIONS_BY_SOURCE[source];
+    setConfig(prev => {
+      const chartType = prev.chartType && validChartTypes.includes(prev.chartType)
+        ? prev.chartType
+        : (prev.visualization === 'chart' ? 'bar' : null);
+      return {
+        ...prev,
+        source,
+        aggregation: validAggs.includes(prev.aggregation) ? prev.aggregation : 'count',
+        field: fieldNeededFor(source) ? (prev.field ?? 'recorrenteComMargem') : null,
+        chartType,
+        ...chartExtrasFor(chartType, prev),
+      };
+    });
   };
 
   const setAggregation = (aggregation: IndicatorAggregation) => {
@@ -144,15 +205,24 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
     }));
   };
 
-  const needsField = fieldNeededFor(config.source);
+  const isChart = config.visualization === 'chart';
+  const usesMultiField = isChart && (config.chartType === 'bubble' || config.chartType === 'parallel');
+  const needsField = fieldNeededFor(config.source) && !usesMultiField;
   // Só Soma, Média e Percentual dependem do Campo pra calcular — em Contagem ele é opcional,
   // então não trava o salvar.
   const fieldRequired = needsField && config.aggregation !== 'count';
-  const isChart = config.visualization === 'chart';
   const needsGroupValue = config.visualization === 'number' && !!config.groupBy;
+  // Bolha precisa dos 3 eixos; coordenadas paralelas precisam de 3 a 6 campos escolhidos —
+  // os outros tipos de gráfico só precisam do chartType em si (já garantido por setVisualization).
+  const chartConfigValid = !isChart ? true : (
+    !config.chartType ? false :
+    config.chartType === 'bubble' ? !!(config.bubbleXField && config.bubbleYField && config.bubbleSizeField) :
+    config.chartType === 'parallel' ? config.parallelFields.length >= PARALLEL_FIELD_MIN && config.parallelFields.length <= PARALLEL_FIELD_MAX :
+    true
+  );
   const canSave = name.trim().length > 0
     && (!fieldRequired || !!config.field)
-    && (!isChart || !!config.chartType)
+    && chartConfigValid
     && (!needsGroupValue || !!config.groupValue);
 
   const handleSave = async () => {
@@ -212,8 +282,20 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
                 <IndicatorChart
                   chartType={config.chartType}
                   data={previewSeries}
+                  matrixData={previewMatrix}
+                  stacked={config.stacked}
+                  bubbleData={previewBubble}
+                  bubbleXField={config.bubbleXField}
+                  bubbleYField={config.bubbleYField}
+                  bubbleSizeField={config.bubbleSizeField}
+                  parallelData={previewParallel}
+                  aggregation={config.aggregation}
                   valueFormatter={v => formatIndicatorValue(config.aggregation, config.field, v)}
-                  height={config.chartType === 'bar' ? Math.max(previewSeries.length * 28, 90) : 200}
+                  height={
+                    config.chartType === 'bar' && !previewMatrix ? Math.max(previewSeries.length * 28, 90) :
+                    config.chartType === 'bubble' || config.chartType === 'parallel' ? 240 :
+                    200
+                  }
                 />
               </div>
             )}
@@ -294,10 +376,19 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
               {isChart && (
                 <div className="space-y-1.5">
                   <Label className="text-xs">Tipo de gráfico</Label>
-                  <ShadcnSelect value={config.chartType ?? undefined} onValueChange={v => setConfig(prev => ({ ...prev, chartType: v as ChartType }))}>
+                  <ShadcnSelect
+                    value={config.chartType ?? undefined}
+                    onValueChange={v => setConfig(prev => ({
+                      ...prev,
+                      chartType: v as ChartType,
+                      // Config extra (Quebrar por/Empilhado, eixos de bolha, eixos paralelos) só
+                      // vale pro tipo de gráfico dono dela — trocando de tipo, zera a de antes.
+                      ...chartExtrasFor(v as ChartType, prev),
+                    }))}
+                  >
                     <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {CHART_TYPE_OPTIONS.map(t => (
+                      {CHART_TYPE_OPTIONS_BY_SOURCE[config.source].map(t => (
                         <SelectItem key={t} value={t}>{CHART_TYPE_LABELS[t]}</SelectItem>
                       ))}
                     </SelectContent>
@@ -309,11 +400,17 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
                 <Label className="text-xs">Agrupar por</Label>
                 <ShadcnSelect
                   value={config.groupBy ?? NO_GROUP_BY}
-                  onValueChange={v => setConfig(prev => ({
-                    ...prev,
-                    groupBy: v === NO_GROUP_BY ? null : v as GroupByDimension,
-                    groupValue: null,
-                  }))}
+                  onValueChange={v => {
+                    const groupBy = v === NO_GROUP_BY ? null : v as GroupByDimension;
+                    setConfig(prev => ({
+                      ...prev,
+                      groupBy,
+                      groupValue: null,
+                      // "Quebrar por" não pode repetir a dimensão de "Agrupar por" — se a troca
+                      // colidir, limpa em vez de deixar um estado inválido salvo.
+                      breakdownBy: prev.breakdownBy === groupBy ? null : prev.breakdownBy,
+                    }));
+                  }}
                 >
                   <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -325,6 +422,111 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
                 </ShadcnSelect>
               </div>
             </div>
+
+            {isChart && config.chartType === 'bar' && (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Quebrar por</Label>
+                  <ShadcnSelect
+                    value={config.breakdownBy ?? NO_BREAKDOWN}
+                    onValueChange={v => setConfig(prev => ({
+                      ...prev,
+                      breakdownBy: v === NO_BREAKDOWN ? null : v as GroupByDimension,
+                      stacked: v === NO_BREAKDOWN ? false : prev.stacked,
+                    }))}
+                  >
+                    <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_BREAKDOWN}>Nenhum</SelectItem>
+                      {GROUP_BY_OPTIONS.filter(g => g !== config.groupBy).map(g => (
+                        <SelectItem key={g} value={g}>{GROUP_BY_LABELS[g]}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </ShadcnSelect>
+                  <p className="text-[10px] text-muted-foreground">Uma segunda dimensão vira multi-set ou barra empilhada.</p>
+                </div>
+                {config.breakdownBy && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Formato</Label>
+                    <div className="flex items-center justify-between rounded-md border border-border px-3 h-9">
+                      <Label htmlFor="indicator-stacked" className="text-xs font-normal">Empilhado</Label>
+                      <Switch
+                        id="indicator-stacked"
+                        checked={config.stacked}
+                        onCheckedChange={stacked => setConfig(prev => ({ ...prev, stacked }))}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {isChart && config.chartType === 'bubble' && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">Eixos da bolha</Label>
+                <div className="grid grid-cols-3 gap-2">
+                  {([
+                    ['bubbleXField', 'Eixo X'],
+                    ['bubbleYField', 'Eixo Y'],
+                    ['bubbleSizeField', 'Tamanho'],
+                  ] as const).map(([key, label]) => (
+                    <div key={key} className="space-y-1">
+                      <Label className="text-[10px] text-muted-foreground">{label}</Label>
+                      <ShadcnSelect
+                        value={config[key] ?? undefined}
+                        onValueChange={v => setConfig(prev => ({ ...prev, [key]: v as IndicatorField }))}
+                      >
+                        <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Campo" /></SelectTrigger>
+                        <SelectContent>
+                          {(Object.keys(FIELD_LABELS) as IndicatorField[]).map(f => (
+                            <SelectItem key={f} value={f}>{FIELD_LABELS[f]}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </ShadcnSelect>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[10px] text-muted-foreground">
+                  Uma bolha por grupo de "Agrupar por" (ou uma só, com "Nenhum"). Cada eixo usa a Agregação escolhida abaixo.
+                </p>
+              </div>
+            )}
+
+            {isChart && config.chartType === 'parallel' && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">Eixos (escolha de {PARALLEL_FIELD_MIN} a {PARALLEL_FIELD_MAX})</Label>
+                <div className="flex flex-wrap gap-1.5">
+                  {(Object.keys(FIELD_LABELS) as IndicatorField[]).map(f => {
+                    const active = config.parallelFields.includes(f);
+                    const atMax = config.parallelFields.length >= PARALLEL_FIELD_MAX;
+                    return (
+                      <button
+                        key={f}
+                        type="button"
+                        disabled={!active && atMax}
+                        onClick={() => setConfig(prev => ({
+                          ...prev,
+                          parallelFields: prev.parallelFields.includes(f)
+                            ? prev.parallelFields.filter(x => x !== f)
+                            : prev.parallelFields.length >= PARALLEL_FIELD_MAX ? prev.parallelFields : [...prev.parallelFields, f],
+                        }))}
+                        className={cn(
+                          'px-2.5 py-1 rounded-full border text-[11px] transition-colors',
+                          active ? 'border-primary/60 bg-primary/5 text-foreground' :
+                          atMax ? 'opacity-40 cursor-not-allowed border-border text-muted-foreground' :
+                          'border-border text-muted-foreground hover:border-primary/40'
+                        )}
+                      >
+                        {FIELD_LABELS[f]}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[10px] text-muted-foreground">
+                  {config.parallelFields.length}/{PARALLEL_FIELD_MAX} selecionados — uma linha por grupo de "Agrupar por", cruzando todos os eixos.
+                </p>
+              </div>
+            )}
 
             {needsGroupValue && (
               <div className="space-y-1.5">

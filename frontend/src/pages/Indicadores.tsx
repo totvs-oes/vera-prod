@@ -12,7 +12,11 @@ import { useAuth } from '@/context/AuthContext';
 import { usePipeline } from '@/context/PipelineContext';
 import { apiGetCustomIndicators, apiUpdateCustomIndicator, apiDeleteCustomIndicator, apiGetEstimates } from '@/lib/api';
 import { CustomIndicator, IndicatorFilters, EMPTY_FILTERS } from '@/types/customIndicator';
-import { calculateCustomIndicator, calculateCustomIndicatorSeries, resolveIndicatorValue, SeriesPoint } from '@/lib/custom-indicator-engine';
+import {
+  calculateCustomIndicatorSeries, calculateCustomIndicatorMatrix, calculateCustomIndicatorBubble,
+  calculateCustomIndicatorParallel, resolveIndicatorValue,
+  SeriesPoint, MatrixData, BubbleData, ParallelData,
+} from '@/lib/custom-indicator-engine';
 import { IndicatorBuilderModal } from '@/components/indicadores/IndicatorBuilderModal';
 import { IndicatorFiltersBar } from '@/components/indicadores/IndicatorFiltersBar';
 import { IndicatorCard } from '@/components/indicadores/IndicatorCard';
@@ -107,6 +111,36 @@ export default function Indicadores() {
     return map;
   }, [visibleIndicators, filters, cards, columns, estimates, groupedSeries]);
 
+  // Matriz (multi-set/empilhado) — só pros indicadores tipo Gráfico com "Quebrar por" setado.
+  const matrixData = useMemo(() => {
+    const map = new Map<string, MatrixData>();
+    visibleIndicators.forEach(ind => {
+      if (ind.config.visualization !== 'chart' || !ind.config.breakdownBy) return;
+      map.set(ind.id, calculateCustomIndicatorMatrix(ind.config, filters, { cards, columns, estimates }));
+    });
+    return map;
+  }, [visibleIndicators, filters, cards, columns, estimates]);
+
+  // Bolha — só pros indicadores tipo Gráfico com os 3 campos (X/Y/Tamanho) setados.
+  const bubbleData = useMemo(() => {
+    const map = new Map<string, BubbleData>();
+    visibleIndicators.forEach(ind => {
+      if (ind.config.visualization !== 'chart' || ind.config.chartType !== 'bubble') return;
+      map.set(ind.id, calculateCustomIndicatorBubble(ind.config, filters, { cards, columns, estimates }));
+    });
+    return map;
+  }, [visibleIndicators, filters, cards, columns, estimates]);
+
+  // Coordenadas paralelas — só pros indicadores tipo Gráfico com os campos (eixos) setados.
+  const parallelData = useMemo(() => {
+    const map = new Map<string, ParallelData>();
+    visibleIndicators.forEach(ind => {
+      if (ind.config.visualization !== 'chart' || ind.config.chartType !== 'parallel') return;
+      map.set(ind.id, calculateCustomIndicatorParallel(ind.config, filters, { cards, columns, estimates }));
+    });
+    return map;
+  }, [visibleIndicators, filters, cards, columns, estimates]);
+
   const handleDelete = async (indicator: CustomIndicator) => {
     if (!confirm(`Excluir o indicador "${indicator.name}"?`)) return;
     try {
@@ -197,6 +231,9 @@ export default function Indicadores() {
                     indicator={indicator}
                     value={values.get(indicator.id) ?? 0}
                     points={series.get(indicator.id) ?? []}
+                    matrixData={matrixData.get(indicator.id)}
+                    bubbleData={bubbleData.get(indicator.id)}
+                    parallelData={parallelData.get(indicator.id)}
                     groupLabel={groupLabels.get(indicator.id)}
                     canManage={canManage(indicator)}
                     onEdit={() => openModal(indicator)}
