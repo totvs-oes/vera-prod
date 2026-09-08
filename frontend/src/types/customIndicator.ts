@@ -3,8 +3,9 @@ import { BlockKey, Priority, Technology } from './pipeline';
 export type IndicatorSource = 'cards' | 'estimates';
 export type IndicatorAggregation = 'count' | 'sum' | 'avg' | 'percent';
 export type IndicatorField =
-  | 'recorrenteComMargem' | 'investimentoAnual' | 'retornoAnual' | 'roi' | 'payback'
-  | 'fteAsIs' | 'fteToBe' | 'fteLiberado'
+  | 'horas' | 'horasSustentacao'
+  | 'recorrenteComMargem' | 'investimentoAnual' | 'retornoAnual' | 'roi' | 'payback' | 'breakEven'
+  | 'fteAsIs' | 'fteToBe' | 'fteLiberado' | 'custoRetrabalho'
   | 'custoImplantacao' | 'custoTotalMensal' | 'volumeTransacoes' | 'qtdColaboradores';
 export type IndicatorTemperature = 'quente' | 'morno' | 'frio';
 export type IndicatorVisualization = 'number' | 'chart';
@@ -12,6 +13,9 @@ export type GroupByDimension =
   | 'block' | 'stage' | 'temperature' | 'priority' | 'technology'
   | 'segment' | 'responsible' | 'month';
 export type ChartType = 'bar' | 'pie' | 'line' | 'treemap';
+// Só vale pra fonte "Estimativas financeiras" (campo `ativo` da tabela estimates) — cards do
+// Pipeline não têm esse conceito. Padrão "ativas" preserva o comportamento de sempre.
+export type AtivoFilter = 'ativas' | 'inativas' | 'todas';
 
 export interface IndicatorFilters {
   blocks: BlockKey[];
@@ -19,7 +23,15 @@ export interface IndicatorFilters {
   segments: string[];
   dateFrom: string | null;
   dateTo: string | null;
+  ativo: AtivoFilter;
 }
+
+export const ATIVO_FILTER_OPTIONS: AtivoFilter[] = ['ativas', 'inativas', 'todas'];
+export const ATIVO_FILTER_LABELS: Record<AtivoFilter, string> = {
+  ativas: 'Só estimativas ativas',
+  inativas: 'Só estimativas inativas',
+  todas: 'Todas (ativas e inativas)',
+};
 
 export interface CustomIndicatorConfig {
   source: IndicatorSource;
@@ -83,7 +95,7 @@ export interface CustomIndicator {
 }
 
 export const EMPTY_FILTERS: IndicatorFilters = {
-  blocks: [], temperature: [], segments: [], dateFrom: null, dateTo: null,
+  blocks: [], temperature: [], segments: [], dateFrom: null, dateTo: null, ativo: 'ativas',
 };
 
 export const EMPTY_CONFIG: CustomIndicatorConfig = {
@@ -97,33 +109,46 @@ export const EMPTY_CONFIG: CustomIndicatorConfig = {
   chartType: null,
 };
 
+// Mesma ordem das colunas de detalhe do Painel Executivo (ClientAnalysis.tsx,
+// DETAIL_COLUMN_DEFS) — Horas, Hrs Sustentação, Val. Recorrente/Mês, Recorrência Anual,
+// Retorno Anual, ROI, Payback, Break Even, FTE As Is, FTE To Be, Retrabalho — mais FTE
+// Liberado (só existe aqui, não na tabela do Painel Executivo) e os campos extras de custo/
+// volume no fim.
 export const FIELD_LABELS: Record<IndicatorField, string> = {
+  horas: 'Horas',
+  horasSustentacao: 'Horas de sustentação',
   recorrenteComMargem: 'Valor recorrente com margem (MRR)',
   investimentoAnual: 'Investimento anual',
   retornoAnual: 'Retorno anual estimado',
   roi: 'ROI (%)',
   payback: 'Payback (meses)',
+  breakEven: 'Break even (R$/mês)',
   fteAsIs: 'FTE atual (como é)',
   fteToBe: 'FTE após automação (como vai ficar)',
   fteLiberado: 'FTE liberado',
+  custoRetrabalho: 'Custo de retrabalho',
   custoImplantacao: 'Custo de implantação',
   custoTotalMensal: 'Custo mensal atual (antes da automação)',
   volumeTransacoes: 'Volume de transações',
   qtdColaboradores: 'Colaboradores envolvidos',
 };
 
-// Unidade de cada campo — usada só pra formatar o valor calculado (moeda, %, meses, FTE, contagem).
-export type FieldUnit = 'currency' | 'percent' | 'months' | 'fte' | 'count';
+// Unidade de cada campo — usada só pra formatar o valor calculado (moeda, %, meses, FTE, horas, contagem).
+export type FieldUnit = 'currency' | 'percent' | 'months' | 'fte' | 'hours' | 'count';
 
 export const FIELD_UNITS: Record<IndicatorField, FieldUnit> = {
+  horas: 'hours',
+  horasSustentacao: 'hours',
   recorrenteComMargem: 'currency',
   investimentoAnual: 'currency',
   retornoAnual: 'currency',
   roi: 'percent',
   payback: 'months',
+  breakEven: 'currency',
   fteAsIs: 'fte',
   fteToBe: 'fte',
   fteLiberado: 'fte',
+  custoRetrabalho: 'currency',
   custoImplantacao: 'currency',
   custoTotalMensal: 'currency',
   volumeTransacoes: 'count',
@@ -145,6 +170,8 @@ export function formatIndicatorValue(aggregation: IndicatorAggregation, field: I
       return `${value.toFixed(1)} meses`;
     case 'fte':
       return `${value.toFixed(1)} FTEs`;
+    case 'hours':
+      return `${value.toFixed(1)} h`;
     case 'count':
     default:
       return value.toLocaleString('pt-BR', { maximumFractionDigits: 1 });

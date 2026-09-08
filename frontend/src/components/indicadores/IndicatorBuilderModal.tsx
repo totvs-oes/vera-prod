@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Select as ShadcnSelect, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { MultiSelectFilter } from '@/components/dashboard/MultiSelectFilter';
 import { DateRangeFilter } from '@/components/dashboard/DateRangeFilter';
+import { AtivoFilterSelect } from './AtivoFilterSelect';
 import { cn } from '@/lib/utils';
 import { usePipeline } from '@/context/PipelineContext';
 import { apiCreateCustomIndicator, apiUpdateCustomIndicator, apiGetEstimates } from '@/lib/api';
@@ -71,10 +72,10 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
     const base = editing?.config ?? EMPTY_CONFIG;
     return {
       ...base,
-      // Indicadores salvos antes do tipo de gráfico (ou do filtro por indicador) existir têm
-      // esses campos ausentes — cai pro padrão em vez de quebrar.
+      // Indicadores salvos antes do tipo de gráfico, do filtro por indicador, ou do filtro de
+      // Ativo/Inativo existirem têm esses campos ausentes — cai pro padrão em vez de quebrar.
       chartType: base.visualization === 'chart' && !base.chartType ? 'bar' : base.chartType,
-      filters: base.filters ?? EMPTY_FILTERS,
+      filters: { ...EMPTY_FILTERS, ...base.filters },
     };
   });
   const [saving, setSaving] = useState(false);
@@ -393,6 +394,10 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
                   ...prev,
                   filters: { ...prev.filters, dateFrom: from ? from.toISOString() : null, dateTo: to ? to.toISOString() : null },
                 }))}
+              />
+              <AtivoFilterSelect
+                value={config.filters.ativo}
+                onChange={ativo => setConfig(prev => ({ ...prev, filters: { ...prev.filters, ativo } }))}
               />
             </div>
           </div>
