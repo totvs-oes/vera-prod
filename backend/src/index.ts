@@ -15,6 +15,7 @@ import clientsRoutes from './routes/clients';
 import clientCommentsRoutes from './routes/clientComments';
 import usersRoutes from './routes/users';
 import rolesRoutes from './routes/roles';
+import customIndicatorsRoutes from './routes/customIndicators';
 dotenv.config();
 
 const app = express();
@@ -46,6 +47,7 @@ app.use('/api/clients', clientsRoutes);
 app.use('/api/client-comments', clientCommentsRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/roles', rolesRoutes);
+app.use('/api/custom-indicators', customIndicatorsRoutes);
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });

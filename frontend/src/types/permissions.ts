@@ -7,6 +7,7 @@ export const SCREENS = [
   { key: 'business_case',    label: 'Business Case',              readOnly: false },
   { key: 'propostas',        label: 'Propostas',                  readOnly: true  },
   { key: 'clientes',         label: 'Clientes',                   readOnly: false },
+  { key: 'indicadores',      label: 'Meus Indicadores',           readOnly: false },
 ] as const;
 
 export type ScreenKey = typeof SCREENS[number]['key'];

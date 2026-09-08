@@ -23,6 +23,7 @@ import Pipeline from "./pages/Pipeline";
 import Propostas from "./pages/Propostas";
 import ClientsPanel from "./pages/ClientsPanel";
 import Reunioes from "./pages/Reunioes";
+import Indicadores from "./pages/Indicadores";
 import Ajuda from "./pages/Ajuda";
 import NotFound from "./pages/NotFound";
 
@@ -78,6 +79,9 @@ const App = () => (
             } />
             <Route path="/reunioes" element={
               <ProtectedRoute screen="reunioes"><Reunioes /></ProtectedRoute>
+            } />
+            <Route path="/indicadores" element={
+              <ProtectedRoute screen="indicadores"><Indicadores /></ProtectedRoute>
             } />
             <Route path="/ajuda" element={
               <ProtectedRoute><Ajuda /></ProtectedRoute>

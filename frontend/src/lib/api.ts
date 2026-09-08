@@ -656,6 +656,7 @@ export async function apiGetUsers(): Promise<PlatformUser[]> {
 // ── Roles (RBAC) ──────────────────────────────────────────────────────────────
 
 import type { Role, ScreenPermission } from '@/types/permissions';
+import type { CustomIndicator, CustomIndicatorConfig } from '@/types/customIndicator';
 export type { Role, ScreenPermission };
 
 export async function apiGetRoles(): Promise<Role[]> {
@@ -708,4 +709,58 @@ export async function apiAssignUserRole(userId: string, roleId: string | null): 
     body: JSON.stringify({ roleId }),
   });
   if (!res.ok) throw new Error('Erro ao atribuir papel');
+}
+
+// ── indicadores customizados ────────────────────────────────────────────────
+
+export async function apiGetCustomIndicators(): Promise<CustomIndicator[]> {
+  const res = await fetch(apiUrl('/api/custom-indicators'), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao buscar indicadores');
+  return res.json();
+}
+
+export interface CustomIndicatorPayload {
+  name: string;
+  icon: string;
+  color: string;
+  config: CustomIndicatorConfig;
+}
+
+export async function apiCreateCustomIndicator(data: CustomIndicatorPayload): Promise<CustomIndicator> {
+  const res = await fetch(apiUrl('/api/custom-indicators'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao criar indicador');
+  }
+  return res.json();
+}
+
+export async function apiUpdateCustomIndicator(id: string, data: Partial<CustomIndicatorPayload> & { position?: number }): Promise<CustomIndicator> {
+  const res = await fetch(apiUrl(`/api/custom-indicators/${id}`), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao atualizar indicador');
+  }
+  return res.json();
+}
+
+export async function apiDeleteCustomIndicator(id: string): Promise<void> {
+  const res = await fetch(apiUrl(`/api/custom-indicators/${id}`), {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao excluir indicador');
+  }
 }
