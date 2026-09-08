@@ -11,12 +11,13 @@ interface Props {
   indicator: CustomIndicator;
   value: number;
   points: SeriesPoint[];
+  groupLabel?: string;
   canManage: boolean;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-export function IndicatorCard({ indicator, value, points, canManage, onEdit, onDelete }: Props) {
+export function IndicatorCard({ indicator, value, points, groupLabel, canManage, onEdit, onDelete }: Props) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: indicator.id });
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -96,7 +97,10 @@ export function IndicatorCard({ indicator, value, points, canManage, onEdit, onD
         <p className="text-xl font-bold text-foreground leading-none">
           {formatIndicatorValue(indicator.config.aggregation, indicator.config.field, value)}
         </p>
-        <p className="text-[11px] text-muted-foreground mt-1.5 leading-snug">{indicator.name}</p>
+        <p className="text-[11px] text-muted-foreground mt-1.5 leading-snug">
+          {indicator.name}
+          {groupLabel && <span className="text-muted-foreground/60"> · {groupLabel}</span>}
+        </p>
       </div>
     </div>
   );

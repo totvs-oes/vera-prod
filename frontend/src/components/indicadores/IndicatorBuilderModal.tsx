@@ -5,18 +5,21 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Select as ShadcnSelect, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import { MultiSelectFilter } from '@/components/dashboard/MultiSelectFilter';
+import { DateRangeFilter } from '@/components/dashboard/DateRangeFilter';
 import { cn } from '@/lib/utils';
 import { usePipeline } from '@/context/PipelineContext';
 import { apiCreateCustomIndicator, apiUpdateCustomIndicator, apiGetEstimates } from '@/lib/api';
+import { PIPELINE_BLOCKS } from '@/types/pipeline';
 import {
   CustomIndicator, CustomIndicatorConfig, IndicatorSource, IndicatorAggregation, IndicatorField,
   IndicatorVisualization, GroupByDimension, ChartType,
   EMPTY_CONFIG, EMPTY_FILTERS, FIELD_LABELS, GROUP_BY_LABELS, CHART_TYPE_LABELS, CHART_TYPE_HINTS,
-  ICON_OPTIONS, COLOR_OPTIONS, COLOR_CLASSES, IconOption, ColorOption,
+  TEMPERATURE_LABELS, ICON_OPTIONS, COLOR_OPTIONS, COLOR_CLASSES, IconOption, ColorOption,
   formatIndicatorValue,
 } from '@/types/customIndicator';
 import { INDICATOR_ICONS } from '@/lib/custom-indicator-icons';
-import { calculateCustomIndicator, calculateCustomIndicatorSeries } from '@/lib/custom-indicator-engine';
+import { calculateCustomIndicatorSeries, resolveIndicatorValue } from '@/lib/custom-indicator-engine';
 import { IndicatorChart } from './IndicatorChart';
 
 interface Props {
@@ -66,10 +69,21 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
   const [color, setColor] = useState<ColorOption>((editing?.color as ColorOption) ?? COLOR_OPTIONS[0]);
   const [config, setConfig] = useState<CustomIndicatorConfig>(() => {
     const base = editing?.config ?? EMPTY_CONFIG;
-    // Indicadores salvos antes do tipo de gráfico existir têm `chartType` ausente — cai pra "Barra".
-    return base.visualization === 'chart' && !base.chartType ? { ...base, chartType: 'bar' } : base;
+    return {
+      ...base,
+      // Indicadores salvos antes do tipo de gráfico (ou do filtro por indicador) existir têm
+      // esses campos ausentes — cai pro padrão em vez de quebrar.
+      chartType: base.visualization === 'chart' && !base.chartType ? 'bar' : base.chartType,
+      filters: base.filters ?? EMPTY_FILTERS,
+    };
   });
   const [saving, setSaving] = useState(false);
+
+  const segments = useMemo(() => {
+    const set = new Set<string>();
+    cards.forEach(c => { if (c.segmento) set.add(c.segmento); });
+    return Array.from(set).sort();
+  }, [cards]);
 
   // Preview ao vivo: busca estimativas só quando a fonte escolhida precisa delas.
   const [estimates, setEstimates] = useState<any[]>([]);
@@ -80,18 +94,18 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
   }, [config.source, estimatesLoaded]);
 
   // Preview sem filtro — os filtros agora são globais da tela "Meus Indicadores", não fazem
-  // mais parte da config de cada indicador.
-  const previewValue = useMemo(() => {
-    if (config.visualization !== 'number') return null;
-    if (config.source === 'estimates' && !estimatesLoaded) return null;
-    return calculateCustomIndicator(config, EMPTY_FILTERS, { cards, columns, estimates });
-  }, [config, cards, columns, estimates, estimatesLoaded]);
-
+  // mais parte da config de cada indicador. Calculada sempre (não só pro Gráfico), porque
+  // também alimenta o seletor "Selecionar valor" do modo Número quando há Agrupar por.
   const previewSeries = useMemo(() => {
-    if (config.visualization !== 'chart') return [];
     if (config.source === 'estimates' && !estimatesLoaded) return [];
     return calculateCustomIndicatorSeries(config, EMPTY_FILTERS, { cards, columns, estimates });
   }, [config, cards, columns, estimates, estimatesLoaded]);
+
+  const previewValue = useMemo(() => {
+    if (config.visualization !== 'number') return null;
+    if (config.source === 'estimates' && !estimatesLoaded) return null;
+    return resolveIndicatorValue(config, EMPTY_FILTERS, { cards, columns, estimates }, previewSeries);
+  }, [config, cards, columns, estimates, estimatesLoaded, previewSeries]);
 
   // Campo aparece pra qualquer agregação quando a fonte é financeira — em Contagem ele é só
   // informativo (não muda a conta, que continua sendo "quantos clientes bateram no filtro").
@@ -119,8 +133,10 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
     setConfig(prev => ({
       ...prev,
       visualization,
-      groupBy: visualization === 'chart' ? (prev.groupBy ?? 'block') : null,
       chartType: visualization === 'chart' ? (prev.chartType ?? 'bar') : null,
+      // "Agrupar por" agora vale pros dois modos (Gráfico: quebra a série; Número: escolhe um
+      // valor específico) — só o valor escolhido perde sentido ao trocar de modo.
+      groupValue: null,
     }));
   };
 
@@ -128,8 +144,12 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
   // Só Soma, Média e Percentual dependem do Campo pra calcular — em Contagem ele é opcional,
   // então não trava o salvar.
   const fieldRequired = needsField && config.aggregation !== 'count';
-  const needsGroupBy = config.visualization === 'chart';
-  const canSave = name.trim().length > 0 && (!fieldRequired || !!config.field) && (!needsGroupBy || !!config.chartType);
+  const isChart = config.visualization === 'chart';
+  const needsGroupValue = config.visualization === 'number' && !!config.groupBy;
+  const canSave = name.trim().length > 0
+    && (!fieldRequired || !!config.field)
+    && (!isChart || !!config.chartType)
+    && (!needsGroupValue || !!config.groupValue);
 
   const handleSave = async () => {
     if (!canSave) return;
@@ -252,25 +272,33 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
             </div>
           </div>
 
-          {needsGroupBy && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs">Tipo de gráfico</Label>
-                <ShadcnSelect value={config.chartType ?? undefined} onValueChange={v => setConfig(prev => ({ ...prev, chartType: v as ChartType }))}>
-                  <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {CHART_TYPE_OPTIONS.map(t => (
-                      <SelectItem key={t} value={t}>{CHART_TYPE_LABELS[t]}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </ShadcnSelect>
-                <p className="text-[10px] text-muted-foreground">{config.chartType ? CHART_TYPE_HINTS[config.chartType] : ''}</p>
-              </div>
+          {/* Agrupar por — vale pros dois modos: no Gráfico quebra a série, no Número deixa
+              escolher um valor específico logo abaixo ("Selecionar valor"). */}
+          <div className="space-y-3">
+            <div className={cn('grid gap-3', isChart ? 'grid-cols-2' : 'grid-cols-1')}>
+              {isChart && (
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Tipo de gráfico</Label>
+                  <ShadcnSelect value={config.chartType ?? undefined} onValueChange={v => setConfig(prev => ({ ...prev, chartType: v as ChartType }))}>
+                    <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {CHART_TYPE_OPTIONS.map(t => (
+                        <SelectItem key={t} value={t}>{CHART_TYPE_LABELS[t]}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </ShadcnSelect>
+                  <p className="text-[10px] text-muted-foreground">{config.chartType ? CHART_TYPE_HINTS[config.chartType] : ''}</p>
+                </div>
+              )}
               <div className="space-y-1.5">
                 <Label className="text-xs">Agrupar por</Label>
                 <ShadcnSelect
                   value={config.groupBy ?? NO_GROUP_BY}
-                  onValueChange={v => setConfig(prev => ({ ...prev, groupBy: v === NO_GROUP_BY ? null : v as GroupByDimension }))}
+                  onValueChange={v => setConfig(prev => ({
+                    ...prev,
+                    groupBy: v === NO_GROUP_BY ? null : v as GroupByDimension,
+                    groupValue: null,
+                  }))}
                 >
                   <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -282,7 +310,24 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
                 </ShadcnSelect>
               </div>
             </div>
-          )}
+
+            {needsGroupValue && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">Selecionar valor</Label>
+                <ShadcnSelect value={config.groupValue ?? undefined} onValueChange={v => setConfig(prev => ({ ...prev, groupValue: v }))}>
+                  <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Escolha um valor" /></SelectTrigger>
+                  <SelectContent>
+                    {previewSeries.map(p => (
+                      <SelectItem key={p.key} value={p.key}>{p.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </ShadcnSelect>
+                {previewSeries.length === 0 && (
+                  <p className="text-[10px] text-muted-foreground">Nenhum valor disponível ainda pra essa dimensão.</p>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* Agregação + campo */}
           <div className="grid grid-cols-2 gap-3">
@@ -313,6 +358,43 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
                 )}
               </div>
             )}
+          </div>
+
+          {/* Filtros (opcionais) — próprios desse indicador, combinados (E lógico) com os
+              filtros globais da tela "Meus Indicadores". */}
+          <div className="space-y-1.5">
+            <Label className="text-xs">Filtros (opcionais)</Label>
+            <div className="grid grid-cols-2 gap-2">
+              <MultiSelectFilter
+                label="Bloco"
+                options={PIPELINE_BLOCKS.map(b => ({ value: b.key, label: b.name }))}
+                selected={config.filters.blocks}
+                onChange={blocks => setConfig(prev => ({ ...prev, filters: { ...prev.filters, blocks: blocks as any } }))}
+                searchable={false}
+              />
+              <MultiSelectFilter
+                label="Temperatura"
+                options={Object.entries(TEMPERATURE_LABELS).map(([value, label]) => ({ value, label }))}
+                selected={config.filters.temperature}
+                onChange={temperature => setConfig(prev => ({ ...prev, filters: { ...prev.filters, temperature: temperature as any } }))}
+                searchable={false}
+              />
+              <MultiSelectFilter
+                label="Segmento"
+                options={segments.map(s => ({ value: s, label: s }))}
+                selected={config.filters.segments}
+                onChange={values => setConfig(prev => ({ ...prev, filters: { ...prev.filters, segments: values } }))}
+              />
+              <DateRangeFilter
+                label="Período"
+                from={config.filters.dateFrom ? new Date(config.filters.dateFrom) : null}
+                to={config.filters.dateTo ? new Date(config.filters.dateTo) : null}
+                onChange={(from, to) => setConfig(prev => ({
+                  ...prev,
+                  filters: { ...prev.filters, dateFrom: from ? from.toISOString() : null, dateTo: to ? to.toISOString() : null },
+                }))}
+              />
+            </div>
           </div>
 
           {/* Aparência */}

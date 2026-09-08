@@ -12,7 +12,7 @@ import { useAuth } from '@/context/AuthContext';
 import { usePipeline } from '@/context/PipelineContext';
 import { apiGetCustomIndicators, apiUpdateCustomIndicator, apiDeleteCustomIndicator, apiGetEstimates } from '@/lib/api';
 import { CustomIndicator, IndicatorFilters, EMPTY_FILTERS } from '@/types/customIndicator';
-import { calculateCustomIndicator, calculateCustomIndicatorSeries, SeriesPoint } from '@/lib/custom-indicator-engine';
+import { calculateCustomIndicator, calculateCustomIndicatorSeries, resolveIndicatorValue, SeriesPoint } from '@/lib/custom-indicator-engine';
 import { IndicatorBuilderModal } from '@/components/indicadores/IndicatorBuilderModal';
 import { IndicatorFiltersBar } from '@/components/indicadores/IndicatorFiltersBar';
 import { IndicatorCard } from '@/components/indicadores/IndicatorCard';
@@ -67,23 +67,45 @@ export default function Indicadores() {
     return Array.from(set).sort();
   }, [cards]);
 
+  // Série agrupada, calculada uma vez por indicador com "Agrupar por" setado — serve tanto
+  // pro Gráfico (a série inteira) quanto pro Número (acha o ponto do "Selecionar valor").
+  const groupedSeries = useMemo(() => {
+    const map = new Map<string, SeriesPoint[]>();
+    visibleIndicators.forEach(ind => {
+      if (!ind.config.groupBy) return;
+      map.set(ind.id, calculateCustomIndicatorSeries(ind.config, filters, { cards, columns, estimates }));
+    });
+    return map;
+  }, [visibleIndicators, filters, cards, columns, estimates]);
+
   const values = useMemo(() => {
     const map = new Map<string, number>();
     visibleIndicators.forEach(ind => {
       if (ind.config.visualization === 'chart') return;
-      map.set(ind.id, calculateCustomIndicator(ind.config, filters, { cards, columns, estimates }));
+      map.set(ind.id, resolveIndicatorValue(ind.config, filters, { cards, columns, estimates }, groupedSeries.get(ind.id)));
     });
     return map;
-  }, [visibleIndicators, filters, cards, columns, estimates]);
+  }, [visibleIndicators, filters, cards, columns, estimates, groupedSeries]);
+
+  // Rótulo do valor escolhido (ex.: "Proposta") pra mostrar como legenda no card de Número.
+  const groupLabels = useMemo(() => {
+    const map = new Map<string, string>();
+    visibleIndicators.forEach(ind => {
+      if (ind.config.visualization === 'chart' || !ind.config.groupBy) return;
+      const label = groupedSeries.get(ind.id)?.find(p => p.key === ind.config.groupValue)?.label;
+      if (label) map.set(ind.id, label);
+    });
+    return map;
+  }, [visibleIndicators, groupedSeries]);
 
   const series = useMemo(() => {
     const map = new Map<string, SeriesPoint[]>();
     visibleIndicators.forEach(ind => {
       if (ind.config.visualization !== 'chart') return;
-      map.set(ind.id, calculateCustomIndicatorSeries(ind.config, filters, { cards, columns, estimates }));
+      map.set(ind.id, groupedSeries.get(ind.id) ?? calculateCustomIndicatorSeries(ind.config, filters, { cards, columns, estimates }));
     });
     return map;
-  }, [visibleIndicators, filters, cards, columns, estimates]);
+  }, [visibleIndicators, filters, cards, columns, estimates, groupedSeries]);
 
   const handleDelete = async (indicator: CustomIndicator) => {
     if (!confirm(`Excluir o indicador "${indicator.name}"?`)) return;
@@ -170,6 +192,7 @@ export default function Indicadores() {
                     indicator={indicator}
                     value={values.get(indicator.id) ?? 0}
                     points={series.get(indicator.id) ?? []}
+                    groupLabel={groupLabels.get(indicator.id)}
                     canManage={canManage(indicator)}
                     onEdit={() => openModal(indicator)}
                     onDelete={() => handleDelete(indicator)}
