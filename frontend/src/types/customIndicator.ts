@@ -1,4 +1,4 @@
-import { BlockKey } from './pipeline';
+import { BlockKey, Priority, Technology } from './pipeline';
 
 export type IndicatorSource = 'cards' | 'estimates';
 export type IndicatorAggregation = 'count' | 'sum' | 'avg' | 'percent';
@@ -8,7 +8,9 @@ export type IndicatorField =
   | 'custoImplantacao' | 'custoTotalMensal' | 'volumeTransacoes' | 'qtdColaboradores';
 export type IndicatorTemperature = 'quente' | 'morno' | 'frio';
 export type IndicatorVisualization = 'number' | 'chart';
-export type GroupByDimension = 'block' | 'temperature' | 'segment' | 'month';
+export type GroupByDimension =
+  | 'block' | 'stage' | 'temperature' | 'priority' | 'technology'
+  | 'segment' | 'responsible' | 'month';
 export type ChartType = 'bar' | 'pie' | 'line' | 'treemap';
 
 export interface IndicatorFilters {
@@ -23,7 +25,6 @@ export interface CustomIndicatorConfig {
   source: IndicatorSource;
   aggregation: IndicatorAggregation;
   field: IndicatorField | null;
-  filters: IndicatorFilters;
   visualization: IndicatorVisualization;
   groupBy: GroupByDimension | null;
   chartType: ChartType | null;
@@ -31,8 +32,12 @@ export interface CustomIndicatorConfig {
 
 export const GROUP_BY_LABELS: Record<GroupByDimension, string> = {
   block: 'Bloco do pipeline',
+  stage: 'Etapa (coluna)',
   temperature: 'Temperatura',
+  priority: 'Prioridade',
+  technology: 'Tecnologia',
   segment: 'Segmento do cliente',
+  responsible: 'Responsável',
   month: 'Mês (data provável de venda)',
 };
 
@@ -78,7 +83,6 @@ export const EMPTY_CONFIG: CustomIndicatorConfig = {
   source: 'cards',
   aggregation: 'count',
   field: null,
-  filters: EMPTY_FILTERS,
   visualization: 'number',
   groupBy: null,
   chartType: null,
@@ -150,6 +154,12 @@ export const TEMPERATURE_LABELS: Record<IndicatorTemperature, string> = {
   quente: 'Quente',
   morno: 'Morno',
   frio: 'Frio',
+};
+
+export const PRIORITY_LABELS: Record<Priority, string> = {
+  alta: 'Alta',
+  media: 'Média',
+  baixa: 'Baixa',
 };
 
 // Lista fixa de ícones disponíveis no construtor (nomes de componentes lucide-react).

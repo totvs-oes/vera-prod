@@ -31,7 +31,7 @@ export function IndicatorPieChart({ data, valueFormatter, height = 220 }: Props)
   return (
     <ResponsiveContainer width="100%" height={height}>
       <PieChart>
-        <Pie data={data} dataKey="value" nameKey="label" cx="50%" cy="50%" innerRadius="45%" outerRadius="75%" paddingAngle={2}>
+        <Pie data={data} dataKey="value" nameKey="label" cx="50%" cy="50%" innerRadius="45%" outerRadius="75%" paddingAngle={2} isAnimationActive={false}>
           {data.map((_, i) => (
             <Cell key={i} fill={CHART_PALETTE[i % CHART_PALETTE.length]} />
           ))}

@@ -33,7 +33,7 @@ export function IndicatorLineChart({ data, valueFormatter, height = 220 }: Props
         <XAxis dataKey="label" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} axisLine={false} tickLine={false} />
         <YAxis tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} axisLine={false} tickLine={false} width={44} />
         <Tooltip content={<LineTooltip valueFormatter={valueFormatter} />} />
-        <Line type="monotone" dataKey="value" stroke="hsl(var(--chart-1))" strokeWidth={2} dot={{ r: 3, fill: 'hsl(var(--chart-1))' }} />
+        <Line type="monotone" dataKey="value" stroke="hsl(var(--chart-1))" strokeWidth={2} dot={{ r: 3, fill: 'hsl(var(--chart-1))' }} isAnimationActive={false} />
       </LineChart>
     </ResponsiveContainer>
   );

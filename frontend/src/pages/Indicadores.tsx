@@ -1,17 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Plus, Pencil, Trash2, Gauge } from 'lucide-react';
+import { Plus, Gauge } from 'lucide-react';
+import {
+  DndContext, closestCenter, PointerSensor, useSensor, useSensors,
+  DragEndEvent,
+} from '@dnd-kit/core';
+import { SortableContext, rectSortingStrategy, arrayMove } from '@dnd-kit/sortable';
 import AppLayout from '@/components/AppLayout';
 import { PageTitle } from '@/components/PageTitle';
 import { useAuth } from '@/context/AuthContext';
 import { usePipeline } from '@/context/PipelineContext';
-import { apiGetCustomIndicators, apiDeleteCustomIndicator, apiGetEstimates } from '@/lib/api';
-import { CustomIndicator, COLOR_CLASSES, ColorOption, formatIndicatorValue } from '@/types/customIndicator';
-import { INDICATOR_ICONS } from '@/lib/custom-indicator-icons';
+import { apiGetCustomIndicators, apiUpdateCustomIndicator, apiDeleteCustomIndicator, apiGetEstimates } from '@/lib/api';
+import { CustomIndicator, IndicatorFilters, EMPTY_FILTERS } from '@/types/customIndicator';
 import { calculateCustomIndicator, calculateCustomIndicatorSeries, SeriesPoint } from '@/lib/custom-indicator-engine';
 import { IndicatorBuilderModal } from '@/components/indicadores/IndicatorBuilderModal';
-import { IndicatorChart } from '@/components/indicadores/IndicatorChart';
-import { cn } from '@/lib/utils';
+import { IndicatorFiltersBar } from '@/components/indicadores/IndicatorFiltersBar';
+import { IndicatorCard } from '@/components/indicadores/IndicatorCard';
 
 export default function Indicadores() {
   const { user, can } = useAuth();
@@ -21,6 +25,7 @@ export default function Indicadores() {
 
   const [indicators, setIndicators] = useState<CustomIndicator[]>([]);
   const [estimates, setEstimates] = useState<any[]>([]);
+  const [filters, setFilters] = useState<IndicatorFilters>(EMPTY_FILTERS);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<CustomIndicator | null>(null);
@@ -56,23 +61,29 @@ export default function Indicadores() {
     [indicators, canViewFinancial]
   );
 
+  const segments = useMemo(() => {
+    const set = new Set<string>();
+    cards.forEach(c => { if (c.segmento) set.add(c.segmento); });
+    return Array.from(set).sort();
+  }, [cards]);
+
   const values = useMemo(() => {
     const map = new Map<string, number>();
     visibleIndicators.forEach(ind => {
       if (ind.config.visualization === 'chart') return;
-      map.set(ind.id, calculateCustomIndicator(ind.config, { cards, columns, estimates }));
+      map.set(ind.id, calculateCustomIndicator(ind.config, filters, { cards, columns, estimates }));
     });
     return map;
-  }, [visibleIndicators, cards, columns, estimates]);
+  }, [visibleIndicators, filters, cards, columns, estimates]);
 
   const series = useMemo(() => {
     const map = new Map<string, SeriesPoint[]>();
     visibleIndicators.forEach(ind => {
       if (ind.config.visualization !== 'chart') return;
-      map.set(ind.id, calculateCustomIndicatorSeries(ind.config, { cards, columns, estimates }));
+      map.set(ind.id, calculateCustomIndicatorSeries(ind.config, filters, { cards, columns, estimates }));
     });
     return map;
-  }, [visibleIndicators, cards, columns, estimates]);
+  }, [visibleIndicators, filters, cards, columns, estimates]);
 
   const handleDelete = async (indicator: CustomIndicator) => {
     if (!confirm(`Excluir o indicador "${indicator.name}"?`)) return;
@@ -87,8 +98,28 @@ export default function Indicadores() {
 
   const canManage = (indicator: CustomIndicator) => isAdmin || indicator.createdBy === user?.id;
 
-  const formatValue = (indicator: CustomIndicator, value: number) =>
-    formatIndicatorValue(indicator.config.aggregation, indicator.config.field, value);
+  // Arrastar reordena a lista visível pra todo mundo (ordem é global, não por usuário) — cada
+  // posição é persistida como o índice na nova ordem, igual ao reorderColumns do Pipeline.
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = visibleIndicators.findIndex(i => i.id === active.id);
+    const newIndex = visibleIndicators.findIndex(i => i.id === over.id);
+    if (oldIndex === -1 || newIndex === -1) return;
+    const reordered = arrayMove(visibleIndicators, oldIndex, newIndex);
+    const orderedIds = reordered.map(i => i.id);
+
+    setIndicators(prev => {
+      const map = new Map(prev.map(i => [i.id, i]));
+      const reorderedFull = orderedIds.map((id, idx) => ({ ...map.get(id)!, position: idx }));
+      const rest = prev.filter(i => !orderedIds.includes(i.id));
+      return [...reorderedFull, ...rest].sort((a, b) => a.position - b.position);
+    });
+
+    Promise.all(orderedIds.map((id, idx) => apiUpdateCustomIndicator(id, { position: idx })))
+      .catch((err: any) => toast.error(err?.message ?? 'Erro ao reordenar indicadores'));
+  };
 
   const isLoading = loading || pipelineLoading;
 
@@ -106,6 +137,8 @@ export default function Indicadores() {
           </button>
         </div>
 
+        <IndicatorFiltersBar filters={filters} onChange={setFilters} segments={segments} />
+
         {isLoading ? (
           <div className="flex items-center justify-center h-40 text-sm text-muted-foreground">Carregando…</div>
         ) : visibleIndicators.length === 0 ? (
@@ -116,7 +149,7 @@ export default function Indicadores() {
             <div>
               <p className="text-sm font-medium text-foreground">Nenhum indicador criado ainda</p>
               <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-                Monte um indicador combinando fonte de dado, agregação e filtros do Pipeline.
+                Monte um indicador combinando fonte de dado, agregação e visualização — os filtros da barra acima se aplicam a todos.
               </p>
             </div>
             <button
@@ -128,69 +161,23 @@ export default function Indicadores() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {visibleIndicators.map(indicator => {
-              const Icon = INDICATOR_ICONS[indicator.icon as keyof typeof INDICATOR_ICONS] ?? Gauge;
-              const classes = COLOR_CLASSES[indicator.color as ColorOption] ?? COLOR_CLASSES.primary;
-              const isChart = indicator.config.visualization === 'chart';
-              const controls = canManage(indicator) && (
-                <div className="hidden group-hover:flex items-center gap-1">
-                  <button
-                    onClick={() => openModal(indicator)}
-                    className="p-1 rounded text-muted-foreground hover:text-foreground transition-colors"
-                    aria-label="Editar indicador"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(indicator)}
-                    className="p-1 rounded text-muted-foreground hover:text-destructive transition-colors"
-                    aria-label="Excluir indicador"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              );
-
-              if (isChart) {
-                const points = series.get(indicator.id) ?? [];
-                return (
-                  <div key={indicator.id} className="glass-card p-4 space-y-3 group relative sm:col-span-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className={cn('inline-flex p-1.5 rounded-md', classes.bg)}>
-                          <Icon className={cn('w-3.5 h-3.5', classes.color)} />
-                        </span>
-                        <p className="text-xs font-medium text-foreground">{indicator.name}</p>
-                      </div>
-                      {controls}
-                    </div>
-                    <IndicatorChart
-                      chartType={indicator.config.chartType ?? 'bar'}
-                      data={points}
-                      valueFormatter={v => formatIndicatorValue(indicator.config.aggregation, indicator.config.field, v)}
-                    />
-                  </div>
-                );
-              }
-
-              const value = values.get(indicator.id) ?? 0;
-              return (
-                <div key={indicator.id} className="glass-card p-4 space-y-3 group relative">
-                  <div className="flex items-start justify-between">
-                    <span className={cn('inline-flex p-2 rounded-lg', classes.bg)}>
-                      <Icon className={cn('w-4 h-4', classes.color)} />
-                    </span>
-                    {controls}
-                  </div>
-                  <div>
-                    <p className="text-xl font-bold text-foreground leading-none">{formatValue(indicator, value)}</p>
-                    <p className="text-[11px] text-muted-foreground mt-1.5 leading-snug">{indicator.name}</p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+            <SortableContext items={visibleIndicators.map(i => i.id)} strategy={rectSortingStrategy}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {visibleIndicators.map(indicator => (
+                  <IndicatorCard
+                    key={indicator.id}
+                    indicator={indicator}
+                    value={values.get(indicator.id) ?? 0}
+                    points={series.get(indicator.id) ?? []}
+                    canManage={canManage(indicator)}
+                    onEdit={() => openModal(indicator)}
+                    onDelete={() => handleDelete(indicator)}
+                  />
+                ))}
+              </div>
+            </SortableContext>
+          </DndContext>
         )}
       </div>
 

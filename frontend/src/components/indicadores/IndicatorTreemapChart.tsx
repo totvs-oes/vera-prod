@@ -50,7 +50,7 @@ export function IndicatorTreemapChart({ data, valueFormatter, height = 220 }: Pr
 
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <Treemap data={treemapData} dataKey="value" nameKey="name" content={<TreemapCell />}>
+      <Treemap data={treemapData} dataKey="value" nameKey="name" content={<TreemapCell />} isAnimationActive={false}>
         <Tooltip content={<TreemapTooltip valueFormatter={valueFormatter} />} />
       </Treemap>
     </ResponsiveContainer>
