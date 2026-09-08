@@ -108,6 +108,17 @@ function round2(n: number): number {
   return Math.round((Number.isFinite(n) ? n : 0) * 100) / 100;
 }
 
+// Colunas em R$ brutas — formatadas como texto no padrão pt-BR (vírgula decimal, ponto de
+// milhar) em vez de número puro. Sem isso, o Excel em pt-BR (que é quem abre este CSV com ";"
+// como separador) não reconhece "12345.67" como número — o ponto decimal só é válido no
+// padrão en-US. As colunas calculadas em R$ (Painel Executivo) já saem formatadas assim
+// direto de computeFields, abaixo.
+const CURRENCY_RAW_FIELDS = new Set(['custo_total_mensal', 'custo_medio_rpa', 'custo_implantacao']);
+
+function formatCurrencyBR(n: number): string {
+  return (Number.isFinite(n) ? n : 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 // Horas/Hrs Sustentação podem vir como texto da calculadora (ex.: "Baixa viabilidade") em vez
 // de número, quando o processo não é viável de automatizar — nesse caso mantém o texto.
 function roundOrKeep(value: number | string): number | string {
@@ -122,17 +133,17 @@ function computeFields(row: any): Record<string, number | string> {
     return {
       horas: roundOrKeep(e.propostaHoras),
       horasSustentacao: roundOrKeep(e.horasSustentacao),
-      valorRecorrenteComMargem: round2(e.recorrenteComMargem),
-      investimentoAnual: round2(e.investimentoAnual),
-      retornoAnualEstimado: round2(e.retornoAnual),
+      valorRecorrenteComMargem: formatCurrencyBR(e.recorrenteComMargem),
+      investimentoAnual: formatCurrencyBR(e.investimentoAnual),
+      retornoAnualEstimado: formatCurrencyBR(e.retornoAnual),
       roiPercentual: round2(e.roi),
       paybackMeses: round2(e.payback),
       // Mesma fórmula do ClientAnalysis.tsx (breakEvenDefault): benefício anual ÷ 12.
-      breakEven: round2(e.retornoAnual / 12),
+      breakEven: formatCurrencyBR(e.retornoAnual / 12),
       fteAtual: round2(e.fteAsIs),
       ftePosAutomacao: round2(e.fteToBe),
       fteLiberado: round2(e.fteAsIs - e.fteToBe),
-      custoRetrabalho: round2(e.custoRetrabalho),
+      custoRetrabalho: formatCurrencyBR(e.custoRetrabalho),
     };
   } catch {
     return Object.fromEntries(Object.keys(COMPUTED_LABELS).map(k => [k, '']));
@@ -168,7 +179,11 @@ function mapRow(row: any, etapaAtual: string): Record<string, string | number> {
   out['Etapa Atual do Pipeline'] = etapaAtual;
   Object.keys(FIELD_LABELS).forEach(key => {
     if (key === 'id' || key === 'cliente' || key === 'client_id') return; // já colocados acima
-    if (key in row) out[FIELD_LABELS[key]] = formatCell(row[key]);
+    if (key in row) {
+      out[FIELD_LABELS[key]] = CURRENCY_RAW_FIELDS.has(key)
+        ? formatCurrencyBR(Number(row[key] ?? 0))
+        : formatCell(row[key]);
+    }
   });
   // Campo do banco sem rótulo mapeado (ex.: coluna nova adicionada depois) — ainda assim
   // entra no CSV, com o nome bruto da coluna, pra nunca ficar de fora silenciosamente.
@@ -182,9 +197,11 @@ function mapRow(row: any, etapaAtual: string): Record<string, string | number> {
   return out;
 }
 
-// Gera e baixa o CSV com todas as estimativas cadastradas, agrupadas por cliente (linhas
-// ordenadas por cliente, depois por nome da automação/agente).
-export async function downloadEstimatesByClientCSV(): Promise<void> {
+// Gera e baixa o XLSX com todas as estimativas cadastradas, agrupadas por cliente (linhas
+// ordenadas por cliente, depois por nome da automação/agente). XLSX em vez de CSV evita de vez
+// qualquer ambiguidade de separador decimal/coluna na hora de abrir — as colunas de valor (R$)
+// já chegam formatadas em texto pt-BR (formatCurrencyBR) antes de virar planilha.
+export async function downloadEstimatesByClientXLSX(): Promise<void> {
   const [estimates, cards, columns] = await Promise.all([
     apiGetEstimates(),
     apiGetPipelineCards(),
@@ -203,13 +220,14 @@ export async function downloadEstimatesByClientCSV(): Promise<void> {
   const rows = sorted.map(row => mapRow(row, etapaAtualDoCliente(row.client_id)));
 
   const ws = XLSX.utils.json_to_sheet(rows);
-  const csv = XLSX.utils.sheet_to_csv(ws, { FS: ';' });
-  // BOM no início — sem isso o Excel no Windows abre acentos quebrados em CSV UTF-8.
-  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Estimativas por Cliente');
+  const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `estimativas-por-cliente-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `estimativas-por-cliente-${new Date().toISOString().slice(0, 10)}.xlsx`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
