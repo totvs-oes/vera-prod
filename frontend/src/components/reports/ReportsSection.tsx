@@ -1,6 +1,6 @@
 import { FileSpreadsheet } from 'lucide-react';
 import { ReportCard } from './ReportCard';
-import { downloadEstimatesByClientCSV } from '@/lib/reports/estimatesByClientReport';
+import { downloadEstimatesByClientXLSX } from '@/lib/reports/estimatesByClientReport';
 
 // Lista de relatórios disponíveis — adicionar um relatório novo é só empurrar mais um item
 // aqui, reaproveitando o ReportCard.
@@ -10,7 +10,7 @@ const REPORTS = [
     icon: FileSpreadsheet,
     title: 'Estimativas por Cliente',
     description: 'Exporta todas as estimativas cadastradas, agrupadas por cliente, com todos os campos da Calculadora, do Painel Executivo e os dados financeiros.',
-    onDownload: downloadEstimatesByClientCSV,
+    onDownload: downloadEstimatesByClientXLSX,
   },
 ];
 

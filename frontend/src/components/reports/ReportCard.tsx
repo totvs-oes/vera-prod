@@ -49,7 +49,7 @@ export function ReportCard({ icon: Icon, title, description, onDownload }: Props
           ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
           : <Download className="w-3.5 h-3.5" />
         }
-        {loading ? 'Gerando…' : 'Baixar CSV'}
+        {loading ? 'Gerando…' : 'Baixar XLSX'}
       </button>
     </div>
   );
