@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { PipelineCard, BlockKey } from '@/types/pipeline';
 import { apiGetEstimates, apiGetPipelineMovedHistory, MovedHistoryEntry } from '@/lib/api';
 import { aggregateClientEstimates } from '@/lib/estimate-metrics';
+import { ACTIVE_BLOCKS, FUNNEL_BLOCKS, makeCardBlockKeyResolver } from '@/lib/pipeline-blocks';
 
 export interface DashboardFilters {
   clientIds: string[];
@@ -54,10 +55,6 @@ export interface DashboardIndicators {
   taxaConversao: number;
 }
 
-// Blocos "ativos" do funil (etapa ainda em andamento, sem contar Cancelado/Finalizado).
-const ACTIVE_BLOCKS: BlockKey[] = ['qualificacao', 'documentacao', 'proposta'];
-// Blocos considerados na Taxa de Conversão — exclui "Qualificação", que ainda não é negócio em curso.
-const FUNNEL_BLOCKS: BlockKey[] = ['documentacao', 'proposta', 'cancelado', 'finalizado'];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function avg(items: number[]): number {
@@ -100,14 +97,7 @@ export function useDashboardIndicators(filters: DashboardFilters): DashboardIndi
     [columnNameById]
   );
 
-  const columnBlockKeyById = useMemo(
-    () => new Map(columns.map(c => [c.id, c.blockKey])),
-    [columns]
-  );
-  const cardBlockKey = useMemo(
-    () => (card: PipelineCard) => columnBlockKeyById.get(card.columnId),
-    [columnBlockKeyById]
-  );
+  const cardBlockKey = useMemo(() => makeCardBlockKeyResolver(columns), [columns]);
 
   const activeCards = useMemo(
     () => cards.filter(c => ACTIVE_BLOCKS.includes(cardBlockKey(c) as BlockKey)),
