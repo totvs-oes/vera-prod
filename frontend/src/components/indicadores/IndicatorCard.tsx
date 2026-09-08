@@ -5,19 +5,22 @@ import { cn } from '@/lib/utils';
 import { CustomIndicator, COLOR_CLASSES, ColorOption, formatIndicatorValue } from '@/types/customIndicator';
 import { INDICATOR_ICONS } from '@/lib/custom-indicator-icons';
 import { IndicatorChart } from './IndicatorChart';
-import { SeriesPoint } from '@/lib/custom-indicator-engine';
+import { SeriesPoint, MatrixData, BubbleData, ParallelData } from '@/lib/custom-indicator-engine';
 
 interface Props {
   indicator: CustomIndicator;
   value: number;
   points: SeriesPoint[];
+  matrixData?: MatrixData;
+  bubbleData?: BubbleData;
+  parallelData?: ParallelData;
   groupLabel?: string;
   canManage: boolean;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-export function IndicatorCard({ indicator, value, points, groupLabel, canManage, onEdit, onDelete }: Props) {
+export function IndicatorCard({ indicator, value, points, matrixData, bubbleData, parallelData, groupLabel, canManage, onEdit, onDelete }: Props) {
   // Só quem pode gerenciar o indicador (dono ou admin) pode arrastar — um compartilhado por
   // outra pessoa não pode ter a posição alterada por você (o backend rejeitaria com 403).
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -93,6 +96,14 @@ export function IndicatorCard({ indicator, value, points, groupLabel, canManage,
         <IndicatorChart
           chartType={indicator.config.chartType ?? 'bar'}
           data={points}
+          matrixData={matrixData}
+          stacked={indicator.config.stacked}
+          bubbleData={bubbleData}
+          bubbleXField={indicator.config.bubbleXField}
+          bubbleYField={indicator.config.bubbleYField}
+          bubbleSizeField={indicator.config.bubbleSizeField}
+          parallelData={parallelData}
+          aggregation={indicator.config.aggregation}
           valueFormatter={v => formatIndicatorValue(indicator.config.aggregation, indicator.config.field, v)}
         />
       </div>
