@@ -498,3 +498,114 @@ export function calculateCustomIndicatorParallel(config: CustomIndicatorConfig, 
     truncated: { shown: shown.length, total: entries.length },
   };
 }
+
+const MAX_SLOPE_LINES = 10;
+
+export interface SlopePoint {
+  key: string;
+  label: string;
+  a: number;
+  b: number;
+}
+
+export interface SlopeData {
+  points: SlopePoint[];
+  truncated: { shown: number; total: number };
+}
+
+const EMPTY_SLOPE: SlopeData = { points: [], truncated: { shown: 0, total: 0 } };
+
+// Calcula o slope chart — cada linha é um grupo de `groupBy` (ou um total só, sem groupBy),
+// ligando o valor de `slopeFieldA` a `slopeFieldB` (ambos agregados pela mesma `aggregation`).
+// É essencialmente coordenadas paralelas com 2 eixos fixos, só que com um tipo de retorno
+// próprio (a/b nomeados) pro desenho de slope (ponto-a-ponto colorido por subiu/caiu).
+export function calculateCustomIndicatorSlope(config: CustomIndicatorConfig, pageFilters: IndicatorFilters, input: EngineInput): SlopeData {
+  if (!config.slopeFieldA || !config.slopeFieldB) return EMPTY_SLOPE;
+
+  const blockKeyOf = makeCardBlockKeyResolver(input.columns);
+  const columnNameOf = makeCardColumnNameResolver(input.columns);
+  const res = resolveMatches(config, pageFilters, input, blockKeyOf);
+  const groups = buildSingleDimensionGroups(res, config.groupBy, blockKeyOf, columnNameOf);
+  if (groups.size === 0) return EMPTY_SLOPE;
+
+  const entries: SlopePoint[] = Array.from(groups.entries()).map(([key, g]) => ({
+    key,
+    label: g.label,
+    a: aggregate(config, config.slopeFieldA, g.count, g.rows, res.universe, res.universeRows),
+    b: aggregate(config, config.slopeFieldB, g.count, g.rows, res.universe, res.universeRows),
+  }));
+
+  // Corta mantendo as maiores variações (|b-a|) — os "movers" mais expressivos, mais
+  // informativo que uma ordem arbitrária ao truncar.
+  entries.sort((x, y) => Math.abs(y.b - y.a) - Math.abs(x.b - x.a));
+  const shown = entries.slice(0, MAX_SLOPE_LINES);
+  return { points: shown, truncated: { shown: shown.length, total: entries.length } };
+}
+
+const MAX_BOXPLOT_GROUPS = 10;
+
+export interface BoxPlotStats {
+  key: string;
+  label: string;
+  min: number;
+  q1: number;
+  median: number;
+  q3: number;
+  max: number;
+  count: number;
+}
+
+export interface BoxPlotData {
+  boxes: BoxPlotStats[];
+  truncated: { shown: number; total: number };
+}
+
+const EMPTY_BOXPLOT: BoxPlotData = { boxes: [], truncated: { shown: 0, total: 0 } };
+
+// Percentil por interpolação linear (mesmo método do numpy/Excel "inclusive") — `sorted` já
+// precisa estar ordenado crescente.
+function quantile(sorted: number[], q: number): number {
+  if (sorted.length === 0) return 0;
+  if (sorted.length === 1) return sorted[0];
+  const pos = (sorted.length - 1) * q;
+  const base = Math.floor(pos);
+  const rest = pos - base;
+  return base + 1 < sorted.length ? sorted[base] + rest * (sorted[base + 1] - sorted[base]) : sorted[base];
+}
+
+// Calcula o box plot — cada caixa é um grupo de `groupBy` (ou um total só, sem groupBy), com a
+// distribuição (mín/Q1/mediana/Q3/máx) dos valores de `field` nas linhas daquele grupo. Não usa
+// `aggregate()` (que resume pra 1 número) — usa direto os `rows` que buildSingleDimensionGroups
+// já separa por grupo, e aplica fieldValue() em cada linha pra ter a distribuição completa.
+export function calculateCustomIndicatorBoxPlot(config: CustomIndicatorConfig, pageFilters: IndicatorFilters, input: EngineInput): BoxPlotData {
+  if (!config.field) return EMPTY_BOXPLOT;
+
+  const blockKeyOf = makeCardBlockKeyResolver(input.columns);
+  const columnNameOf = makeCardColumnNameResolver(input.columns);
+  const res = resolveMatches(config, pageFilters, input, blockKeyOf);
+  const groups = buildSingleDimensionGroups(res, config.groupBy, blockKeyOf, columnNameOf);
+  if (groups.size === 0) return EMPTY_BOXPLOT;
+
+  const entries: BoxPlotStats[] = Array.from(groups.entries())
+    .map(([key, g]) => {
+      const values = g.rows.map(row => fieldValue(row, config.field)).sort((a, b) => a - b);
+      return {
+        key,
+        label: g.label,
+        count: values.length,
+        min: values[0] ?? 0,
+        q1: quantile(values, 0.25),
+        median: quantile(values, 0.5),
+        q3: quantile(values, 0.75),
+        max: values[values.length - 1] ?? 0,
+      };
+    })
+    // Grupo sem nenhuma linha de estimativa (só cards sem fonte financeira casada) não tem
+    // distribuição pra mostrar — cai fora em vez de virar uma caixa vazia.
+    .filter(b => b.count > 0);
+  if (entries.length === 0) return EMPTY_BOXPLOT;
+
+  entries.sort((a, b) => b.median - a.median);
+  const shown = entries.slice(0, MAX_BOXPLOT_GROUPS);
+  return { boxes: shown, truncated: { shown: shown.length, total: entries.length } };
+}

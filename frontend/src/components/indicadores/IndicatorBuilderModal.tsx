@@ -23,7 +23,8 @@ import {
 import { INDICATOR_ICONS } from '@/lib/custom-indicator-icons';
 import {
   calculateCustomIndicatorSeries, calculateCustomIndicatorMatrix, calculateCustomIndicatorBubble,
-  calculateCustomIndicatorParallel, resolveIndicatorValue,
+  calculateCustomIndicatorParallel, calculateCustomIndicatorSlope, calculateCustomIndicatorBoxPlot,
+  resolveIndicatorValue,
 } from '@/lib/custom-indicator-engine';
 import { IndicatorChart } from './IndicatorChart';
 
@@ -56,7 +57,7 @@ const NO_BREAKDOWN = '__none__';
 // existem na fonte "Estimativas financeiras" — Cards do Pipeline não tem "Campo" pra oferecer.
 const CHART_TYPE_OPTIONS_BY_SOURCE: Record<IndicatorSource, ChartType[]> = {
   cards: ['bar', 'pie', 'line', 'treemap'],
-  estimates: ['bar', 'pie', 'line', 'treemap', 'bubble', 'parallel'],
+  estimates: ['bar', 'pie', 'line', 'treemap', 'bubble', 'parallel', 'slope', 'boxplot'],
 };
 const PARALLEL_FIELD_MIN = 3;
 const PARALLEL_FIELD_MAX = 6;
@@ -71,6 +72,8 @@ function chartExtrasFor(chartType: ChartType | null, prev: CustomIndicatorConfig
     bubbleYField: chartType === 'bubble' ? prev.bubbleYField : null,
     bubbleSizeField: chartType === 'bubble' ? prev.bubbleSizeField : null,
     parallelFields: chartType === 'parallel' ? prev.parallelFields : [],
+    slopeFieldA: chartType === 'slope' ? prev.slopeFieldA : null,
+    slopeFieldB: chartType === 'slope' ? prev.slopeFieldB : null,
   };
 }
 
@@ -109,6 +112,8 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
       bubbleYField: base.bubbleYField ?? null,
       bubbleSizeField: base.bubbleSizeField ?? null,
       parallelFields: base.parallelFields ?? [],
+      slopeFieldA: base.slopeFieldA ?? null,
+      slopeFieldB: base.slopeFieldB ?? null,
     };
   });
   const [saving, setSaving] = useState(false);
@@ -162,6 +167,20 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
     return calculateCustomIndicatorParallel(config, EMPTY_FILTERS, { cards, columns, estimates });
   }, [config, cards, columns, estimates, estimatesLoaded]);
 
+  // Slope — só calculada quando o tipo de gráfico é "Slope".
+  const previewSlope = useMemo(() => {
+    if (config.chartType !== 'slope') return null;
+    if (config.source === 'estimates' && !estimatesLoaded) return null;
+    return calculateCustomIndicatorSlope(config, EMPTY_FILTERS, { cards, columns, estimates });
+  }, [config, cards, columns, estimates, estimatesLoaded]);
+
+  // Box plot — só calculado quando o tipo de gráfico é "Box plot".
+  const previewBoxPlot = useMemo(() => {
+    if (config.chartType !== 'boxplot') return null;
+    if (config.source === 'estimates' && !estimatesLoaded) return null;
+    return calculateCustomIndicatorBoxPlot(config, EMPTY_FILTERS, { cards, columns, estimates });
+  }, [config, cards, columns, estimates, estimatesLoaded]);
+
   // Campo aparece pra qualquer agregação quando a fonte é financeira — em Contagem ele é só
   // informativo (não muda a conta, que continua sendo "quantos clientes bateram no filtro").
   // Bolha/Coordenadas paralelas têm seletores de campo próprios (Eixo X/Y/Tamanho, eixos), não
@@ -206,18 +225,25 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
   };
 
   const isChart = config.visualization === 'chart';
-  const usesMultiField = isChart && (config.chartType === 'bubble' || config.chartType === 'parallel');
+  // Bolha/paralelas/slope têm seletores de campo próprios (Eixo X/Y/Tamanho, eixos, Ponto A/B)
+  // — não usam o "Campo" genérico. Box plot é o oposto: usa o "Campo" genérico igual Número/
+  // Barra, só não usa "Agregação" (mostra a distribuição inteira, não resume pra 1 número).
+  const usesMultiField = isChart && (config.chartType === 'bubble' || config.chartType === 'parallel' || config.chartType === 'slope');
+  const isBoxPlot = isChart && config.chartType === 'boxplot';
   const needsField = fieldNeededFor(config.source) && !usesMultiField;
+  const needsAggregation = !isBoxPlot;
   // Só Soma, Média e Percentual dependem do Campo pra calcular — em Contagem ele é opcional,
-  // então não trava o salvar.
-  const fieldRequired = needsField && config.aggregation !== 'count';
+  // exceto no Box plot, que sempre precisa do Campo (não tem "Agregação" pra cair em Contagem).
+  const fieldRequired = needsField && (isBoxPlot || config.aggregation !== 'count');
   const needsGroupValue = config.visualization === 'number' && !!config.groupBy;
-  // Bolha precisa dos 3 eixos; coordenadas paralelas precisam de 3 a 6 campos escolhidos —
-  // os outros tipos de gráfico só precisam do chartType em si (já garantido por setVisualization).
+  // Bolha precisa dos 3 eixos; coordenadas paralelas precisam de 3 a 6 campos; slope precisa
+  // dos 2 pontos — os outros tipos só precisam do chartType em si (Box plot já é coberto pelo
+  // fieldRequired acima, então cai no `true` do fim).
   const chartConfigValid = !isChart ? true : (
     !config.chartType ? false :
     config.chartType === 'bubble' ? !!(config.bubbleXField && config.bubbleYField && config.bubbleSizeField) :
     config.chartType === 'parallel' ? config.parallelFields.length >= PARALLEL_FIELD_MIN && config.parallelFields.length <= PARALLEL_FIELD_MAX :
+    config.chartType === 'slope' ? !!(config.slopeFieldA && config.slopeFieldB) :
     true
   );
   const canSave = name.trim().length > 0
@@ -289,11 +315,16 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
                   bubbleYField={config.bubbleYField}
                   bubbleSizeField={config.bubbleSizeField}
                   parallelData={previewParallel}
+                  slopeData={previewSlope}
+                  slopeFieldA={config.slopeFieldA}
+                  slopeFieldB={config.slopeFieldB}
+                  boxPlotData={previewBoxPlot}
+                  field={config.field}
                   aggregation={config.aggregation}
                   valueFormatter={v => formatIndicatorValue(config.aggregation, config.field, v)}
                   height={
                     config.chartType === 'bar' && !previewMatrix ? Math.max(previewSeries.length * 28, 90) :
-                    config.chartType === 'bubble' || config.chartType === 'parallel' ? 240 :
+                    config.chartType === 'bubble' || config.chartType === 'parallel' || config.chartType === 'slope' || config.chartType === 'boxplot' ? 240 :
                     200
                   }
                 />
@@ -528,6 +559,36 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
               </div>
             )}
 
+            {isChart && config.chartType === 'slope' && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">Pontos do slope</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  {([
+                    ['slopeFieldA', 'Ponto A'],
+                    ['slopeFieldB', 'Ponto B'],
+                  ] as const).map(([key, label]) => (
+                    <div key={key} className="space-y-1">
+                      <Label className="text-[10px] text-muted-foreground">{label}</Label>
+                      <ShadcnSelect
+                        value={config[key] ?? undefined}
+                        onValueChange={v => setConfig(prev => ({ ...prev, [key]: v as IndicatorField }))}
+                      >
+                        <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Campo" /></SelectTrigger>
+                        <SelectContent>
+                          {(Object.keys(FIELD_LABELS) as IndicatorField[]).map(f => (
+                            <SelectItem key={f} value={f}>{FIELD_LABELS[f]}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </ShadcnSelect>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[10px] text-muted-foreground">
+                  Uma linha por grupo de "Agrupar por" (ou uma só, com "Nenhum"), ligando Ponto A a Ponto B — verde se subiu, vermelho se caiu.
+                </p>
+              </div>
+            )}
+
             {needsGroupValue && (
               <div className="space-y-1.5">
                 <Label className="text-xs">Selecionar valor</Label>
@@ -546,19 +607,22 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
             )}
           </div>
 
-          {/* Agregação + campo */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Agregação</Label>
-              <ShadcnSelect value={config.aggregation} onValueChange={v => setAggregation(v as IndicatorAggregation)}>
-                <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {AGGREGATION_OPTIONS[config.source].map(a => (
-                    <SelectItem key={a.value} value={a.value}>{a.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </ShadcnSelect>
-            </div>
+          {/* Agregação + campo — Box plot não usa Agregação (mostra a distribuição inteira,
+              não resume pra 1 número), só o Campo. */}
+          <div className={cn('grid gap-3', needsAggregation ? 'grid-cols-2' : 'grid-cols-1')}>
+            {needsAggregation && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">Agregação</Label>
+                <ShadcnSelect value={config.aggregation} onValueChange={v => setAggregation(v as IndicatorAggregation)}>
+                  <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {AGGREGATION_OPTIONS[config.source].map(a => (
+                      <SelectItem key={a.value} value={a.value}>{a.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </ShadcnSelect>
+              </div>
+            )}
             {needsField && (
               <div className="space-y-1.5">
                 <Label className="text-xs">Campo</Label>
