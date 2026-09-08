@@ -40,7 +40,7 @@ export function IndicatorBarChart({ data, valueFormatter, height }: Props) {
         <XAxis type="number" hide />
         <YAxis type="category" dataKey="label" width={yAxisWidth} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
         <Tooltip content={<SeriesTooltip valueFormatter={valueFormatter} />} cursor={{ fill: 'hsl(var(--muted)/0.3)' }} />
-        <Bar dataKey="value" radius={[0, 4, 4, 0]} label={{ position: 'right', fontSize: 11, fill: 'hsl(var(--muted-foreground))', formatter: valueFormatter }}>
+        <Bar dataKey="value" radius={[0, 4, 4, 0]} isAnimationActive={false} label={{ position: 'right', fontSize: 11, fill: 'hsl(var(--muted-foreground))', formatter: valueFormatter }}>
           {data.map((_, i) => (
             <Cell key={i} fill={BAR_COLOR} />
           ))}

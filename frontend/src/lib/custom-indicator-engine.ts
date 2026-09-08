@@ -1,9 +1,9 @@
 import { PipelineCard, PipelineColumn } from '@/types/pipeline';
 import {
   CustomIndicatorConfig, IndicatorFilters, IndicatorField, GroupByDimension,
-  BLOCK_LABELS, TEMPERATURE_LABELS, IndicatorTemperature,
+  BLOCK_LABELS, TEMPERATURE_LABELS, PRIORITY_LABELS, IndicatorTemperature,
 } from '@/types/customIndicator';
-import { makeCardBlockKeyResolver } from './pipeline-blocks';
+import { makeCardBlockKeyResolver, makeCardColumnNameResolver } from './pipeline-blocks';
 import { estimateRecorrenteComMargem, enrichEstimateRow } from './estimate-metrics';
 
 export interface EngineInput {
@@ -68,19 +68,21 @@ function fieldValue(row: any, field: IndicatorField | null): number {
 }
 
 type Matches =
-  | { kind: 'cards'; matched: PipelineCard[]; universe: number }
-  | { kind: 'estimates'; matched: { row: any; card: PipelineCard }[]; universe: number };
+  | { kind: 'cards'; matched: PipelineCard[]; universe: number; universeRows: any[] }
+  | { kind: 'estimates'; matched: { row: any; card: PipelineCard }[]; universe: number; universeRows: any[] };
 
-// Resolve os cards (ou pares linha+card, pra estimativas) que passam nos filtros da config —
-// base compartilhada tanto pro valor único quanto pra série agrupada do gráfico.
+// Resolve os cards (ou pares linha+card, pra estimativas) que passam nos filtros — base
+// compartilhada tanto pro valor único quanto pra série agrupada do gráfico. Os filtros são
+// globais da tela "Meus Indicadores" (não fazem parte da config de cada indicador).
 function resolveMatches(
   config: CustomIndicatorConfig,
+  filters: IndicatorFilters,
   input: EngineInput,
   blockKeyOf: (card: PipelineCard) => string | undefined
 ): Matches {
   if (config.source === 'cards') {
-    const matched = input.cards.filter(c => cardMatchesFilters(c, config.filters, blockKeyOf));
-    return { kind: 'cards', matched, universe: input.cards.length };
+    const matched = input.cards.filter(c => cardMatchesFilters(c, filters, blockKeyOf));
+    return { kind: 'cards', matched, universe: input.cards.length, universeRows: [] };
   }
 
   // source === 'estimates': cada linha ativa é associada ao card mais recente do cliente,
@@ -101,29 +103,38 @@ function resolveMatches(
     if (!clientId) return;
     const card = latestCardByClientId.get(clientId);
     if (!card) return;
-    if (!cardMatchesFilters(card, config.filters, blockKeyOf)) return;
+    if (!cardMatchesFilters(card, filters, blockKeyOf)) return;
     matched.push({ row, card });
   });
-  return { kind: 'estimates', matched, universe: activeRows.length };
+  return { kind: 'estimates', matched, universe: activeRows.length, universeRows: activeRows };
 }
 
 // Aplica a agregação escolhida (contagem/soma/média/percentual) sobre um conjunto já
-// filtrado — usado tanto pro total quanto por grupo, no gráfico.
-function aggregate(config: CustomIndicatorConfig, matchedCount: number, rows: any[], universe: number): number {
+// filtrado — usado tanto pro total quanto por grupo, no gráfico. Com Campo escolhido,
+// "Percentual" vira soma do filtro ÷ soma do universo (não mais contagem ÷ contagem).
+function aggregate(config: CustomIndicatorConfig, matchedCount: number, rows: any[], universe: number, universeRows: any[]): number {
   if (config.aggregation === 'count') return matchedCount;
-  if (config.aggregation === 'percent') return universe > 0 ? (matchedCount / universe) * 100 : 0;
+  if (config.aggregation === 'percent') {
+    if (config.field) {
+      const matchedSum = rows.reduce((s, row) => s + fieldValue(row, config.field), 0);
+      const universeSum = universeRows.reduce((s, row) => s + fieldValue(row, config.field), 0);
+      return universeSum > 0 ? (matchedSum / universeSum) * 100 : 0;
+    }
+    return universe > 0 ? (matchedCount / universe) * 100 : 0;
+  }
   const values = rows.map(row => fieldValue(row, config.field));
   if (config.aggregation === 'sum') return values.reduce((s, v) => s + v, 0);
   if (config.aggregation === 'avg') return values.length > 0 ? values.reduce((s, v) => s + v, 0) / values.length : 0;
   return 0;
 }
 
-// Calcula o valor único de um indicador (visualização "Número").
-export function calculateCustomIndicator(config: CustomIndicatorConfig, input: EngineInput): number {
+// Calcula o valor único de um indicador (visualização "Número"). `filters` são os filtros
+// globais da tela — os mesmos pra todos os indicadores, não uma config por indicador.
+export function calculateCustomIndicator(config: CustomIndicatorConfig, filters: IndicatorFilters, input: EngineInput): number {
   const blockKeyOf = makeCardBlockKeyResolver(input.columns);
-  const res = resolveMatches(config, input, blockKeyOf);
+  const res = resolveMatches(config, filters, input, blockKeyOf);
   const rows = res.kind === 'estimates' ? res.matched.map(m => m.row) : [];
-  return aggregate(config, res.matched.length, rows, res.universe);
+  return aggregate(config, res.matched.length, rows, res.universe, res.universeRows);
 }
 
 const NONE_KEY = '__none__';
@@ -139,35 +150,57 @@ function monthGroupKey(dateStr: string | null): { key: string; label: string } {
 function groupKeyOf(
   card: PipelineCard,
   groupBy: GroupByDimension,
-  blockKeyOf: (card: PipelineCard) => string | undefined
+  blockKeyOf: (card: PipelineCard) => string | undefined,
+  columnNameOf: (card: PipelineCard) => string | undefined
 ): { key: string; label: string } {
   switch (groupBy) {
     case 'block': {
       const bk = blockKeyOf(card);
       return { key: bk ?? NONE_KEY, label: bk ? BLOCK_LABELS[bk as keyof typeof BLOCK_LABELS] : 'Sem bloco' };
     }
+    case 'stage': {
+      const name = columnNameOf(card);
+      return { key: name ?? NONE_KEY, label: name ?? 'Sem etapa' };
+    }
     case 'temperature':
       return {
         key: card.temperature ?? NONE_KEY,
         label: card.temperature ? TEMPERATURE_LABELS[card.temperature as IndicatorTemperature] : 'Sem temperatura',
       };
+    case 'priority':
+      return {
+        key: card.priority ?? NONE_KEY,
+        label: card.priority ? PRIORITY_LABELS[card.priority] : 'Sem prioridade',
+      };
+    case 'technology':
+      return { key: card.technology ?? NONE_KEY, label: card.technology ?? 'Sem tecnologia' };
     case 'segment':
       return { key: card.segmento ?? NONE_KEY, label: card.segmento ?? 'Sem segmento' };
+    case 'responsible':
+      return { key: card.responsible || NONE_KEY, label: card.responsible || 'Sem responsável' };
     case 'month':
       return monthGroupKey(card.probableSaleDate);
   }
 }
 
 // Calcula a série agrupada de um indicador (visualização "Gráfico") — mesma agregação da
-// config, uma vez por grupo da dimensão escolhida em `groupBy`.
-export function calculateCustomIndicatorSeries(config: CustomIndicatorConfig, input: EngineInput): SeriesPoint[] {
-  if (!config.groupBy) return [];
+// config, uma vez por grupo da dimensão escolhida em `groupBy`. `filters` são os filtros
+// globais da tela, iguais pra todos os indicadores. Sem `groupBy` (agrupamento "Nenhum"),
+// devolve um único ponto com o total — útil pra ver o indicador inteiro como gráfico.
+export function calculateCustomIndicatorSeries(config: CustomIndicatorConfig, filters: IndicatorFilters, input: EngineInput): SeriesPoint[] {
   const blockKeyOf = makeCardBlockKeyResolver(input.columns);
-  const res = resolveMatches(config, input, blockKeyOf);
+  const columnNameOf = makeCardColumnNameResolver(input.columns);
+  const res = resolveMatches(config, filters, input, blockKeyOf);
+
+  if (!config.groupBy) {
+    const rows = res.kind === 'estimates' ? res.matched.map(m => m.row) : [];
+    const value = aggregate(config, res.matched.length, rows, res.universe, res.universeRows);
+    return [{ key: 'total', label: 'Total', value }];
+  }
 
   const groups = new Map<string, { label: string; count: number; rows: any[] }>();
   const addToGroup = (card: PipelineCard, row?: any) => {
-    const { key, label } = groupKeyOf(card, config.groupBy!, blockKeyOf);
+    const { key, label } = groupKeyOf(card, config.groupBy!, blockKeyOf, columnNameOf);
     if (!groups.has(key)) groups.set(key, { label, count: 0, rows: [] });
     const g = groups.get(key)!;
     g.count += 1;
@@ -183,7 +216,7 @@ export function calculateCustomIndicatorSeries(config: CustomIndicatorConfig, in
   const entries = Array.from(groups.entries()).map(([key, g]) => ({
     key,
     label: g.label,
-    value: aggregate(config, g.count, g.rows, res.universe),
+    value: aggregate(config, g.count, g.rows, res.universe, res.universeRows),
   }));
 
   // "Mês" precisa ficar em ordem cronológica (essencial pro gráfico de linha) — as outras

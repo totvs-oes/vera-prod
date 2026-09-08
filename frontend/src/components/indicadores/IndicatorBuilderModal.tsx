@@ -5,16 +5,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Select as ShadcnSelect, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
-import { MultiSelectFilter } from '@/components/dashboard/MultiSelectFilter';
-import { DateRangeFilter } from '@/components/dashboard/DateRangeFilter';
 import { cn } from '@/lib/utils';
 import { usePipeline } from '@/context/PipelineContext';
 import { apiCreateCustomIndicator, apiUpdateCustomIndicator, apiGetEstimates } from '@/lib/api';
-import { PIPELINE_BLOCKS } from '@/types/pipeline';
 import {
   CustomIndicator, CustomIndicatorConfig, IndicatorSource, IndicatorAggregation, IndicatorField,
   IndicatorVisualization, GroupByDimension, ChartType,
-  EMPTY_CONFIG, FIELD_LABELS, TEMPERATURE_LABELS, GROUP_BY_LABELS, CHART_TYPE_LABELS, CHART_TYPE_HINTS,
+  EMPTY_CONFIG, EMPTY_FILTERS, FIELD_LABELS, GROUP_BY_LABELS, CHART_TYPE_LABELS, CHART_TYPE_HINTS,
   ICON_OPTIONS, COLOR_OPTIONS, COLOR_CLASSES, IconOption, ColorOption,
   formatIndicatorValue,
 } from '@/types/customIndicator';
@@ -40,7 +37,12 @@ const VISUALIZATION_OPTIONS: { value: IndicatorVisualization; label: string; hin
   { value: 'chart', label: 'Gráfico', hint: 'Barra, quebrada por bloco, temperatura, segmento ou mês' },
 ];
 
-const GROUP_BY_OPTIONS: GroupByDimension[] = ['block', 'temperature', 'segment', 'month'];
+const GROUP_BY_OPTIONS: GroupByDimension[] = [
+  'block', 'stage', 'temperature', 'priority', 'technology', 'segment', 'responsible', 'month',
+];
+// Sentinela pro Select — Radix não aceita item com value vazio, então "sem agrupamento"
+// (config.groupBy = null) usa essa string e é convertida na hora de salvar.
+const NO_GROUP_BY = '__none__';
 const CHART_TYPE_OPTIONS: ChartType[] = ['bar', 'pie', 'line', 'treemap'];
 
 const AGGREGATION_OPTIONS: Record<IndicatorSource, { value: IndicatorAggregation; label: string }[]> = {
@@ -77,23 +79,23 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
     apiGetEstimates().then(rows => { setEstimates(rows); setEstimatesLoaded(true); }).catch(() => {});
   }, [config.source, estimatesLoaded]);
 
-  const segments = useMemo(() => {
-    const set = new Set<string>();
-    cards.forEach(c => { if (c.segmento) set.add(c.segmento); });
-    return Array.from(set).sort();
-  }, [cards]);
-
+  // Preview sem filtro — os filtros agora são globais da tela "Meus Indicadores", não fazem
+  // mais parte da config de cada indicador.
   const previewValue = useMemo(() => {
     if (config.visualization !== 'number') return null;
     if (config.source === 'estimates' && !estimatesLoaded) return null;
-    return calculateCustomIndicator(config, { cards, columns, estimates });
+    return calculateCustomIndicator(config, EMPTY_FILTERS, { cards, columns, estimates });
   }, [config, cards, columns, estimates, estimatesLoaded]);
 
   const previewSeries = useMemo(() => {
-    if (config.visualization !== 'chart' || !config.groupBy) return [];
+    if (config.visualization !== 'chart') return [];
     if (config.source === 'estimates' && !estimatesLoaded) return [];
-    return calculateCustomIndicatorSeries(config, { cards, columns, estimates });
+    return calculateCustomIndicatorSeries(config, EMPTY_FILTERS, { cards, columns, estimates });
   }, [config, cards, columns, estimates, estimatesLoaded]);
+
+  // Campo aparece pra qualquer agregação quando a fonte é financeira — em Contagem ele é só
+  // informativo (não muda a conta, que continua sendo "quantos clientes bateram no filtro").
+  const fieldNeededFor = (source: IndicatorSource) => source === 'estimates';
 
   const setSource = (source: IndicatorSource) => {
     const validAggs = AGGREGATION_OPTIONS[source].map(a => a.value);
@@ -101,7 +103,7 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
       ...prev,
       source,
       aggregation: validAggs.includes(prev.aggregation) ? prev.aggregation : 'count',
-      field: source === 'estimates' ? prev.field : null,
+      field: fieldNeededFor(source) ? (prev.field ?? 'recorrenteComMargem') : null,
     }));
   };
 
@@ -109,7 +111,7 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
     setConfig(prev => ({
       ...prev,
       aggregation,
-      field: aggregation === 'sum' || aggregation === 'avg' ? (prev.field ?? 'recorrenteComMargem') : null,
+      field: fieldNeededFor(prev.source) ? (prev.field ?? 'recorrenteComMargem') : null,
     }));
   };
 
@@ -122,9 +124,12 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
     }));
   };
 
-  const needsField = config.source === 'estimates' && (config.aggregation === 'sum' || config.aggregation === 'avg');
+  const needsField = fieldNeededFor(config.source);
+  // Só Soma, Média e Percentual dependem do Campo pra calcular — em Contagem ele é opcional,
+  // então não trava o salvar.
+  const fieldRequired = needsField && config.aggregation !== 'count';
   const needsGroupBy = config.visualization === 'chart';
-  const canSave = name.trim().length > 0 && (!needsField || !!config.field) && (!needsGroupBy || (!!config.groupBy && !!config.chartType));
+  const canSave = name.trim().length > 0 && (!fieldRequired || !!config.field) && (!needsGroupBy || !!config.chartType);
 
   const handleSave = async () => {
     if (!canSave) return;
@@ -263,9 +268,13 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Agrupar por</Label>
-                <ShadcnSelect value={config.groupBy ?? undefined} onValueChange={v => setConfig(prev => ({ ...prev, groupBy: v as GroupByDimension }))}>
+                <ShadcnSelect
+                  value={config.groupBy ?? NO_GROUP_BY}
+                  onValueChange={v => setConfig(prev => ({ ...prev, groupBy: v === NO_GROUP_BY ? null : v as GroupByDimension }))}
+                >
                   <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
                   <SelectContent>
+                    <SelectItem value={NO_GROUP_BY}>Nenhum (total)</SelectItem>
                     {GROUP_BY_OPTIONS.map(g => (
                       <SelectItem key={g} value={g}>{GROUP_BY_LABELS[g]}</SelectItem>
                     ))}
@@ -299,44 +308,11 @@ export function IndicatorBuilderModal({ open, onOpenChange, onSaved, editing, ca
                     ))}
                   </SelectContent>
                 </ShadcnSelect>
+                {!fieldRequired && (
+                  <p className="text-[10px] text-muted-foreground">Não afeta a contagem — só informativo.</p>
+                )}
               </div>
             )}
-          </div>
-
-          {/* Filtros */}
-          <div className="space-y-1.5">
-            <Label className="text-xs">Filtros (opcionais)</Label>
-            <div className="grid grid-cols-2 gap-2">
-              <MultiSelectFilter
-                label="Bloco"
-                options={PIPELINE_BLOCKS.map(b => ({ value: b.key, label: b.name }))}
-                selected={config.filters.blocks}
-                onChange={blocks => setConfig(prev => ({ ...prev, filters: { ...prev.filters, blocks: blocks as any } }))}
-                searchable={false}
-              />
-              <MultiSelectFilter
-                label="Temperatura"
-                options={Object.entries(TEMPERATURE_LABELS).map(([value, label]) => ({ value, label }))}
-                selected={config.filters.temperature}
-                onChange={temperature => setConfig(prev => ({ ...prev, filters: { ...prev.filters, temperature: temperature as any } }))}
-                searchable={false}
-              />
-              <MultiSelectFilter
-                label="Segmento"
-                options={segments.map(s => ({ value: s, label: s }))}
-                selected={config.filters.segments}
-                onChange={values => setConfig(prev => ({ ...prev, filters: { ...prev.filters, segments: values } }))}
-              />
-              <DateRangeFilter
-                label="Período"
-                from={config.filters.dateFrom ? new Date(config.filters.dateFrom) : null}
-                to={config.filters.dateTo ? new Date(config.filters.dateTo) : null}
-                onChange={(from, to) => setConfig(prev => ({
-                  ...prev,
-                  filters: { ...prev.filters, dateFrom: from ? from.toISOString() : null, dateTo: to ? to.toISOString() : null },
-                }))}
-              />
-            </div>
           </div>
 
           {/* Aparência */}

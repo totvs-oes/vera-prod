@@ -10,3 +10,9 @@ export function makeCardBlockKeyResolver(columns: PipelineColumn[]): (card: Pipe
   const map = new Map(columns.map(c => [c.id, c.blockKey]));
   return (card: PipelineCard) => map.get(card.columnId);
 }
+
+// Resolve o nome da etapa (coluna) atual de um card — mais granular que o bloco.
+export function makeCardColumnNameResolver(columns: PipelineColumn[]): (card: PipelineCard) => string | undefined {
+  const map = new Map(columns.map(c => [c.id, c.name]));
+  return (card: PipelineCard) => map.get(card.columnId);
+}
