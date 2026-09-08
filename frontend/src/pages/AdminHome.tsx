@@ -14,6 +14,7 @@ import {
   formatBRL, formatInt, formatPct, formatMonths, formatFte,
 } from '@/components/dashboard/KpiCard';
 import { AgingFunnelChart } from '@/components/dashboard/AgingFunnelChart';
+import { ReportsSection } from '@/components/reports/ReportsSection';
 
 // ── helpers ────────────────────────────────────────────────────────────────────
 
@@ -136,6 +137,10 @@ export default function AdminHome() {
 
         {/* Aging por etapa do funil */}
         <AgingFunnelChart data={indicators.aging} loading={indicators.loading} />
+
+        {/* Relatórios — dados financeiros de todos os clientes, mesma regra de acesso das
+            demais informações financeiras da Home */}
+        {indicators.canViewFinancial && <ReportsSection />}
 
       </div>
     </AppLayout>

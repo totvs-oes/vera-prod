@@ -61,6 +61,9 @@ export interface EnrichedEstimate {
   fteAsIs: number;
   fteToBe: number;
   retornoAnual: number;
+  propostaHoras: number | string;
+  horasSustentacao: number | string;
+  custoRetrabalho: number;
 }
 
 // Reproduz o cálculo por linha feito em ClientAnalysis.tsx (sem os overrides de
@@ -83,6 +86,9 @@ export function enrichEstimateRow(row: any): EnrichedEstimate {
     fteAsIs: results.fteInvestido,
     fteToBe,
     retornoAnual: results.beneficiosAnuais,
+    propostaHoras: results.propostaHoras,
+    horasSustentacao: results.horasSustentacao,
+    custoRetrabalho: results.custoRetrabalho,
   };
 }
 
