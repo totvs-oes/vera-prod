@@ -11,7 +11,7 @@ import {
   closestCorners,
 } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
-import { PipelineCard, PipelineColumn } from '@/types/pipeline';
+import { PipelineCard, PipelineColumn, PIPELINE_BLOCKS } from '@/types/pipeline';
 import { KanbanColumn } from './KanbanColumn';
 import { KanbanCard } from './KanbanCard';
 
@@ -42,6 +42,14 @@ export function KanbanBoard({ columns, cards, onMove, onAddCard, onCardClick, se
       });
     return map;
   }, [columns, cards]);
+
+  // Colunas já vêm ordenadas por position; filtrar por bloco preserva essa ordem dentro do grupo.
+  const blocksWithColumns = useMemo(
+    () => PIPELINE_BLOCKS
+      .map(block => ({ ...block, cols: columns.filter(c => c.blockKey === block.key) }))
+      .filter(block => block.cols.length > 0),
+    [columns]
+  );
 
   const findColumn = (id: string): string | null => {
     // id is a card id?
@@ -118,16 +126,25 @@ export function KanbanBoard({ columns, cards, onMove, onAddCard, onCardClick, se
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
     >
-      <div className="flex gap-4 overflow-x-auto pb-4 h-full">
-        {columns.map(col => (
-          <KanbanColumn
-            key={col.id}
-            column={col}
-            cards={cardsByColumn[col.id] ?? []}
-            onAddCard={() => onAddCard(col.id)}
-            onCardClick={onCardClick}
-            canAdd={canAdd}
-          />
+      <div className="flex gap-6 overflow-x-auto pb-4 h-full">
+        {blocksWithColumns.map(block => (
+          <div key={block.key} className="flex flex-col shrink-0">
+            <div className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wide text-white">
+              {block.name}
+            </div>
+            <div className="flex gap-4">
+              {block.cols.map(col => (
+                <KanbanColumn
+                  key={col.id}
+                  column={col}
+                  cards={cardsByColumn[col.id] ?? []}
+                  onAddCard={() => onAddCard(col.id)}
+                  onCardClick={onCardClick}
+                  canAdd={canAdd}
+                />
+              ))}
+            </div>
+          </div>
         ))}
       </div>
 

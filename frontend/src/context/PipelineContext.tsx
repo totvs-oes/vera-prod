@@ -21,7 +21,7 @@ interface PipelineContextType {
   updateCard: (id: string, data: Partial<PipelineCard>) => Promise<PipelineCard | null>;
   moveCard: (cardId: string, newColumnId: string, newPosition: number) => Promise<void>;
   deleteCard: (id: string) => Promise<void>;
-  createColumn: (data: { name: string; color?: string }) => Promise<PipelineColumn | null>;
+  createColumn: (data: { name: string; color?: string; blockKey: string }) => Promise<PipelineColumn | null>;
   updateColumn: (id: string, data: Partial<PipelineColumn>) => Promise<void>;
   deleteColumn: (id: string) => Promise<boolean>;
   reorderColumns: (orderedIds: string[]) => Promise<void>;
@@ -109,7 +109,7 @@ export function PipelineProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const createColumn = useCallback(async (data: { name: string; color?: string }): Promise<PipelineColumn | null> => {
+  const createColumn = useCallback(async (data: { name: string; color?: string; blockKey: string }): Promise<PipelineColumn | null> => {
     try {
       const col = await apiCreatePipelineColumn(data);
       setColumns(prev => [...prev, col]);

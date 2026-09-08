@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   DndContext, closestCenter, PointerSensor, useSensor, useSensors,
   DragEndEvent,
@@ -8,9 +8,10 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { PipelineColumn } from '@/types/pipeline';
+import { PipelineColumn, PIPELINE_BLOCKS, BlockKey } from '@/types/pipeline';
 import { usePipeline } from '@/context/PipelineContext';
-import { Columns, Plus, Trash2, Eye, EyeOff, GripVertical, Check, X } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { Columns, Plus, Trash2, Eye, EyeOff, GripVertical, Check, X, Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const COLORS = [
@@ -44,13 +45,16 @@ function ColorPicker({ value, onChange }: { value: string; onChange: (c: string)
   );
 }
 
-function ColumnRow({ column }: { column: PipelineColumn }) {
+// Colunas padrão do sistema (isDefault) nunca podem ser renomeadas/excluídas/movidas de bloco.
+// Colunas de usuário só podem ser editadas/excluídas por quem criou (ou por um admin).
+function ColumnRow({ column, canReorder, canEdit }: { column: PipelineColumn; canReorder: boolean; canEdit: boolean }) {
   const { updateColumn, deleteColumn, cards } = usePipeline();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(column.name);
   const [color, setColor] = useState(column.color);
   const [saving, setSaving] = useState(false);
 
+  const locked = column.isDefault;
   const cardCount = cards.filter(c => c.columnId === column.id).length;
 
   const {
@@ -60,7 +64,7 @@ function ColumnRow({ column }: { column: PipelineColumn }) {
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: column.id });
+  } = useSortable({ id: column.id, disabled: !canReorder });
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -133,23 +137,38 @@ function ColumnRow({ column }: { column: PipelineColumn }) {
         </div>
       ) : (
         <div className="flex items-center gap-2 px-3 py-2.5">
-          <button
-            type="button"
-            {...attributes}
-            {...listeners}
-            className="cursor-grab active:cursor-grabbing touch-none text-muted-foreground/50 hover:text-muted-foreground transition-colors shrink-0"
-            title="Arrastar para reordenar"
-          >
-            <GripVertical className="w-3.5 h-3.5" />
-          </button>
+          {canReorder ? (
+            <button
+              type="button"
+              {...attributes}
+              {...listeners}
+              className="cursor-grab active:cursor-grabbing touch-none text-muted-foreground/50 hover:text-muted-foreground transition-colors shrink-0"
+              title="Arrastar para reordenar"
+            >
+              <GripVertical className="w-3.5 h-3.5" />
+            </button>
+          ) : (
+            <span className="w-3.5 h-3.5 shrink-0" />
+          )}
           <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: column.color }} />
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            className="flex-1 text-sm text-left text-foreground hover:text-primary transition-colors truncate"
-          >
-            {column.name}
-          </button>
+          {canEdit ? (
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="flex-1 text-sm text-left text-foreground hover:text-primary transition-colors truncate"
+            >
+              {column.name}
+            </button>
+          ) : (
+            <span className="flex-1 text-sm text-left text-foreground truncate">
+              {column.name}
+            </span>
+          )}
+          {locked && (
+            <span title="Coluna padrão do sistema" className="shrink-0">
+              <Lock className="w-3 h-3 text-muted-foreground/50" />
+            </span>
+          )}
           <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full shrink-0">
             {cardCount}
           </span>
@@ -164,22 +183,24 @@ function ColumnRow({ column }: { column: PipelineColumn }) {
               : <Eye className="w-3.5 h-3.5" />
             }
           </button>
-          <button
-            type="button"
-            onClick={handleDelete}
-            disabled={cardCount > 0}
-            title={cardCount > 0 ? 'Mova os cards antes de excluir' : 'Excluir coluna'}
-            className="text-muted-foreground hover:text-rose-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={cardCount > 0}
+              title={cardCount > 0 ? 'Mova os cards antes de excluir' : 'Excluir coluna'}
+              className="text-muted-foreground hover:text-rose-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       )}
     </div>
   );
 }
 
-function NewColumnForm({ onDone }: { onDone: () => void }) {
+function NewColumnForm({ blockKey, onDone }: { blockKey: BlockKey; onDone: () => void }) {
   const { createColumn } = usePipeline();
   const [name, setName] = useState('');
   const [color, setColor] = useState(COLORS[0]);
@@ -188,7 +209,7 @@ function NewColumnForm({ onDone }: { onDone: () => void }) {
   const handleSave = async () => {
     if (!name.trim()) return;
     setSaving(true);
-    const col = await createColumn({ name: name.trim(), color });
+    const col = await createColumn({ name: name.trim(), color, blockKey });
     setSaving(false);
     if (col) {
       setName('');
@@ -233,22 +254,82 @@ function NewColumnForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-export function ColumnManagerModal({ open, onOpenChange }: Props) {
-  const { columns, reorderColumns } = usePipeline();
-  const [showNewForm, setShowNewForm] = useState(false);
-
-  const sensors = useSensors(useSensor(PointerSensor, {
-    activationConstraint: { distance: 5 },
-  }));
+function BlockSection({
+  block, columns, canReorder, canEditColumn, newFormOpen, onToggleNewForm,
+}: {
+  block: { key: BlockKey; name: string };
+  columns: PipelineColumn[];
+  canReorder: boolean;
+  canEditColumn: (col: PipelineColumn) => boolean;
+  newFormOpen: boolean;
+  onToggleNewForm: (open: boolean) => void;
+}) {
+  const { reorderColumns } = usePipeline();
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
     const oldIndex = columns.findIndex(c => c.id === active.id);
     const newIndex = columns.findIndex(c => c.id === over.id);
+    if (oldIndex === -1 || newIndex === -1) return;
     const reordered = arrayMove(columns, oldIndex, newIndex);
     reorderColumns(reordered.map(c => c.id));
   };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between px-1">
+        <p className="text-[11px] font-bold uppercase tracking-wide text-white">
+          {block.name}
+        </p>
+        <button
+          type="button"
+          onClick={() => onToggleNewForm(!newFormOpen)}
+          className="text-muted-foreground hover:text-foreground transition-colors"
+          title={`Nova coluna em ${block.name}`}
+        >
+          <Plus className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <SortableContext items={columns.map(c => c.id)} strategy={verticalListSortingStrategy}>
+          <div className="space-y-2">
+            {columns.map(col => (
+              <ColumnRow key={col.id} column={col} canReorder={canReorder} canEdit={canEditColumn(col)} />
+            ))}
+          </div>
+        </SortableContext>
+      </DndContext>
+
+      {newFormOpen && (
+        <NewColumnForm blockKey={block.key} onDone={() => onToggleNewForm(false)} />
+      )}
+    </div>
+  );
+}
+
+export function ColumnManagerModal({ open, onOpenChange }: Props) {
+  const { columns } = usePipeline();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const [newFormBlock, setNewFormBlock] = useState<BlockKey | null>(null);
+
+  // Colunas já vêm ordenadas por position; filtrar por bloco preserva essa ordem dentro do grupo.
+  const blocks = useMemo(
+    () => PIPELINE_BLOCKS.map(block => ({
+      ...block,
+      cols: columns.filter(c => c.blockKey === block.key),
+    })),
+    [columns]
+  );
+
+  // Reordenar mistura posições de colunas de vários donos — restrito a admin para evitar
+  // que um usuário desloque colunas que não pode editar.
+  const canReorder = isAdmin;
+  const canEditColumn = (col: PipelineColumn) =>
+    !col.isDefault && (isAdmin || col.createdBy === user?.id);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -259,35 +340,23 @@ export function ColumnManagerModal({ open, onOpenChange }: Props) {
             Gerenciar Colunas
           </DialogTitle>
           <p className="text-xs text-muted-foreground">
-            Arraste <GripVertical className="inline w-3 h-3" /> para reordenar. Clique no nome para editar.
+            Os 5 blocos e as colunas padrão (<Lock className="inline w-3 h-3" />) são fixos.
+            Crie suas próprias colunas em qualquer bloco com <Plus className="inline w-3 h-3" />.
           </p>
         </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-2">
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-            <SortableContext items={columns.map(c => c.id)} strategy={verticalListSortingStrategy}>
-              {columns.map(col => (
-                <ColumnRow key={col.id} column={col} />
-              ))}
-            </SortableContext>
-          </DndContext>
-
-          {showNewForm && (
-            <NewColumnForm onDone={() => setShowNewForm(false)} />
-          )}
-        </div>
-
-        <div className="px-5 py-4 border-t border-border shrink-0">
-          {!showNewForm && (
-            <button
-              type="button"
-              onClick={() => setShowNewForm(true)}
-              className="w-full flex items-center justify-center gap-1.5 h-9 rounded-md border border-dashed border-border text-xs text-muted-foreground hover:text-foreground hover:border-foreground/40 transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Nova coluna
-            </button>
-          )}
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+          {blocks.map(block => (
+            <BlockSection
+              key={block.key}
+              block={block}
+              columns={block.cols}
+              canReorder={canReorder}
+              canEditColumn={canEditColumn}
+              newFormOpen={newFormBlock === block.key}
+              onToggleNewForm={openState => setNewFormBlock(openState ? block.key : null)}
+            />
+          ))}
         </div>
       </DialogContent>
     </Dialog>
