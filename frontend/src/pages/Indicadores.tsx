@@ -14,8 +14,9 @@ import { apiGetCustomIndicators, apiUpdateCustomIndicator, apiDeleteCustomIndica
 import { CustomIndicator, IndicatorFilters, EMPTY_FILTERS } from '@/types/customIndicator';
 import {
   calculateCustomIndicatorSeries, calculateCustomIndicatorMatrix, calculateCustomIndicatorBubble,
-  calculateCustomIndicatorParallel, resolveIndicatorValue,
-  SeriesPoint, MatrixData, BubbleData, ParallelData,
+  calculateCustomIndicatorParallel, calculateCustomIndicatorSlope, calculateCustomIndicatorBoxPlot,
+  resolveIndicatorValue,
+  SeriesPoint, MatrixData, BubbleData, ParallelData, SlopeData, BoxPlotData,
 } from '@/lib/custom-indicator-engine';
 import { IndicatorBuilderModal } from '@/components/indicadores/IndicatorBuilderModal';
 import { IndicatorFiltersBar } from '@/components/indicadores/IndicatorFiltersBar';
@@ -141,6 +142,26 @@ export default function Indicadores() {
     return map;
   }, [visibleIndicators, filters, cards, columns, estimates]);
 
+  // Slope — só pros indicadores tipo Gráfico com os 2 pontos (Ponto A/Ponto B) setados.
+  const slopeData = useMemo(() => {
+    const map = new Map<string, SlopeData>();
+    visibleIndicators.forEach(ind => {
+      if (ind.config.visualization !== 'chart' || ind.config.chartType !== 'slope') return;
+      map.set(ind.id, calculateCustomIndicatorSlope(ind.config, filters, { cards, columns, estimates }));
+    });
+    return map;
+  }, [visibleIndicators, filters, cards, columns, estimates]);
+
+  // Box plot — só pros indicadores tipo Gráfico com o Campo setado.
+  const boxPlotData = useMemo(() => {
+    const map = new Map<string, BoxPlotData>();
+    visibleIndicators.forEach(ind => {
+      if (ind.config.visualization !== 'chart' || ind.config.chartType !== 'boxplot') return;
+      map.set(ind.id, calculateCustomIndicatorBoxPlot(ind.config, filters, { cards, columns, estimates }));
+    });
+    return map;
+  }, [visibleIndicators, filters, cards, columns, estimates]);
+
   const handleDelete = async (indicator: CustomIndicator) => {
     if (!confirm(`Excluir o indicador "${indicator.name}"?`)) return;
     try {
@@ -234,6 +255,8 @@ export default function Indicadores() {
                     matrixData={matrixData.get(indicator.id)}
                     bubbleData={bubbleData.get(indicator.id)}
                     parallelData={parallelData.get(indicator.id)}
+                    slopeData={slopeData.get(indicator.id)}
+                    boxPlotData={boxPlotData.get(indicator.id)}
                     groupLabel={groupLabels.get(indicator.id)}
                     canManage={canManage(indicator)}
                     onEdit={() => openModal(indicator)}

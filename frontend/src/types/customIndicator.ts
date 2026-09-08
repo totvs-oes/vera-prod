@@ -12,7 +12,7 @@ export type IndicatorVisualization = 'number' | 'chart';
 export type GroupByDimension =
   | 'block' | 'stage' | 'temperature' | 'priority' | 'technology'
   | 'segment' | 'responsible' | 'month';
-export type ChartType = 'bar' | 'pie' | 'line' | 'treemap' | 'bubble' | 'parallel';
+export type ChartType = 'bar' | 'pie' | 'line' | 'treemap' | 'bubble' | 'parallel' | 'slope' | 'boxplot';
 // Só vale pra fonte "Estimativas financeiras" (campo `ativo` da tabela estimates) — cards do
 // Pipeline não têm esse conceito. Padrão "ativas" preserva o comportamento de sempre.
 export type AtivoFilter = 'ativas' | 'inativas' | 'todas';
@@ -61,6 +61,10 @@ export interface CustomIndicatorConfig {
   // Só vale quando chartType === 'parallel': 3 a 6 campos, cada um vira um eixo; cada grupo de
   // `groupBy` vira uma linha cruzando os eixos, com o valor agregado (mesma `aggregation`).
   parallelFields: IndicatorField[];
+  // Só vale quando chartType === 'slope': 2 campos (Ponto A/Ponto B); cada grupo de `groupBy`
+  // vira uma linha ligando os dois valores, colorida por subiu/caiu.
+  slopeFieldA: IndicatorField | null;
+  slopeFieldB: IndicatorField | null;
 }
 
 export const GROUP_BY_LABELS: Record<GroupByDimension, string> = {
@@ -81,6 +85,8 @@ export const CHART_TYPE_LABELS: Record<ChartType, string> = {
   treemap: 'Treemap',
   bubble: 'Bolha',
   parallel: 'Coordenadas paralelas',
+  slope: 'Slope (inclinação)',
+  boxplot: 'Box plot',
 };
 
 export const CHART_TYPE_HINTS: Record<ChartType, string> = {
@@ -90,6 +96,8 @@ export const CHART_TYPE_HINTS: Record<ChartType, string> = {
   treemap: 'Proporção do total, em blocos de área',
   bubble: 'Compara 3 métricas ao mesmo tempo (X, Y e tamanho), uma bolha por grupo',
   parallel: 'Compara várias métricas por grupo, uma linha cruzando os eixos',
+  slope: 'Compara dois valores por grupo — mostra quem subiu e quem caiu',
+  boxplot: 'Mostra a distribuição do campo por grupo (mínimo, quartis, mediana, máximo)',
 };
 
 // Paleta categórica pros gráficos (pizza/treemap) — mesmas variáveis usadas nos outros
@@ -134,6 +142,8 @@ export const EMPTY_CONFIG: CustomIndicatorConfig = {
   bubbleYField: null,
   bubbleSizeField: null,
   parallelFields: [],
+  slopeFieldA: null,
+  slopeFieldB: null,
 };
 
 // Mesma ordem das colunas de detalhe do Painel Executivo (ClientAnalysis.tsx,

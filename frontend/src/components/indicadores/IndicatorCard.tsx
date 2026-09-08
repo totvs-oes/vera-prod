@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { CustomIndicator, COLOR_CLASSES, ColorOption, formatIndicatorValue } from '@/types/customIndicator';
 import { INDICATOR_ICONS } from '@/lib/custom-indicator-icons';
 import { IndicatorChart } from './IndicatorChart';
-import { SeriesPoint, MatrixData, BubbleData, ParallelData } from '@/lib/custom-indicator-engine';
+import { SeriesPoint, MatrixData, BubbleData, ParallelData, SlopeData, BoxPlotData } from '@/lib/custom-indicator-engine';
 
 interface Props {
   indicator: CustomIndicator;
@@ -14,13 +14,18 @@ interface Props {
   matrixData?: MatrixData;
   bubbleData?: BubbleData;
   parallelData?: ParallelData;
+  slopeData?: SlopeData;
+  boxPlotData?: BoxPlotData;
   groupLabel?: string;
   canManage: boolean;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-export function IndicatorCard({ indicator, value, points, matrixData, bubbleData, parallelData, groupLabel, canManage, onEdit, onDelete }: Props) {
+export function IndicatorCard({
+  indicator, value, points, matrixData, bubbleData, parallelData, slopeData, boxPlotData,
+  groupLabel, canManage, onEdit, onDelete,
+}: Props) {
   // Só quem pode gerenciar o indicador (dono ou admin) pode arrastar — um compartilhado por
   // outra pessoa não pode ter a posição alterada por você (o backend rejeitaria com 403).
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -103,6 +108,11 @@ export function IndicatorCard({ indicator, value, points, matrixData, bubbleData
           bubbleYField={indicator.config.bubbleYField}
           bubbleSizeField={indicator.config.bubbleSizeField}
           parallelData={parallelData}
+          slopeData={slopeData}
+          slopeFieldA={indicator.config.slopeFieldA}
+          slopeFieldB={indicator.config.slopeFieldB}
+          boxPlotData={boxPlotData}
+          field={indicator.config.field}
           aggregation={indicator.config.aggregation}
           valueFormatter={v => formatIndicatorValue(indicator.config.aggregation, indicator.config.field, v)}
         />
