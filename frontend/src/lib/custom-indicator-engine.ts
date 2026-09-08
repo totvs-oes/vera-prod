@@ -1,6 +1,6 @@
 import { PipelineCard, PipelineColumn } from '@/types/pipeline';
 import {
-  CustomIndicatorConfig, IndicatorFilters, IndicatorField, GroupByDimension,
+  CustomIndicatorConfig, IndicatorFilters, IndicatorField, GroupByDimension, AtivoFilter,
   BLOCK_LABELS, TEMPERATURE_LABELS, PRIORITY_LABELS, IndicatorTemperature, EMPTY_FILTERS,
 } from '@/types/customIndicator';
 import { makeCardBlockKeyResolver, makeCardColumnNameResolver } from './pipeline-blocks';
@@ -35,8 +35,26 @@ function cardMatchesFilters(
   return true;
 }
 
+// Filtro "Ativo/Inativo" — só se aplica a linhas de `estimates` (campo `ativo` da tabela),
+// não a cards do Pipeline. "todas" não restringe; senão, tem que bater com o estado pedido.
+function rowMatchesAtivo(row: any, filter: AtivoFilter): boolean {
+  if (filter === 'todas') return true;
+  const isAtiva = row.ativo !== false;
+  return filter === 'ativas' ? isAtiva : !isAtiva;
+}
+
+// Horas/Hrs Sustentação podem vir como texto da calculadora (ex.: "Baixa viabilidade") quando
+// o processo não é viável de automatizar — nesse caso não dá pra somar/tirar média, conta como 0.
+function numericOrZero(value: number | string): number {
+  return typeof value === 'string' ? 0 : value;
+}
+
 function fieldValue(row: any, field: IndicatorField | null): number {
   switch (field) {
+    case 'horas':
+      return numericOrZero(enrichEstimateRow(row).propostaHoras);
+    case 'horasSustentacao':
+      return numericOrZero(enrichEstimateRow(row).horasSustentacao);
     case 'investimentoAnual':
       return enrichEstimateRow(row).investimentoAnual;
     case 'retornoAnual':
@@ -45,6 +63,9 @@ function fieldValue(row: any, field: IndicatorField | null): number {
       return enrichEstimateRow(row).roi;
     case 'payback':
       return enrichEstimateRow(row).payback;
+    case 'breakEven':
+      // Mesma fórmula do ClientAnalysis.tsx (breakEvenDefault): benefício anual ÷ 12.
+      return enrichEstimateRow(row).retornoAnual / 12;
     case 'fteAsIs':
       return enrichEstimateRow(row).fteAsIs;
     case 'fteToBe':
@@ -53,6 +74,8 @@ function fieldValue(row: any, field: IndicatorField | null): number {
       const e = enrichEstimateRow(row);
       return e.fteAsIs - e.fteToBe;
     }
+    case 'custoRetrabalho':
+      return enrichEstimateRow(row).custoRetrabalho;
     case 'custoImplantacao':
       return Number(row.custo_implantacao ?? 0);
     case 'custoTotalMensal':
@@ -103,9 +126,13 @@ function resolveMatches(
     }
   });
 
-  const activeRows = input.estimates.filter(r => r.ativo !== false);
+  // "Ativo/Inativo" também é E lógico entre página e indicador — mesmo padrão dos outros
+  // filtros. Sem nenhum dos dois setado, cai pro padrão histórico: só estimativas ativas.
+  const pageAtivo = pageFilters.ativo ?? 'ativas';
+  const indicatorAtivo = indicatorFilters.ativo ?? 'ativas';
+  const estimateRowsInScope = input.estimates.filter(r => rowMatchesAtivo(r, pageAtivo) && rowMatchesAtivo(r, indicatorAtivo));
   const matched: { row: any; card: PipelineCard }[] = [];
-  activeRows.forEach(row => {
+  estimateRowsInScope.forEach(row => {
     const clientId = row.client_id != null ? String(row.client_id) : null;
     if (!clientId) return;
     const card = latestCardByClientId.get(clientId);
@@ -113,7 +140,7 @@ function resolveMatches(
     if (!passesFilters(card)) return;
     matched.push({ row, card });
   });
-  return { kind: 'estimates', matched, universe: activeRows.length, universeRows: activeRows };
+  return { kind: 'estimates', matched, universe: estimateRowsInScope.length, universeRows: estimateRowsInScope };
 }
 
 // Aplica a agregação escolhida (contagem/soma/média/percentual) sobre um conjunto já

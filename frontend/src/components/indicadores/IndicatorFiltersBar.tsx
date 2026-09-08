@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { MultiSelectFilter } from '@/components/dashboard/MultiSelectFilter';
 import { DateRangeFilter } from '@/components/dashboard/DateRangeFilter';
+import { AtivoFilterSelect } from './AtivoFilterSelect';
 import { PIPELINE_BLOCKS, BlockKey } from '@/types/pipeline';
 import { IndicatorFilters, IndicatorTemperature, EMPTY_FILTERS, TEMPERATURE_LABELS } from '@/types/customIndicator';
 
@@ -16,11 +17,11 @@ interface Props {
 export function IndicatorFiltersBar({ filters, onChange, segments }: Props) {
   const hasActiveFilters =
     filters.blocks.length > 0 || filters.temperature.length > 0 || filters.segments.length > 0 ||
-    filters.dateFrom !== null || filters.dateTo !== null;
+    filters.dateFrom !== null || filters.dateTo !== null || filters.ativo !== 'ativas';
 
   return (
     <div className="glass-card p-4">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <MultiSelectFilter
           label="Bloco"
           options={PIPELINE_BLOCKS.map(b => ({ value: b.key, label: b.name }))}
@@ -51,6 +52,7 @@ export function IndicatorFiltersBar({ filters, onChange, segments }: Props) {
             dateTo: to ? to.toISOString() : null,
           })}
         />
+        <AtivoFilterSelect value={filters.ativo} onChange={ativo => onChange({ ...filters, ativo })} />
       </div>
       {hasActiveFilters && (
         <button
