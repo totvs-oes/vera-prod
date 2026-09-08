@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { usePipeline } from '@/context/PipelineContext';
 import { useAuth } from '@/context/AuthContext';
-import { PipelineCard } from '@/types/pipeline';
+import { PipelineCard, BlockKey } from '@/types/pipeline';
 import { apiGetEstimates, apiGetPipelineMovedHistory, MovedHistoryEntry } from '@/lib/api';
 import { aggregateClientEstimates } from '@/lib/estimate-metrics';
 
@@ -54,9 +54,10 @@ export interface DashboardIndicators {
   taxaConversao: number;
 }
 
-const INACTIVE_COLUMNS = ['CANCELADO', 'FINALIZADO'];
-const isInactiveName = (name: string) => INACTIVE_COLUMNS.includes((name ?? '').toUpperCase());
-const isFinishedName = (name: string) => (name ?? '').toUpperCase() === 'FINALIZADO';
+// Blocos "ativos" do funil (etapa ainda em andamento, sem contar Cancelado/Finalizado).
+const ACTIVE_BLOCKS: BlockKey[] = ['qualificacao', 'documentacao', 'proposta'];
+// Blocos considerados na Taxa de Conversão — exclui "Qualificação", que ainda não é negócio em curso.
+const FUNNEL_BLOCKS: BlockKey[] = ['documentacao', 'proposta', 'cancelado', 'finalizado'];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function avg(items: number[]): number {
@@ -99,13 +100,22 @@ export function useDashboardIndicators(filters: DashboardFilters): DashboardIndi
     [columnNameById]
   );
 
+  const columnBlockKeyById = useMemo(
+    () => new Map(columns.map(c => [c.id, c.blockKey])),
+    [columns]
+  );
+  const cardBlockKey = useMemo(
+    () => (card: PipelineCard) => columnBlockKeyById.get(card.columnId),
+    [columnBlockKeyById]
+  );
+
   const activeCards = useMemo(
-    () => cards.filter(c => !isInactiveName(cardColumnName(c))),
-    [cards, cardColumnName]
+    () => cards.filter(c => ACTIVE_BLOCKS.includes(cardBlockKey(c) as BlockKey)),
+    [cards, cardBlockKey]
   );
   const finishedCards = useMemo(
-    () => cards.filter(c => isFinishedName(cardColumnName(c))),
-    [cards, cardColumnName]
+    () => cards.filter(c => cardBlockKey(c) === 'finalizado'),
+    [cards, cardBlockKey]
   );
 
   const matchesFilters = useMemo(() => {
@@ -125,6 +135,13 @@ export function useDashboardIndicators(filters: DashboardFilters): DashboardIndi
 
   const filteredActiveCards = useMemo(() => activeCards.filter(matchesFilters), [activeCards, matchesFilters]);
   const filteredFinishedCards = useMemo(() => finishedCards.filter(matchesFilters), [finishedCards, matchesFilters]);
+  // Todos os cards (qualquer bloco, incluindo Cancelado) que passam nos filtros — usado na Taxa de Conversão.
+  const filteredAllCards = useMemo(() => cards.filter(matchesFilters), [cards, matchesFilters]);
+  // Só o bloco "Proposta": base dos indicadores financeiros "potenciais" e de Fechamentos Previstos.
+  const propostaIds = useMemo(
+    () => new Set(filteredActiveCards.filter(c => cardBlockKey(c) === 'proposta').map(c => c.id)),
+    [filteredActiveCards, cardBlockKey]
+  );
 
   const filterOptions = useMemo<FilterOptions>(() => {
     const clientMap = new Map<string, string>();
@@ -149,14 +166,21 @@ export function useDashboardIndicators(filters: DashboardFilters): DashboardIndi
   const fechamentosPrevistos = useMemo(() => {
     const now = new Date();
     return filteredActiveCards.filter(c => {
+      if (!propostaIds.has(c.id)) return false;
       if (!c.probableSaleDate) return false;
       const d = new Date(c.probableSaleDate.slice(0, 10) + 'T00:00:00');
       return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
     }).length;
-  }, [filteredActiveCards]);
+  }, [filteredActiveCards, propostaIds]);
 
-  const taxaConversao = filteredActiveCards.length > 0
-    ? (filteredFinishedCards.length / filteredActiveCards.length) * 100
+  // Taxa de Conversão: Finalizado ÷ (Documentação + Proposta + Cancelado + Finalizado).
+  // Qualificação fica de fora — ainda não é um negócio em curso.
+  const funnelCards = useMemo(
+    () => filteredAllCards.filter(c => FUNNEL_BLOCKS.includes(cardBlockKey(c) as BlockKey)),
+    [filteredAllCards, cardBlockKey]
+  );
+  const taxaConversao = funnelCards.length > 0
+    ? (funnelCards.filter(c => cardBlockKey(c) === 'finalizado').length / funnelCards.length) * 100
     : 0;
 
   // ── indicadores 03-07, 10 (nível de cliente agregado, via `estimates`) ────
@@ -173,12 +197,11 @@ export function useDashboardIndicators(filters: DashboardFilters): DashboardIndi
   }, [cards]);
 
   const financial = useMemo(() => {
-    const activeIds = new Set(filteredActiveCards.map(c => c.id));
     const finishedIds = new Set(filteredFinishedCards.map(c => c.id));
 
     const byClient = new Map<string, any[]>();
     estimates.forEach(row => {
-      if (row.ativo === false) return; // estimativa desativada: fora dos indicadores 
+      if (row.ativo === false) return; // estimativa desativada: fora dos indicadores
       const clientId = row.client_id != null ? String(row.client_id) : null;
       if (!clientId) return;
       if (!byClient.has(clientId)) byClient.set(clientId, []);
@@ -192,7 +215,7 @@ export function useDashboardIndicators(filters: DashboardFilters): DashboardIndi
     byClient.forEach((rows, clientId) => {
       const latestCard = latestCardByClientId.get(clientId);
       if (!latestCard) return; // sem card de pipeline correspondente: status desconhecido, exclui
-      const isActiveMatch = activeIds.has(latestCard.id);
+      const isActiveMatch = propostaIds.has(latestCard.id);
       const isFinishedMatch = finishedIds.has(latestCard.id);
       if (!isActiveMatch && !isFinishedMatch) return;
       const agg = aggregateClientEstimates(rows);
@@ -206,8 +229,8 @@ export function useDashboardIndicators(filters: DashboardFilters): DashboardIndi
     const mrrPotencial = potencial.reduce((s, a) => s + a.recorrenteComMargemSum, 0);
     const mrrRealizado = realizado.reduce((s, a) => s + a.recorrenteComMargemSum, 0);
 
-    // Recorrente Médio por Cliente: MRR Potencial / total de estimativas em etapa ativa
-    // (não CANCELADO/FINALIZADO) e que passam nos filtros da tela, com valor > 0.
+    // Recorrente Médio por Cliente: MRR Potencial / total de estimativas no bloco "Proposta"
+    // que passam nos filtros da tela, com valor > 0.
     const recorrenteMedio = estimatesComValorPotencial > 0 ? mrrPotencial / estimatesComValorPotencial : 0;
     const roiMedio = avg(potencial.map(a => a.roiAvg));
     const retornoAnualMedio = avg(potencial.map(a => a.retornoAnualSum));
@@ -224,7 +247,18 @@ export function useDashboardIndicators(filters: DashboardFilters): DashboardIndi
     };
 
     return { mrrPotencial, mrrRealizado, recorrenteMedio, roiMedio, retornoAnualMedio, paybackMedio, fteLiberadoPotencial, fteLiberadoRealizado };
-  }, [estimates, filteredActiveCards, filteredFinishedCards, latestCardByClientId]);
+  }, [estimates, propostaIds, filteredFinishedCards, latestCardByClientId]);
+
+  // Histórico guarda o NOME da coluna na época do evento, não o id — para saber se uma
+  // etapa histórica era ativa, usamos o bloco atual da coluna com aquele nome.
+  const blockKeyByColumnName = useMemo(
+    () => new Map(columns.map(c => [c.name, c.blockKey])),
+    [columns]
+  );
+  const isInactiveStageName = (name: string) => {
+    const blockKey = blockKeyByColumnName.get(name);
+    return blockKey === 'cancelado' || blockKey === 'finalizado';
+  };
 
   // ── indicador 09: aging médio por etapa ────────────────────────────────────
   const aging = useMemo<AgingStage[]>(() => {
@@ -238,7 +272,7 @@ export function useDashboardIndicators(filters: DashboardFilters): DashboardIndi
 
     const durationsByStage = new Map<string, number[]>();
     const pushSegment = (stage: string, start: Date, end: Date) => {
-      if (!stage || isInactiveName(stage)) return;
+      if (!stage || isInactiveStageName(stage)) return;
       const days = (end.getTime() - start.getTime()) / DAY_MS;
       if (days < 0) return;
       if (!durationsByStage.has(stage)) durationsByStage.set(stage, []);
@@ -263,13 +297,13 @@ export function useDashboardIndicators(filters: DashboardFilters): DashboardIndi
 
     return [...columns]
       .sort((a, b) => a.position - b.position)
-      .filter(col => !isInactiveName(col.name))
+      .filter(col => col.blockKey !== 'cancelado' && col.blockKey !== 'finalizado')
       .map(col => ({
         name: col.name,
         avgDays: Math.round(avg(durationsByStage.get(col.name) ?? []) * 10) / 10,
         color: col.color || 'hsl(var(--primary))',
       }));
-  }, [filteredActiveCards, movedHistory, columns, cardColumnName]);
+  }, [filteredActiveCards, movedHistory, columns, cardColumnName, blockKeyByColumnName]);
 
   return {
     loading: pipelineLoading || historyLoading || (canViewFinancial && financialLoading),

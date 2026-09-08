@@ -1,5 +1,6 @@
-import { LucideIcon } from 'lucide-react';
+import { LucideIcon, Info } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 
 export function formatBRL(n: number): string {
@@ -36,17 +37,41 @@ function IconBadge({ icon: Icon, color, bg }: IconBadgeProps) {
   );
 }
 
+export function InfoPopover({ text }: { text: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          onClick={e => e.stopPropagation()}
+          className="text-muted-foreground/60 hover:text-foreground transition-colors -m-1 p-1 rounded"
+          aria-label="Sobre este indicador"
+        >
+          <Info className="w-3.5 h-3.5" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-64 p-3 text-xs text-foreground leading-relaxed" align="start">
+        {text}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 interface KpiCardProps extends IconBadgeProps {
   title: string;
   value: string;
   loading?: boolean;
   className?: string;
+  description?: string;
 }
 
-export function KpiCard({ icon, color, bg, title, value, loading, className }: KpiCardProps) {
+export function KpiCard({ icon, color, bg, title, value, loading, className, description }: KpiCardProps) {
   return (
     <div className={cn('glass-card p-4 space-y-3', className)}>
-      <IconBadge icon={icon} color={color} bg={bg} />
+      <div className="flex items-start justify-between">
+        <IconBadge icon={icon} color={color} bg={bg} />
+        {description && <InfoPopover text={description} />}
+      </div>
       <div>
         <p className="text-xl font-bold text-foreground leading-none">{loading ? '—' : value}</p>
         <p className="text-[11px] text-muted-foreground mt-1.5 leading-snug">{title}</p>
@@ -60,14 +85,16 @@ interface SplitKpiCardProps extends IconBadgeProps {
   left: { label: string; value: string };
   right: { label: string; value: string };
   loading?: boolean;
+  description?: string;
 }
 
-export function SplitKpiCard({ icon, color, bg, title, left, right, loading }: SplitKpiCardProps) {
+export function SplitKpiCard({ icon, color, bg, title, left, right, loading, description }: SplitKpiCardProps) {
   return (
     <div className="glass-card p-4 space-y-3">
       <div className="flex items-center gap-2">
         <IconBadge icon={icon} color={color} bg={bg} />
         <p className="text-[11px] text-muted-foreground leading-snug">{title}</p>
+        {description && <InfoPopover text={description} />}
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
@@ -88,14 +115,16 @@ interface ComparativeKpiCardProps extends IconBadgeProps {
   left: { label: string; sum: string; avg: string };
   right: { label: string; sum: string; avg: string };
   loading?: boolean;
+  description?: string;
 }
 
-export function ComparativeKpiCard({ icon, color, bg, title, left, right, loading }: ComparativeKpiCardProps) {
+export function ComparativeKpiCard({ icon, color, bg, title, left, right, loading, description }: ComparativeKpiCardProps) {
   return (
     <div className="glass-card p-4 space-y-3">
       <div className="flex items-center gap-2">
         <IconBadge icon={icon} color={color} bg={bg} />
         <p className="text-[11px] text-muted-foreground leading-snug">{title}</p>
+        {description && <InfoPopover text={description} />}
       </div>
       <div className="grid grid-cols-2 gap-3">
         {[left, right].map((block, i) => (
@@ -114,12 +143,16 @@ interface ConversionKpiCardProps extends IconBadgeProps {
   title: string;
   percent: number;
   loading?: boolean;
+  description?: string;
 }
 
-export function ConversionKpiCard({ icon, color, bg, title, percent, loading }: ConversionKpiCardProps) {
+export function ConversionKpiCard({ icon, color, bg, title, percent, loading, description }: ConversionKpiCardProps) {
   return (
     <div className="glass-card p-4 space-y-3">
-      <IconBadge icon={icon} color={color} bg={bg} />
+      <div className="flex items-start justify-between">
+        <IconBadge icon={icon} color={color} bg={bg} />
+        {description && <InfoPopover text={description} />}
+      </div>
       <div>
         <p className="text-xl font-bold text-foreground leading-none">{loading ? '—' : formatPct(percent)}</p>
         <p className="text-[11px] text-muted-foreground mt-1.5 leading-snug">{title}</p>

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { AgingStage } from '@/hooks/useDashboardIndicators';
+import { InfoPopover } from '@/components/dashboard/KpiCard';
 
 interface Props {
   data: AgingStage[];
@@ -27,7 +28,10 @@ export function AgingFunnelChart({ data, loading }: Props) {
 
   return (
     <div className="glass-card p-5">
-      <p className="text-xs font-semibold uppercase tracking-widest mb-4">Tempo Médio por Etapa do Funil (Dias)</p>
+      <div className="flex items-center gap-2 mb-4">
+        <p className="text-xs font-semibold uppercase tracking-widest">Tempo Médio por Etapa do Funil (Dias)</p>
+        <InfoPopover text="Tempo médio, em dias, que os clientes ativos ficam parados em cada etapa do funil — ajuda a enxergar gargalos, ou seja, etapas em que os negócios demoram demais para andar. Vem do histórico de movimentação dos cards entre as colunas do Pipeline." />
+      </div>
       {loading || data.length === 0 ? (
         <div className="flex items-center justify-center h-48 text-sm text-muted-foreground">
           {loading ? 'Carregando…' : 'Nenhum dado disponível'}
