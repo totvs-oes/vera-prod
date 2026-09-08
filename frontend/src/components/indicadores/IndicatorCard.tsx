@@ -1,6 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, Pencil, Trash2, Gauge } from 'lucide-react';
+import { GripVertical, Pencil, Trash2, Gauge, Lock, Users2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CustomIndicator, COLOR_CLASSES, ColorOption, formatIndicatorValue } from '@/types/customIndicator';
 import { INDICATOR_ICONS } from '@/lib/custom-indicator-icons';
@@ -18,7 +18,12 @@ interface Props {
 }
 
 export function IndicatorCard({ indicator, value, points, groupLabel, canManage, onEdit, onDelete }: Props) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: indicator.id });
+  // Só quem pode gerenciar o indicador (dono ou admin) pode arrastar — um compartilhado por
+  // outra pessoa não pode ter a posição alterada por você (o backend rejeitaria com 403).
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: indicator.id,
+    disabled: !canManage,
+  });
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -29,7 +34,7 @@ export function IndicatorCard({ indicator, value, points, groupLabel, canManage,
   const classes = COLOR_CLASSES[indicator.color as ColorOption] ?? COLOR_CLASSES.primary;
   const isChart = indicator.config.visualization === 'chart';
 
-  const dragHandle = (
+  const dragHandle = canManage ? (
     <button
       type="button"
       {...attributes}
@@ -39,6 +44,17 @@ export function IndicatorCard({ indicator, value, points, groupLabel, canManage,
     >
       <GripVertical className="w-3.5 h-3.5" />
     </button>
+  ) : (
+    <span className="w-3.5 h-3.5 shrink-0" />
+  );
+
+  const visibilityBadge = (
+    <span
+      className="text-muted-foreground/40 shrink-0"
+      title={indicator.shared ? 'Compartilhado — todo mundo vê' : 'Privado — só você vê'}
+    >
+      {indicator.shared ? <Users2 className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+    </span>
   );
 
   const controls = canManage && (
@@ -70,6 +86,7 @@ export function IndicatorCard({ indicator, value, points, groupLabel, canManage,
               <Icon className={cn('w-3.5 h-3.5', classes.color)} />
             </span>
             <p className="text-xs font-medium text-foreground">{indicator.name}</p>
+            {visibilityBadge}
           </div>
           {controls}
         </div>
@@ -90,6 +107,7 @@ export function IndicatorCard({ indicator, value, points, groupLabel, canManage,
           <span className={cn('inline-flex p-2 rounded-lg', classes.bg)}>
             <Icon className={cn('w-4 h-4', classes.color)} />
           </span>
+          {visibilityBadge}
         </div>
         {controls}
       </div>

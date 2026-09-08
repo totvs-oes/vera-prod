@@ -726,6 +726,7 @@ export interface CustomIndicatorPayload {
   icon: string;
   color: string;
   config: CustomIndicatorConfig;
+  shared?: boolean;
 }
 
 export async function apiCreateCustomIndicator(data: CustomIndicatorPayload): Promise<CustomIndicator> {

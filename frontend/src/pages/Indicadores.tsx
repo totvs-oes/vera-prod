@@ -120,8 +120,9 @@ export default function Indicadores() {
 
   const canManage = (indicator: CustomIndicator) => isAdmin || indicator.createdBy === user?.id;
 
-  // Arrastar reordena a lista visível pra todo mundo (ordem é global, não por usuário) — cada
-  // posição é persistida como o índice na nova ordem, igual ao reorderColumns do Pipeline.
+  // Arrastar reordena a lista visível na hora (inclusive indicadores compartilhados por outra
+  // pessoa, só pra você enxergar do seu jeito), mas só persiste posição no banco pros que você
+  // pode gerenciar — tentar salvar a posição de um indicador de outra pessoa dá 403 no backend.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -139,8 +140,12 @@ export default function Indicadores() {
       return [...reorderedFull, ...rest].sort((a, b) => a.position - b.position);
     });
 
-    Promise.all(orderedIds.map((id, idx) => apiUpdateCustomIndicator(id, { position: idx })))
-      .catch((err: any) => toast.error(err?.message ?? 'Erro ao reordenar indicadores'));
+    Promise.all(
+      reordered
+        .map((indicator, idx) => ({ indicator, idx }))
+        .filter(({ indicator }) => canManage(indicator))
+        .map(({ indicator, idx }) => apiUpdateCustomIndicator(indicator.id, { position: idx }))
+    ).catch((err: any) => toast.error(err?.message ?? 'Erro ao reordenar indicadores'));
   };
 
   const isLoading = loading || pipelineLoading;

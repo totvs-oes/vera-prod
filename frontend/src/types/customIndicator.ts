@@ -88,6 +88,9 @@ export interface CustomIndicator {
   color: string;
   config: CustomIndicatorConfig;
   position: number;
+  // Privado por padrão — só quem criou vê. Marcado como compartilhado, fica visível pra
+  // todo mundo que acessa a tela (mesma regra de antes, quando não existia esse filtro).
+  shared: boolean;
   createdBy: string | null;
   createdByName: string | null;
   createdAt: string;
