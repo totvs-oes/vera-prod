@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { apiGetEstimates } from '@/lib/api';
+import { apiGetEstimates, apiGetPipelineCards, apiGetPipelineColumns } from '@/lib/api';
 import { enrichEstimateRow } from '@/lib/estimate-metrics';
 
 // Rótulos amigáveis pros campos brutos da estimativa (tabela `estimates`), na ordem em que
@@ -139,9 +139,35 @@ function computeFields(row: any): Record<string, number | string> {
   }
 }
 
-function mapRow(row: any): Record<string, string | number> {
+// Resolve a etapa atual do Pipeline de cada cliente — pega o card mais recente (por
+// updatedAt) entre os que pertencem àquele client_id, e traduz o columnId pro nome da coluna.
+function buildEtapaAtualResolver(cards: any[], columns: any[]): (clientId: unknown) => string {
+  const columnNameById = new Map(columns.map((c: any) => [c.id, c.name]));
+  const latestCardByClientId = new Map<string, any>();
+  cards.forEach((c: any) => {
+    if (!c.clientId) return;
+    const key = String(c.clientId);
+    const current = latestCardByClientId.get(key);
+    if (!current || new Date(c.updatedAt).getTime() > new Date(current.updatedAt).getTime()) {
+      latestCardByClientId.set(key, c);
+    }
+  });
+  return (clientId: unknown) => {
+    if (clientId === null || clientId === undefined) return '';
+    const card = latestCardByClientId.get(String(clientId));
+    if (!card) return '';
+    return columnNameById.get(card.columnId) ?? '';
+  };
+}
+
+function mapRow(row: any, etapaAtual: string): Record<string, string | number> {
   const out: Record<string, string | number> = {};
+  out[FIELD_LABELS.id] = formatCell(row.id);
+  out[FIELD_LABELS.cliente] = formatCell(row.cliente);
+  out[FIELD_LABELS.client_id] = formatCell(row.client_id);
+  out['Etapa Atual do Pipeline'] = etapaAtual;
   Object.keys(FIELD_LABELS).forEach(key => {
+    if (key === 'id' || key === 'cliente' || key === 'client_id') return; // já colocados acima
     if (key in row) out[FIELD_LABELS[key]] = formatCell(row[key]);
   });
   // Campo do banco sem rótulo mapeado (ex.: coluna nova adicionada depois) — ainda assim
@@ -159,17 +185,22 @@ function mapRow(row: any): Record<string, string | number> {
 // Gera e baixa o CSV com todas as estimativas cadastradas, agrupadas por cliente (linhas
 // ordenadas por cliente, depois por nome da automação/agente).
 export async function downloadEstimatesByClientCSV(): Promise<void> {
-  const estimates = await apiGetEstimates();
+  const [estimates, cards, columns] = await Promise.all([
+    apiGetEstimates(),
+    apiGetPipelineCards(),
+    apiGetPipelineColumns(),
+  ]);
   if (estimates.length === 0) {
     throw new Error('Nenhuma estimativa cadastrada ainda.');
   }
+  const etapaAtualDoCliente = buildEtapaAtualResolver(cards, columns);
 
   const sorted = estimates.slice().sort((a, b) => {
     const c = (a.cliente ?? '').localeCompare(b.cliente ?? '', 'pt-BR');
     return c !== 0 ? c : (a.nome ?? '').localeCompare(b.nome ?? '', 'pt-BR');
   });
 
-  const rows = sorted.map(mapRow);
+  const rows = sorted.map(row => mapRow(row, etapaAtualDoCliente(row.client_id)));
 
   const ws = XLSX.utils.json_to_sheet(rows);
   const csv = XLSX.utils.sheet_to_csv(ws, { FS: ';' });
