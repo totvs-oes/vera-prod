@@ -65,6 +65,92 @@ export interface AIInputs {
   custoMedioRPA: number;
   custoImplantacao: number;
   comentarios: string;
+
+  // Análise Técnica (parecer técnico salvo junto da estimativa).
+  // Opcional porque construtores parciais de AIInputs (ex.: BusinessCaseContext) não a informam;
+  // DEFAULT_AI_INPUTS e o carregamento de estimativas salvas sempre preenchem.
+  analiseTecnica?: AnaliseTecnica;
+}
+
+// ==================== ANÁLISE TÉCNICA ====================
+
+export type Nota = 2 | 5 | 8;
+
+export interface ScorecardItem {
+  nota: Nota | null;
+  justificativa: string;
+}
+
+export interface AnaliseTecnica {
+  veredito: string;
+  justificativa: string;
+  sugestaoPoC: string;
+  escopo: string;
+  premissas: string;
+  restricoes: string;
+  dinamicaExecucao: string;
+  analisePassoAPasso: string;
+  scorecard: ScorecardItem[];
+  impedimentos: string;
+  riscos: string;
+}
+
+export const VEREDITO_OPTIONS = [
+  { value: "viavel", label: "Viável" },
+  { value: "viavel_ressalvas", label: "Viável com ressalvas" },
+  { value: "inviavel_temporario", label: "Inviável temporariamente" },
+  { value: "inviavel", label: "Inviável" },
+];
+
+// Rótulos fixos das 5 linhas do scorecard (ordem define o índice no array)
+export const SCORECARD_CRITERIOS = [
+  "Escopo e Requisitos",
+  "Tecnologia e Execução",
+  "Dependências e Integrações",
+  "Requisitos Não Funcionais",
+  "Arquitetura de Dados",
+];
+
+export const NOTA_OPTIONS: Nota[] = [2, 5, 8];
+
+export const blankAnaliseTecnica = (): AnaliseTecnica => ({
+  veredito: "",
+  justificativa: "",
+  sugestaoPoC: "",
+  escopo: "",
+  premissas: "",
+  restricoes: "",
+  dinamicaExecucao: "",
+  analisePassoAPasso: "",
+  scorecard: SCORECARD_CRITERIOS.map(() => ({ nota: null, justificativa: "" })),
+  impedimentos: "",
+  riscos: "",
+});
+
+// Faixas de senioridade por total de pontos (Score). Mín. com os 5 preenchidos = 10; máx. = 40.
+const SENIORIDADE_FAIXAS: { min: number; max: number; label: string }[] = [
+  { min: 10, max: 14, label: "Júnior" },
+  { min: 15, max: 21, label: "Pleno" },
+  { min: 22, max: 27, label: "Pleno com apoio de Sênior" },
+  { min: 28, max: 34, label: "Sênior" },
+  { min: 35, max: 40, label: "Sênior com especialista" },
+];
+
+export interface AnaliseTecnicaDerived {
+  score: number;
+  esforcoHoras: number;
+  senioridade: string;
+  completo: boolean;
+}
+
+export function deriveAnaliseTecnica(a: AnaliseTecnica | undefined): AnaliseTecnicaDerived {
+  const itens = a?.scorecard ?? [];
+  const score = itens.reduce((sum, i) => sum + (i?.nota ?? 0), 0);
+  const completo = itens.length === SCORECARD_CRITERIOS.length && itens.every((i) => i?.nota != null);
+  const senioridade = completo
+    ? SENIORIDADE_FAIXAS.find((f) => score >= f.min && score <= f.max)?.label ?? "—"
+    : "—";
+  return { score, esforcoHoras: score * 8, senioridade, completo };
 }
 
 export interface AIResults {
@@ -448,4 +534,5 @@ export const DEFAULT_AI_INPUTS: AIInputs = {
   custoMedioRPA: 0,
   custoImplantacao: 0,
   comentarios: "",
+  analiseTecnica: blankAnaliseTecnica(),
 };

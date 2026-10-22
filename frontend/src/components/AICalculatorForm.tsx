@@ -10,6 +10,7 @@ import AIViabilitySection from "./ai/AIViabilitySection";
 import AIMetricsSection from "./ai/AIMetricsSection";
 import AIComplexitySection from "./ai/AIComplexitySection";
 import AIEstimatePanel from "./ai/AIEstimatePanel";
+import AITechnicalAnalysisSection from "./ai/AITechnicalAnalysisSection";
 import AIDashboard from "./ai/AIDashboard";
 import SavedEstimatesTab from "./rpa/SavedEstimatesTab";
 import { AIInputs, calculateAI, DEFAULT_AI_INPUTS } from "@/lib/ai-calculator";
@@ -112,6 +113,11 @@ const AICalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
     if (!inputs.entradaDados)          e.push("Entrada de Dados não selecionada (Viabilidade)");
     if (!inputs.estabilidadeProcesso)  e.push("Estabilidade do Processo não selecionada (Viabilidade)");
     if (!inputs.estabilidadeSistemas)  e.push("Estabilidade dos Sistemas não selecionada (Viabilidade)");
+    inputs.analiseTecnica?.scorecard.forEach((item, i) => {
+      if (item.nota != null && !item.justificativa.trim()) {
+        e.push(`Justificativa da nota do critério ${i + 1} é obrigatória (Análise Técnica)`);
+      }
+    });
     return e;
   };
 
@@ -198,12 +204,13 @@ const AICalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid grid-cols-8 w-full bg-muted/50">
+        <TabsList className="grid grid-cols-9 w-full bg-muted/50">
           <TabsTrigger value="info" className="font-display text-xs">Informações</TabsTrigger>
           <TabsTrigger value="viability" className="font-display text-xs">Viabilidade</TabsTrigger>
           <TabsTrigger value="metrics" className="font-display text-xs">Métricas</TabsTrigger>
           <TabsTrigger value="complexity" className="font-display text-xs">Complexidade</TabsTrigger>
           <TabsTrigger value="estimate" className="font-display text-xs">Estimativa</TabsTrigger>
+          <TabsTrigger value="analysis" className="font-display text-xs">Análise Técnica</TabsTrigger>
           <TabsTrigger value="memory" className="font-display text-xs">Memória</TabsTrigger>
           <TabsTrigger value="dashboard" className="font-display text-xs">Dashboard</TabsTrigger>
           <TabsTrigger value="saved" className="font-display text-xs">Salvos</TabsTrigger>
@@ -223,6 +230,9 @@ const AICalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
         </TabsContent>
         <TabsContent value="estimate">
           <AIEstimatePanel inputs={inputs} update={update} results={results} />
+        </TabsContent>
+        <TabsContent value="analysis">
+          <AITechnicalAnalysisSection inputs={inputs} update={update} />
         </TabsContent>
         <TabsContent value="memory">
           <CalcMemory groups={buildAISteps(inputs, results)} standalone />
