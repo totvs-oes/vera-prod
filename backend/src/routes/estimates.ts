@@ -5,6 +5,12 @@ import { hasScreenPermission } from '../utils/permissions';
 
 const router = Router();
 
+// Coluna que guarda a Análise Técnica (parecer, scorecard, riscos) como JSON. ADD COLUMN IF NOT
+// EXISTS é idempotente — mesmo padrão sem sistema de migração usado em custom_indicators.
+pool.query(
+  `ALTER TABLE estimates ADD COLUMN IF NOT EXISTS analise_tecnica JSONB;`
+).catch(err => console.error('[estimates] table init error', err));
+
 router.use(authenticate, requireApproved);
 
 // Listar estimativas (opcionalmente filtradas por client_id)
@@ -68,7 +74,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
         aprendizado_continuo, apis_integrados, percentual_nao_estruturado,
         documentacao, homologacao, operacao_assistida, acrescimo_horas,
         margem_percentual, percentual_sustentacao, custo_medio_rpa, custo_implantacao, margem_recorrente, comentarios,
-        created_by
+        analise_tecnica, created_by
       ) VALUES (
         $1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10, $11,
@@ -82,7 +88,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
         $39, $40, $41,
         $42, $43, $44, $45,
         $46, $47, $48, $49, $50, $51,
-        $52
+        $52, $53
       )
       RETURNING *`,
       [
@@ -144,6 +150,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
         d.custoImplantacao ?? 0,
         d.margemRecorrente ?? 0,
         d.comentarios ?? '',
+        JSON.stringify(d.analiseTecnica ?? {}),
         req.user!.id,
       ]
     );
@@ -204,8 +211,9 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
         aprendizado_continuo = $39, apis_integrados = $40, percentual_nao_estruturado = $41,
         documentacao = $42, homologacao = $43, operacao_assistida = $44, acrescimo_horas = $45,
         margem_percentual = $46, percentual_sustentacao = $47, custo_medio_rpa = $48, custo_implantacao = $49, margem_recorrente = $50, comentarios = $51,
+        analise_tecnica = $52,
         updated_at = NOW()
-      WHERE id = $52
+      WHERE id = $53
       RETURNING *`,
       [
         d.type,
@@ -259,6 +267,7 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
         d.custoImplantacao ?? 0,
         d.margemRecorrente ?? 0,
         d.comentarios ?? '',
+        JSON.stringify(d.analiseTecnica ?? {}),
         id,
       ]
     );

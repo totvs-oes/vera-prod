@@ -17,7 +17,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { RPAInputs, calculateRPA, AREA_OPTIONS } from "@/lib/rpa-calculator";
-import { AIInputs, calculateAI } from "@/lib/ai-calculator";
+import { AIInputs, calculateAI, blankAnaliseTecnica } from "@/lib/ai-calculator";
 import { apiGetEstimates, apiDeleteEstimate, apiSetEstimateAtivo } from "@/lib/api";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
@@ -60,6 +60,7 @@ function dbRowToInputs(row: any): any {
     custoMedioRPA: Number(row.custo_medio_rpa ?? 0),
     custoImplantacao: Number(row.custo_implantacao ?? 0),
     comentarios: row.comentarios ?? "",
+    analiseTecnica: row.analise_tecnica ?? blankAnaliseTecnica(),
   };
 
   if (isAI) {
