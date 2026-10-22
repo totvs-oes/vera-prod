@@ -19,6 +19,10 @@ export function ClientComboboxField({ value, onChange }: Props) {
   const [searching, setSearching] = useState(false);
   const [newClientModal, setNewClientModal] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  // Evita que o blur limpe o campo logo após clicar num item da lista.
+  const justSelectedRef = useRef(false);
+  // Marca que o usuário digitou desde que focou (só aí o blur tenta casar/limpar).
+  const dirtyRef = useRef(false);
 
   useEffect(() => {
     const close = (e: MouseEvent) => {
@@ -38,9 +42,37 @@ export function ClientComboboxField({ value, onChange }: Props) {
   }, [query, open]);
 
   const handleSelect = (id: string, name: string) => {
+    justSelectedRef.current = true;
+    dirtyRef.current = false;
     onChange(id, name);
     setOpen(false);
     setQuery("");
+  };
+
+  // Ao sair do campo com texto digitado: casa exatamente com um cliente cadastrado (seleciona e
+  // grava o id) ou, se não bater, limpa — assim o campo nunca fica com um nome solto sem vínculo.
+  const resolveTyped = async (typed: string) => {
+    const t = typed.trim();
+    if (!t) { onChange(null, ""); return; }
+    let list = clients;
+    try { list = await apiSearchClients(t); } catch { list = clients; /* mantém a lista já carregada */ }
+    const norm = (s: string) => s.trim().toLowerCase();
+    const match = list.find(
+      (c) => norm(c.name) === norm(t) || (c.nomeFantasia != null && norm(c.nomeFantasia) === norm(t))
+    );
+    onChange(match ? match.id : null, match ? match.name : "");
+  };
+
+  const handleBlur = () => {
+    // Espera o onMouseDown de um item (handleSelect) rodar primeiro.
+    setTimeout(() => {
+      setOpen(false);
+      if (justSelectedRef.current) { justSelectedRef.current = false; dirtyRef.current = false; return; }
+      if (!dirtyRef.current) return; // focou e saiu sem digitar → mantém o valor atual
+      const typed = query;
+      dirtyRef.current = false;
+      void resolveTyped(typed);
+    }, 120);
   };
 
   return (
@@ -51,8 +83,9 @@ export function ClientComboboxField({ value, onChange }: Props) {
             className={cn(inputCls, "pr-8")}
             value={open ? query : value}
             placeholder="Buscar ou selecionar cliente..."
-            onFocus={() => { setOpen(true); setQuery(""); }}
-            onChange={(e) => { setQuery(e.target.value); onChange(null, e.target.value); }}
+            onFocus={() => { setOpen(true); setQuery(""); dirtyRef.current = false; }}
+            onChange={(e) => { setQuery(e.target.value); dirtyRef.current = true; }}
+            onBlur={handleBlur}
             onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
           />
           {searching
@@ -102,7 +135,7 @@ export function ClientComboboxField({ value, onChange }: Props) {
         <CardDetailModal
           card={null}
           onClose={() => setNewClientModal(false)}
-          onCreated={(name) => { onChange(null, name); setNewClientModal(false); }}
+          onCreated={(name, id) => { onChange(id ?? null, name); setNewClientModal(false); }}
         />
       )}
     </>

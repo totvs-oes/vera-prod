@@ -29,7 +29,7 @@ interface Props {
   card: PipelineCard | null;
   defaultColumnId?: string;
   onClose: () => void;
-  onCreated?: (clientName: string) => void;
+  onCreated?: (clientName: string, clientId: string | null) => void;
 }
 
 // ── sub-components ────────────────────────────────────────────────────────────
@@ -474,6 +474,10 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
         const updated = await updateCard(existingCardId, payload);
         if (updated) {
           toast.success('Card atualizado');
+          if (onCreated) {
+            // Contexto externo (ex: calculadora) — devolve nome + id do cliente para vincular
+            onCreated(form.clientName, updated.clientId ?? null);
+          }
           onClose();
         }
       } else if (isNew) {
@@ -481,8 +485,8 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
         if (created) {
           toast.success('Cliente adicionado ao pipeline');
           if (onCreated) {
-            // Chamado de contexto externo (ex: calculadora) — retorna nome e fecha
-            onCreated(form.clientName);
+            // Chamado de contexto externo (ex: calculadora) — retorna nome + id e fecha
+            onCreated(form.clientName, created.clientId ?? null);
             onClose();
           } else {
             setSavedInfo({ name: form.clientName, technology: form.technology });
