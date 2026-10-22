@@ -32,6 +32,7 @@ FROM nginx:alpine
 
 # Copy nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
 
 # Copy built application from builder
 COPY --from=builder /app/dist /usr/share/nginx/html

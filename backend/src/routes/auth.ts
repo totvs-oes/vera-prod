@@ -1,13 +1,33 @@
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import rateLimit from 'express-rate-limit';
 import { pool } from '../db';
 import { authenticate, AuthRequest } from '../middleware/auth';
 
 const router = Router();
 
+// Limita tentativas nas rotas públicas de auth (força bruta de senha / spam de cadastro)
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Muitas tentativas. Tente novamente em alguns minutos.' },
+});
+
+// No login só contam as falhas: vários usuários atrás do mesmo IP (rede corporativa) não se bloqueiam
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Muitas tentativas. Tente novamente em alguns minutos.' },
+});
+
 // Cadastro
-router.post('/register', async (req: Request, res: Response): Promise<void> => {
+router.post('/register', authLimiter, async (req: Request, res: Response): Promise<void> => {
   try {
     const { name, email, password } = req.body;
 
@@ -47,7 +67,7 @@ router.post('/register', async (req: Request, res: Response): Promise<void> => {
 });
 
 // Login
-router.post('/login', async (req: Request, res: Response): Promise<void> => {
+router.post('/login', loginLimiter, async (req: Request, res: Response): Promise<void> => {
   try {
     const { email, password } = req.body;
 
@@ -116,37 +136,14 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
   }
 });
 
-// Reset de senha (público)
-router.post('/forgot-password', async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { email } = req.body;
-
-    if (!email) {
-      res.status(400).json({ error: 'Email é obrigatório' });
-      return;
-    }
-
-    const result = await pool.query('SELECT id FROM users WHERE email = $1', [email.toLowerCase().trim()]);
-    if (result.rows.length === 0) {
-      // Retorna sucesso mesmo se não encontrar (segurança)
-      res.json({ message: 'Se o email estiver cadastrado, uma nova senha foi gerada.' });
-      return;
-    }
-
-    const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#';
-    const newPassword = Array.from({ length: 10 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
-    const passwordHash = await bcrypt.hash(newPassword, 12);
-
-    await pool.query(
-      'UPDATE users SET password_hash = $1, must_change_password = TRUE WHERE email = $2',
-      [passwordHash, email.toLowerCase().trim()]
-    );
-
-    res.json({ newPassword });
-  } catch (err) {
-    console.error('[forgot-password]', err);
-    res.status(500).json({ error: 'Erro interno do servidor' });
-  }
+// Reset de senha desativado: a versão anterior trocava a senha de qualquer email e devolvia a nova
+// senha na resposta, permitindo tomada de conta por quem soubesse o email. Enquanto não existir um
+// fluxo real de reset por email, a redefinição é feita por um admin. Mantido como 410 para não
+// reabrir o endpoint por engano.
+router.post('/forgot-password', authLimiter, (_req: Request, res: Response): void => {
+  res.status(410).json({
+    error: 'Recuperação de senha indisponível. Procure um administrador para redefinir sua senha.',
+  });
 });
 
 // Troca de senha

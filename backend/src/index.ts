@@ -20,6 +20,9 @@ dotenv.config();
 
 const app = express();
 
+// Atrás do nginx: usa o IP do X-Forwarded-For (necessário para o rate limit por IP)
+app.set('trust proxy', 1);
+
 app.use(
   cors({
     origin: process.env.NODE_ENV === 'production' 
