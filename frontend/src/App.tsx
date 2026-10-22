@@ -13,7 +13,6 @@ import AdminPanel from "./pages/AdminPanel";
 import AdminHome from "./pages/AdminHome";
 import Pending from "./pages/Pending";
 import Rejected from "./pages/Rejected";
-import ForgotPassword from "./pages/ForgotPassword";
 import ChangePassword from "./pages/ChangePassword";
 import ClientAnalysis from "./pages/ClientAnalysis";
 import Cadastros from "./pages/Cadastros";
@@ -43,7 +42,6 @@ const App = () => (
             <Route path="/register" element={<Register />} />
             <Route path="/pending" element={<Pending />} />
             <Route path="/rejected" element={<Rejected />} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/change-password" element={<ChangePassword />} />
 
             {/* Rotas protegidas */}

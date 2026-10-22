@@ -90,14 +90,6 @@ const Login = () => {
             <LogIn className="w-4 h-4" />
             {loading ? 'Entrando...' : 'Entrar'}
           </Button>
-
-          {/* <p className="text-center text-xs text-muted-foreground">
-            <Link to="/forgot-password" className="text-primary hover:underline">
-              Esqueci minha senha
-            </Link>
-          </p> */}
-
-         
         </form>
 
         <p className="text-center text-sm text-muted-foreground">
