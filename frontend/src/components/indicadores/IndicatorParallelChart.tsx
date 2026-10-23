@@ -1,10 +1,12 @@
 import { ParallelData } from '@/lib/custom-indicator-engine';
-import { IndicatorAggregation, formatIndicatorValue, CHART_PALETTE } from '@/types/customIndicator';
+import { IndicatorAggregation, IndicatorField, formatIndicatorValue, CHART_PALETTE } from '@/types/customIndicator';
 
 interface Props {
   data: ParallelData;
   aggregation: IndicatorAggregation;
   height?: number;
+  // Override de formatação por campo (catálogo). Fallback = legado.
+  formatValue?: (f: string, v: number) => string;
 }
 
 const MARGIN = { top: 28, right: 40, bottom: 24, left: 40 };
@@ -18,7 +20,8 @@ function truncateLabel(label: string, max = 16): string {
 // normaliza de forma INDEPENDENTE (min/max do próprio campo): é o padrão do gráfico, compara
 // a FORMA entre linhas (onde cada uma sobe/desce relativo às outras), não a escala absoluta
 // entre eixos de unidades diferentes (R$, %, meses, horas...).
-export function IndicatorParallelChart({ data, aggregation, height }: Props) {
+export function IndicatorParallelChart({ data, aggregation, height, formatValue }: Props) {
+  const fval = formatValue ?? ((f: string, v: number) => formatIndicatorValue(aggregation, f as IndicatorField, v));
   if (data.axes.length === 0 || data.lines.length === 0) {
     return (
       <div className="flex items-center justify-center h-32 text-xs text-muted-foreground">
@@ -58,10 +61,10 @@ export function IndicatorParallelChart({ data, aggregation, height }: Props) {
               {truncateLabel(axis.label)}
             </text>
             <text x={axisX(i)} y={MARGIN.top - 2} textAnchor={anchorFor(i)} fontSize={9} fill="hsl(var(--muted-foreground))">
-              {formatIndicatorValue(aggregation, axis.field, ranges[i].max)}
+              {fval(axis.field, ranges[i].max)}
             </text>
             <text x={axisX(i)} y={MARGIN.top + plotHeight + 13} textAnchor={anchorFor(i)} fontSize={9} fill="hsl(var(--muted-foreground))">
-              {formatIndicatorValue(aggregation, axis.field, ranges[i].min)}
+              {fval(axis.field, ranges[i].min)}
             </text>
           </g>
         ))}

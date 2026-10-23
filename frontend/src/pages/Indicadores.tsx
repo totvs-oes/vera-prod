@@ -10,8 +10,10 @@ import AppLayout from '@/components/AppLayout';
 import { PageTitle } from '@/components/PageTitle';
 import { useAuth } from '@/context/AuthContext';
 import { usePipeline } from '@/context/PipelineContext';
-import { apiGetCustomIndicators, apiUpdateCustomIndicator, apiDeleteCustomIndicator, apiGetEstimates } from '@/lib/api';
+import { apiGetCustomIndicators, apiUpdateCustomIndicator, apiDeleteCustomIndicator, apiGetEstimates, apiGetAnalyticsCatalog } from '@/lib/api';
 import { CustomIndicator, IndicatorFilters, EMPTY_FILTERS } from '@/types/customIndicator';
+import type { AnalyticsCatalog } from '@/types/analytics';
+import { globalFiltersToCatalog } from '@/lib/analytics-global-filters';
 import {
   calculateCustomIndicatorSeries, calculateCustomIndicatorMatrix, calculateCustomIndicatorBubble,
   calculateCustomIndicatorParallel, calculateCustomIndicatorSlope, calculateCustomIndicatorBoxPlot,
@@ -19,8 +21,21 @@ import {
   SeriesPoint, MatrixData, BubbleData, ParallelData, SlopeData, BoxPlotData,
 } from '@/lib/custom-indicator-engine';
 import { IndicatorBuilderModal } from '@/components/indicadores/IndicatorBuilderModal';
+import { CatalogIndicatorModal } from '@/components/indicadores/CatalogIndicatorModal';
 import { IndicatorFiltersBar } from '@/components/indicadores/IndicatorFiltersBar';
 import { IndicatorCard } from '@/components/indicadores/IndicatorCard';
+import { CatalogIndicatorCard } from '@/components/indicadores/CatalogIndicatorCard';
+import { DataExplorerModal } from '@/components/indicadores/DataExplorerModal';
+
+// Um indicador conta como "financeiro" (visível só a quem tem acesso a dados financeiros)
+// quando é legado sobre estimativas, ou de catálogo sobre estimativas/business cases.
+function isFinancialIndicator(ind: CustomIndicator): boolean {
+  if (ind.config.engine === 'catalog') {
+    const src = ind.config.catalog?.source;
+    return src === 'estimates' || src === 'business_cases';
+  }
+  return ind.config.source === 'estimates';
+}
 
 export default function Indicadores() {
   const { user, can } = useAuth();
@@ -30,15 +45,22 @@ export default function Indicadores() {
 
   const [indicators, setIndicators] = useState<CustomIndicator[]>([]);
   const [estimates, setEstimates] = useState<any[]>([]);
+  const [catalog, setCatalog] = useState<AnalyticsCatalog | null>(null);
   const [filters, setFilters] = useState<IndicatorFilters>(EMPTY_FILTERS);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  // Qual builder abrir: 'catalog' pros indicadores novos e os de catálogo; 'legacy' só pra
+  // editar indicadores antigos (preserva o construtor original, sem regressão).
+  const [modalMode, setModalMode] = useState<'catalog' | 'legacy'>('catalog');
   const [editing, setEditing] = useState<CustomIndicator | null>(null);
   // O modal só lê `editing` na primeira montagem (useState inicial) — sem isso, abrir "Novo
   // indicador" depois de editar (ou criar) outro reaproveita a instância e mostra os valores
   // antigos. Trocar a `key` a cada abertura força uma montagem nova com o estado certo.
   const [modalKey, setModalKey] = useState(0);
+  const [explorerOpen, setExplorerOpen] = useState(false);
   const openModal = (indicator: CustomIndicator | null) => {
+    // Novo indicador → builder de catálogo. Editar: usa o builder do motor do próprio indicador.
+    setModalMode(indicator && indicator.config.engine !== 'catalog' ? 'legacy' : 'catalog');
     setEditing(indicator);
     setModalKey(k => k + 1);
     setModalOpen(true);
@@ -53,7 +75,14 @@ export default function Indicadores() {
 
   useEffect(() => { refresh(); }, []);
 
-  const needsEstimates = indicators.some(i => i.config.source === 'estimates');
+  // Catálogo da camada analítica — usado pra rotular os valores dos indicadores de catálogo.
+  useEffect(() => {
+    apiGetAnalyticsCatalog().then(setCatalog).catch(() => { /* catálogo indisponível: cards de catálogo mostram as chaves cruas */ });
+  }, []);
+
+  // Só os indicadores legados (engine client-side) precisam do array de estimativas carregado
+  // no navegador — os de catálogo agregam direto no servidor.
+  const needsEstimates = indicators.some(i => i.config.engine !== 'catalog' && i.config.source === 'estimates');
   useEffect(() => {
     if (!needsEstimates || !canViewFinancial) return;
     apiGetEstimates().then(setEstimates).catch(() => toast.error('Erro ao carregar dados financeiros'));
@@ -62,8 +91,13 @@ export default function Indicadores() {
   // Indicadores financeiros só aparecem pra quem tem acesso a dados financeiros — mesma
   // regra usada na Home (canViewFinancial).
   const visibleIndicators = useMemo(
-    () => indicators.filter(i => i.config.source !== 'estimates' || canViewFinancial),
+    () => indicators.filter(i => !isFinancialIndicator(i) || canViewFinancial),
     [indicators, canViewFinancial]
+  );
+  // Memos do engine só rodam pros legados — os de catálogo têm seu próprio card que busca no servidor.
+  const legacyIndicators = useMemo(
+    () => visibleIndicators.filter(i => i.config.engine !== 'catalog'),
+    [visibleIndicators]
   );
 
   const segments = useMemo(() => {
@@ -76,91 +110,91 @@ export default function Indicadores() {
   // pro Gráfico (a série inteira) quanto pro Número (acha o ponto do "Selecionar valor").
   const groupedSeries = useMemo(() => {
     const map = new Map<string, SeriesPoint[]>();
-    visibleIndicators.forEach(ind => {
+    legacyIndicators.forEach(ind => {
       if (!ind.config.groupBy) return;
       map.set(ind.id, calculateCustomIndicatorSeries(ind.config, filters, { cards, columns, estimates }));
     });
     return map;
-  }, [visibleIndicators, filters, cards, columns, estimates]);
+  }, [legacyIndicators, filters, cards, columns, estimates]);
 
   const values = useMemo(() => {
     const map = new Map<string, number>();
-    visibleIndicators.forEach(ind => {
+    legacyIndicators.forEach(ind => {
       if (ind.config.visualization === 'chart') return;
       map.set(ind.id, resolveIndicatorValue(ind.config, filters, { cards, columns, estimates }, groupedSeries.get(ind.id)));
     });
     return map;
-  }, [visibleIndicators, filters, cards, columns, estimates, groupedSeries]);
+  }, [legacyIndicators, filters, cards, columns, estimates, groupedSeries]);
 
   // Rótulo do valor escolhido (ex.: "Proposta") pra mostrar como legenda no card de Número.
   const groupLabels = useMemo(() => {
     const map = new Map<string, string>();
-    visibleIndicators.forEach(ind => {
+    legacyIndicators.forEach(ind => {
       if (ind.config.visualization === 'chart' || !ind.config.groupBy) return;
       const label = groupedSeries.get(ind.id)?.find(p => p.key === ind.config.groupValue)?.label;
       if (label) map.set(ind.id, label);
     });
     return map;
-  }, [visibleIndicators, groupedSeries]);
+  }, [legacyIndicators, groupedSeries]);
 
   const series = useMemo(() => {
     const map = new Map<string, SeriesPoint[]>();
-    visibleIndicators.forEach(ind => {
+    legacyIndicators.forEach(ind => {
       if (ind.config.visualization !== 'chart') return;
       map.set(ind.id, groupedSeries.get(ind.id) ?? calculateCustomIndicatorSeries(ind.config, filters, { cards, columns, estimates }));
     });
     return map;
-  }, [visibleIndicators, filters, cards, columns, estimates, groupedSeries]);
+  }, [legacyIndicators, filters, cards, columns, estimates, groupedSeries]);
 
   // Matriz (multi-set/empilhado) — só pros indicadores tipo Gráfico com "Quebrar por" setado.
   const matrixData = useMemo(() => {
     const map = new Map<string, MatrixData>();
-    visibleIndicators.forEach(ind => {
+    legacyIndicators.forEach(ind => {
       if (ind.config.visualization !== 'chart' || !ind.config.breakdownBy) return;
       map.set(ind.id, calculateCustomIndicatorMatrix(ind.config, filters, { cards, columns, estimates }));
     });
     return map;
-  }, [visibleIndicators, filters, cards, columns, estimates]);
+  }, [legacyIndicators, filters, cards, columns, estimates]);
 
   // Bolha — só pros indicadores tipo Gráfico com os 3 campos (X/Y/Tamanho) setados.
   const bubbleData = useMemo(() => {
     const map = new Map<string, BubbleData>();
-    visibleIndicators.forEach(ind => {
+    legacyIndicators.forEach(ind => {
       if (ind.config.visualization !== 'chart' || ind.config.chartType !== 'bubble') return;
       map.set(ind.id, calculateCustomIndicatorBubble(ind.config, filters, { cards, columns, estimates }));
     });
     return map;
-  }, [visibleIndicators, filters, cards, columns, estimates]);
+  }, [legacyIndicators, filters, cards, columns, estimates]);
 
   // Coordenadas paralelas — só pros indicadores tipo Gráfico com os campos (eixos) setados.
   const parallelData = useMemo(() => {
     const map = new Map<string, ParallelData>();
-    visibleIndicators.forEach(ind => {
+    legacyIndicators.forEach(ind => {
       if (ind.config.visualization !== 'chart' || ind.config.chartType !== 'parallel') return;
       map.set(ind.id, calculateCustomIndicatorParallel(ind.config, filters, { cards, columns, estimates }));
     });
     return map;
-  }, [visibleIndicators, filters, cards, columns, estimates]);
+  }, [legacyIndicators, filters, cards, columns, estimates]);
 
   // Slope — só pros indicadores tipo Gráfico com os 2 pontos (Ponto A/Ponto B) setados.
   const slopeData = useMemo(() => {
     const map = new Map<string, SlopeData>();
-    visibleIndicators.forEach(ind => {
+    legacyIndicators.forEach(ind => {
       if (ind.config.visualization !== 'chart' || ind.config.chartType !== 'slope') return;
       map.set(ind.id, calculateCustomIndicatorSlope(ind.config, filters, { cards, columns, estimates }));
     });
     return map;
-  }, [visibleIndicators, filters, cards, columns, estimates]);
+  }, [legacyIndicators, filters, cards, columns, estimates]);
 
   // Box plot — só pros indicadores tipo Gráfico com o Campo setado.
   const boxPlotData = useMemo(() => {
     const map = new Map<string, BoxPlotData>();
-    visibleIndicators.forEach(ind => {
+    legacyIndicators.forEach(ind => {
       if (ind.config.visualization !== 'chart' || ind.config.chartType !== 'boxplot') return;
       map.set(ind.id, calculateCustomIndicatorBoxPlot(ind.config, filters, { cards, columns, estimates }));
     });
     return map;
-  }, [visibleIndicators, filters, cards, columns, estimates]);
+  }, [legacyIndicators, filters, cards, columns, estimates]);
 
   const handleDelete = async (indicator: CustomIndicator) => {
     if (!confirm(`Excluir o indicador "${indicator.name}"?`)) return;
@@ -211,7 +245,7 @@ export default function Indicadores() {
         <div className="flex items-center justify-between">
           <PageTitle title="Meus Indicadores" description="Monte indicadores customizados a partir dos dados do Pipeline" />
           <button
-            onClick={() => openModal(null)}
+            onClick={() => setExplorerOpen(true)}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -235,7 +269,7 @@ export default function Indicadores() {
               </p>
             </div>
             <button
-              onClick={() => openModal(null)}
+              onClick={() => setExplorerOpen(true)}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -247,21 +281,33 @@ export default function Indicadores() {
             <SortableContext items={visibleIndicators.map(i => i.id)} strategy={rectSortingStrategy}>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {visibleIndicators.map(indicator => (
-                  <IndicatorCard
-                    key={indicator.id}
-                    indicator={indicator}
-                    value={values.get(indicator.id) ?? 0}
-                    points={series.get(indicator.id) ?? []}
-                    matrixData={matrixData.get(indicator.id)}
-                    bubbleData={bubbleData.get(indicator.id)}
-                    parallelData={parallelData.get(indicator.id)}
-                    slopeData={slopeData.get(indicator.id)}
-                    boxPlotData={boxPlotData.get(indicator.id)}
-                    groupLabel={groupLabels.get(indicator.id)}
-                    canManage={canManage(indicator)}
-                    onEdit={() => openModal(indicator)}
-                    onDelete={() => handleDelete(indicator)}
-                  />
+                  indicator.config.engine === 'catalog' ? (
+                    <CatalogIndicatorCard
+                      key={indicator.id}
+                      indicator={indicator}
+                      source={catalog?.sources.find(s => s.key === indicator.config.catalog?.source)}
+                      extraFilters={globalFiltersToCatalog(indicator.config.catalog?.source ?? '', filters, catalog)}
+                      canManage={canManage(indicator)}
+                      onEdit={() => openModal(indicator)}
+                      onDelete={() => handleDelete(indicator)}
+                    />
+                  ) : (
+                    <IndicatorCard
+                      key={indicator.id}
+                      indicator={indicator}
+                      value={values.get(indicator.id) ?? 0}
+                      points={series.get(indicator.id) ?? []}
+                      matrixData={matrixData.get(indicator.id)}
+                      bubbleData={bubbleData.get(indicator.id)}
+                      parallelData={parallelData.get(indicator.id)}
+                      slopeData={slopeData.get(indicator.id)}
+                      boxPlotData={boxPlotData.get(indicator.id)}
+                      groupLabel={groupLabels.get(indicator.id)}
+                      canManage={canManage(indicator)}
+                      onEdit={() => openModal(indicator)}
+                      onDelete={() => handleDelete(indicator)}
+                    />
+                  )
                 ))}
               </div>
             </SortableContext>
@@ -269,13 +315,29 @@ export default function Indicadores() {
         )}
       </div>
 
-      <IndicatorBuilderModal
-        key={modalKey}
-        open={modalOpen}
-        onOpenChange={setModalOpen}
+      {modalMode === 'catalog' ? (
+        <CatalogIndicatorModal
+          key={modalKey}
+          open={modalOpen}
+          onOpenChange={setModalOpen}
+          onSaved={refresh}
+          editing={editing}
+        />
+      ) : (
+        <IndicatorBuilderModal
+          key={modalKey}
+          open={modalOpen}
+          onOpenChange={setModalOpen}
+          onSaved={refresh}
+          editing={editing}
+          canViewFinancial={canViewFinancial}
+        />
+      )}
+
+      <DataExplorerModal
+        open={explorerOpen}
+        onOpenChange={setExplorerOpen}
         onSaved={refresh}
-        editing={editing}
-        canViewFinancial={canViewFinancial}
       />
     </AppLayout>
   );

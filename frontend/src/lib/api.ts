@@ -3,6 +3,8 @@
 // - Production (Docker): uses relative URLs, nginx proxies /api to backend
 // - Production (Vercel): uses VITE_API_URL env variable (if set at build time)
 
+import { enrichFromInputs } from './estimate-metrics';
+
 export const apiUrl = (path: string): string => {
   // Try to get API base from import.meta.env (set at build time for Vercel)
   const apiBase = (import.meta.env as any).VITE_API_URL;
@@ -19,6 +21,22 @@ function getToken(): string {
   return localStorage.getItem('auth_token') ?? '';
 }
 
+// Congela as métricas derivadas (ROI, payback, FTE, MRR…) no momento do salvamento, junto do
+// payload da estimativa. Assim os números param de ser recalculados a cada leitura — a camada
+// analítica lê o valor armazenado (auditável, estável no tempo). Calculado aqui, em um único
+// ponto, porque todo save de estimativa passa por apiSaveEstimate/apiUpdateEstimate. Só roda
+// quando o payload tem a cara de inputs da calculadora; nunca bloqueia o save se der erro.
+function withMetricsSnapshot(data: Record<string, unknown>): Record<string, unknown> {
+  if (typeof data?.type === 'string' && 'custoMedioRPA' in data) {
+    try {
+      return { ...data, metricsSnapshot: enrichFromInputs(data, data.type as string) };
+    } catch {
+      return data;
+    }
+  }
+  return data;
+}
+
 export async function apiSaveEstimate(data: Record<string, unknown>): Promise<{ id: string }> {
   const res = await fetch(apiUrl('/api/estimates'), {
     method: 'POST',
@@ -26,7 +44,7 @@ export async function apiSaveEstimate(data: Record<string, unknown>): Promise<{ 
       'Content-Type': 'application/json',
       Authorization: `Bearer ${getToken()}`,
     },
-    body: JSON.stringify(data),
+    body: JSON.stringify(withMetricsSnapshot(data)),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -42,7 +60,7 @@ export async function apiUpdateEstimate(id: string, data: Record<string, unknown
       'Content-Type': 'application/json',
       Authorization: `Bearer ${getToken()}`,
     },
-    body: JSON.stringify(data),
+    body: JSON.stringify(withMetricsSnapshot(data)),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -657,6 +675,7 @@ export async function apiGetUsers(): Promise<PlatformUser[]> {
 
 import type { Role, ScreenPermission } from '@/types/permissions';
 import type { CustomIndicator, CustomIndicatorConfig } from '@/types/customIndicator';
+import type { AnalyticsCatalog, QuerySpec, QueryResult, Exploration } from '@/types/analytics';
 export type { Role, ScreenPermission };
 
 export async function apiGetRoles(): Promise<Role[]> {
@@ -763,5 +782,73 @@ export async function apiDeleteCustomIndicator(id: string): Promise<void> {
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error ?? 'Erro ao excluir indicador');
+  }
+}
+
+// ── camada analítica (BI) ─────────────────────────────────────────────────────
+
+export async function apiGetAnalyticsCatalog(): Promise<AnalyticsCatalog> {
+  const res = await fetch(apiUrl('/api/analytics/catalog'), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao buscar o catálogo analítico');
+  return res.json();
+}
+
+export async function apiRunAnalyticsQuery(spec: QuerySpec): Promise<QueryResult> {
+  const res = await fetch(apiUrl('/api/analytics/query'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(spec),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao executar a consulta');
+  }
+  return res.json();
+}
+
+export async function apiGetExplorations(): Promise<Exploration[]> {
+  const res = await fetch(apiUrl('/api/analytics/explorations'), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('Erro ao buscar explorações');
+  return res.json();
+}
+
+export async function apiCreateExploration(data: { name: string; config: QuerySpec; shared?: boolean }): Promise<Exploration> {
+  const res = await fetch(apiUrl('/api/analytics/explorations'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao salvar exploração');
+  }
+  return res.json();
+}
+
+export async function apiUpdateExploration(id: string, data: { name?: string; config?: QuerySpec; shared?: boolean }): Promise<Exploration> {
+  const res = await fetch(apiUrl(`/api/analytics/explorations/${id}`), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao atualizar exploração');
+  }
+  return res.json();
+}
+
+export async function apiDeleteExploration(id: string): Promise<void> {
+  const res = await fetch(apiUrl(`/api/analytics/explorations/${id}`), {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao excluir exploração');
   }
 }

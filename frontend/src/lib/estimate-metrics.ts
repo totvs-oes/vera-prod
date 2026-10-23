@@ -66,13 +66,16 @@ export interface EnrichedEstimate {
   custoRetrabalho: number;
 }
 
-// Reproduz o cálculo por linha feito em ClientAnalysis.tsx (sem os overrides de
-// edição manual, que só existem naquela tela), usando os valores default salvos.
-export function enrichEstimateRow(row: any): EnrichedEstimate {
-  const inputs = dbRowToInputs(row);
-  const recorrenteComMargem = inputs.custoMedioRPA * (1 + inputs.margemRecorrente / 100);
+// Núcleo do cálculo por linha: recebe os inputs camelCase (mesma shape que dbRowToInputs
+// produz e que os formulários da calculadora usam) + o tipo, e devolve as métricas derivadas.
+// Serve tanto pro enriquecimento a partir do banco (enrichEstimateRow) quanto pra congelar o
+// snapshot no salvamento (camada de API) — uma fonte única das fórmulas, sem divergência.
+export function enrichFromInputs(inputs: any, type: string): EnrichedEstimate {
+  const custoMedio = Number(inputs.custoMedioRPA) || 0;
+  const margemRec = Number(inputs.margemRecorrente) || 0;
+  const recorrenteComMargem = custoMedio * (1 + margemRec / 100);
   const modifiedInputs = { ...inputs, custoMedioRPA: recorrenteComMargem };
-  const results = row.type === "ai" ? calculateAI(modifiedInputs) : calculateRPA(modifiedInputs);
+  const results = type === "ai" ? calculateAI(modifiedInputs) : calculateRPA(modifiedInputs);
   const investimentoAnual = recorrenteComMargem * 12;
   const roi = investimentoAnual > 0
     ? ((results.beneficiosAnuais - investimentoAnual) / investimentoAnual) * 100
@@ -90,6 +93,12 @@ export function enrichEstimateRow(row: any): EnrichedEstimate {
     horasSustentacao: results.horasSustentacao,
     custoRetrabalho: results.custoRetrabalho,
   };
+}
+
+// Reproduz o cálculo por linha feito em ClientAnalysis.tsx (sem os overrides de
+// edição manual, que só existem naquela tela), usando os valores default salvos.
+export function enrichEstimateRow(row: any): EnrichedEstimate {
+  return enrichFromInputs(dbRowToInputs(row), row.type);
 }
 
 export interface ClientEstimateAggregate {

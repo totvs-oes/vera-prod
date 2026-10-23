@@ -36,6 +36,21 @@ function rowToCase(r: any) {
   };
 }
 
+// Resolve o client_id pelo nome exato (case-insensitive) de um cliente ativo, SEM criar
+// cliente novo — mantém a FK do business case preenchida já no salvamento. Retorna null se não
+// houver cliente ou se o nome casar com mais de um (deixa o backfill/edição manual decidir).
+async function lookupClientIdByName(name?: string | null): Promise<number | null> {
+  const n = name?.trim();
+  if (!n) return null;
+  const r = await pool.query(
+    `SELECT client_id FROM clients
+     WHERE LOWER(client_name) = LOWER($1) AND is_active = true
+     ORDER BY client_id LIMIT 1`,
+    [n]
+  );
+  return r.rows.length > 0 ? Number(r.rows[0].client_id) : null;
+}
+
 // Extrai os valores do payload para os parâmetros do INSERT/UPDATE
 function extractParams(body: any) {
   const p = body.premises ?? {};
@@ -79,6 +94,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
 router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const params = extractParams(req.body);
+    const clientId = await lookupClientIdByName(req.body.clientName);
     const result = await pool.query(
       `INSERT INTO business_cases (
         client_name, responsible_name,
@@ -87,13 +103,13 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
         wacc, tax_rate, perpetuity_growth,
         meritocracy, salary_inflation, other_expenses_inflation, backoffice_growth,
         consulting_projects, automations, recurring_costs,
-        created_by
+        created_by, client_id
       ) VALUES (
         $1, $2, $3, $4, $5, $6, $7, $8, $9,
         $10, $11, $12, $13, $14, $15, $16,
-        $17
+        $17, $18
       ) RETURNING id, saved_at`,
-      [...params, req.user!.id]
+      [...params, req.user!.id, clientId]
     );
     res.status(201).json({ id: result.rows[0].id, savedAt: result.rows[0].saved_at });
   } catch (err) {
@@ -113,6 +129,7 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
     if (!isOwner && !isAdmin) { res.status(403).json({ error: 'Sem permissão para editar este business case' }); return; }
 
     const params = extractParams(req.body);
+    const clientId = await lookupClientIdByName(req.body.clientName);
     const result = await pool.query(
       `UPDATE business_cases SET
         client_name = $1, responsible_name = $2,
@@ -121,10 +138,11 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
         wacc = $7, tax_rate = $8, perpetuity_growth = $9,
         meritocracy = $10, salary_inflation = $11, other_expenses_inflation = $12, backoffice_growth = $13,
         consulting_projects = $14, automations = $15, recurring_costs = $16,
+        client_id = $17,
         saved_at = NOW(), updated_at = NOW()
-       WHERE id = $17
+       WHERE id = $18
        RETURNING id, saved_at`,
-      [...params, id]
+      [...params, clientId, id]
     );
     res.json({ id: result.rows[0].id, savedAt: result.rows[0].saved_at });
   } catch (err) {

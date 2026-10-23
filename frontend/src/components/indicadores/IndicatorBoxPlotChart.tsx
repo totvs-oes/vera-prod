@@ -3,8 +3,10 @@ import { IndicatorField, formatIndicatorValue } from '@/types/customIndicator';
 
 interface Props {
   data: BoxPlotData;
-  field: IndicatorField;
+  field: string;
   height?: number;
+  // Override de formatação (catálogo). Fallback = formato por unidade do campo legado.
+  formatValue?: (f: string, v: number) => string;
 }
 
 const MARGIN = { top: 12, right: 16, bottom: 30, left: 60 };
@@ -18,12 +20,13 @@ function truncateLabel(label: string, max = 12): string {
 // Formatação não depende da Agregação da config (que fica escondida pro box plot, já que não
 // existe "soma"/"média" aqui — a distribuição inteira é mostrada) — 'avg' é só um valor
 // hardcoded que faz formatIndicatorValue cair no formato por unidade do campo (moeda/%/etc.).
-const fmt = (field: IndicatorField, v: number) => formatIndicatorValue('avg', field, v);
-
 // Box plot na mão (Recharts não tem um pronto) — uma escala Y compartilhada entre todas as
 // caixas (é a mesma grandeza em todo grupo, ao contrário de coordenadas paralelas onde cada
 // eixo é um campo diferente e por isso normaliza independente).
-export function IndicatorBoxPlotChart({ data, field, height }: Props) {
+export function IndicatorBoxPlotChart({ data, field, height, formatValue }: Props) {
+  // Formatação não depende da Agregação (box plot mostra a distribuição) — 'avg' só faz o
+  // legado cair no formato por unidade do campo. Catálogo passa seu próprio formatValue.
+  const fmt = (f: string, v: number) => (formatValue ? formatValue(f, v) : formatIndicatorValue('avg', f as IndicatorField, v));
   if (data.boxes.length === 0) {
     return (
       <div className="flex items-center justify-center h-32 text-xs text-muted-foreground">

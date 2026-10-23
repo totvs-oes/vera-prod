@@ -171,6 +171,73 @@ function buildEtapaAtualResolver(cards: any[], columns: any[]): (clientId: unkno
   };
 }
 
+// Linha para um cliente que está no Pipeline mas não tem estimativa: mesmas colunas de `mapRow`
+// (para o cabeçalho bater), mas só Cliente / ID do Cliente / Etapa preenchidos — o resto em branco.
+function mapClientWithoutEstimate(
+  clientName: string,
+  clientId: string | number | null,
+  etapaAtual: string
+): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
+  out[FIELD_LABELS.id] = '';
+  out[FIELD_LABELS.cliente] = clientName;
+  out[FIELD_LABELS.client_id] = clientId ?? '';
+  out['Etapa Atual do Pipeline'] = etapaAtual;
+  Object.keys(FIELD_LABELS).forEach(key => {
+    if (key === 'id' || key === 'cliente' || key === 'client_id') return;
+    out[FIELD_LABELS[key]] = '';
+  });
+  Object.keys(COMPUTED_LABELS).forEach(key => {
+    out[COMPUTED_LABELS[key]] = '';
+  });
+  return out;
+}
+
+const normName = (s: unknown): string => String(s ?? '').trim().toLowerCase();
+
+// Clientes que têm card no Pipeline mas nenhuma estimativa (casando por client_id OU por nome,
+// como no backfill). Retorna, por cliente distinto, o card mais recente (nome/id/etapa).
+function buildClientsWithoutEstimates(
+  estimates: any[],
+  cards: any[],
+  columns: any[]
+): { clientName: string; clientId: string | number | null; etapa: string }[] {
+  const columnNameById = new Map(columns.map((c: any) => [c.id, c.name]));
+  const estIds = new Set(
+    estimates.filter(e => e.client_id != null).map(e => String(e.client_id))
+  );
+  const estNomes = new Set(
+    estimates.filter(e => e.cliente != null && String(e.cliente).trim() !== '').map(e => normName(e.cliente))
+  );
+
+  // Card mais recente por cliente distinto (chave: id se houver, senão nome).
+  const latestByClient = new Map<string, any>();
+  cards.forEach((c: any) => {
+    const hasId = c.clientId != null;
+    const name = c.clientName ?? '';
+    if (!hasId && name.trim() === '') return; // sem como identificar o cliente
+    const key = hasId ? `id:${String(c.clientId)}` : `nome:${normName(name)}`;
+    const current = latestByClient.get(key);
+    if (!current || new Date(c.updatedAt).getTime() > new Date(current.updatedAt).getTime()) {
+      latestByClient.set(key, c);
+    }
+  });
+
+  const result: { clientName: string; clientId: string | number | null; etapa: string }[] = [];
+  latestByClient.forEach(card => {
+    const hasEstimate =
+      (card.clientId != null && estIds.has(String(card.clientId))) ||
+      estNomes.has(normName(card.clientName));
+    if (hasEstimate) return;
+    result.push({
+      clientName: card.clientName ?? '',
+      clientId: card.clientId ?? '',
+      etapa: columnNameById.get(card.columnId) ?? '',
+    });
+  });
+  return result;
+}
+
 function mapRow(row: any, etapaAtual: string): Record<string, string | number> {
   const out: Record<string, string | number> = {};
   out[FIELD_LABELS.id] = formatCell(row.id);
@@ -207,9 +274,6 @@ export async function downloadEstimatesByClientXLSX(): Promise<void> {
     apiGetPipelineCards(),
     apiGetPipelineColumns(),
   ]);
-  if (estimates.length === 0) {
-    throw new Error('Nenhuma estimativa cadastrada ainda.');
-  }
   const etapaAtualDoCliente = buildEtapaAtualResolver(cards, columns);
 
   const sorted = estimates.slice().sort((a, b) => {
@@ -217,9 +281,25 @@ export async function downloadEstimatesByClientXLSX(): Promise<void> {
     return c !== 0 ? c : (a.nome ?? '').localeCompare(b.nome ?? '', 'pt-BR');
   });
 
-  const rows = sorted.map(row => mapRow(row, etapaAtualDoCliente(row.client_id)));
+  const estimateRows = sorted.map(row => mapRow(row, etapaAtualDoCliente(row.client_id)));
 
-  const ws = XLSX.utils.json_to_sheet(rows);
+  // Clientes do Pipeline sem estimativa — entram com as colunas de estimativa em branco.
+  const semEstimativa = buildClientsWithoutEstimates(estimates, cards, columns)
+    .map(c => mapClientWithoutEstimate(c.clientName, c.clientId, c.etapa));
+
+  if (estimateRows.length === 0 && semEstimativa.length === 0) {
+    throw new Error('Nenhuma estimativa ou cliente de pipeline para exportar.');
+  }
+
+  // Junta tudo e ordena por Cliente (sort estável preserva, dentro do cliente, a ordem por nome).
+  const rows = [...estimateRows, ...semEstimativa].sort((a, b) =>
+    String(a['Cliente'] ?? '').localeCompare(String(b['Cliente'] ?? ''), 'pt-BR')
+  );
+
+  // Cabeçalho fixado pela linha de estimativa (conjunto completo de colunas), para a ordem não
+  // depender de qual linha ficou em primeiro após a ordenação por Cliente.
+  const headerKeys = Object.keys(estimateRows[0] ?? semEstimativa[0] ?? {});
+  const ws = XLSX.utils.json_to_sheet(rows, { header: headerKeys });
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Estimativas por Cliente');
   const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
