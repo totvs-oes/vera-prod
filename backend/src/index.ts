@@ -16,7 +16,12 @@ import clientCommentsRoutes from './routes/clientComments';
 import usersRoutes from './routes/users';
 import rolesRoutes from './routes/roles';
 import customIndicatorsRoutes from './routes/customIndicators';
+import analyticsRoutes from './routes/analytics';
+import { runMigrations } from './migrations';
 dotenv.config();
+
+// Aplica migrations versionadas (schema + views + backfills seguros) uma vez no boot.
+runMigrations().catch((err) => console.error('[migrations] erro no boot', err));
 
 const app = express();
 
@@ -51,6 +56,7 @@ app.use('/api/client-comments', clientCommentsRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/roles', rolesRoutes);
 app.use('/api/custom-indicators', customIndicatorsRoutes);
+app.use('/api/analytics', analyticsRoutes);
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });

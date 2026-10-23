@@ -74,7 +74,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
         aprendizado_continuo, apis_integrados, percentual_nao_estruturado,
         documentacao, homologacao, operacao_assistida, acrescimo_horas,
         margem_percentual, percentual_sustentacao, custo_medio_rpa, custo_implantacao, margem_recorrente, comentarios,
-        analise_tecnica, created_by
+        analise_tecnica, metrics_snapshot, created_by
       ) VALUES (
         $1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10, $11,
@@ -88,7 +88,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
         $39, $40, $41,
         $42, $43, $44, $45,
         $46, $47, $48, $49, $50, $51,
-        $52, $53
+        $52, $53, $54
       )
       RETURNING *`,
       [
@@ -151,6 +151,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
         d.margemRecorrente ?? 0,
         d.comentarios ?? '',
         JSON.stringify(d.analiseTecnica ?? {}),
+        d.metricsSnapshot ? JSON.stringify(d.metricsSnapshot) : null,
         req.user!.id,
       ]
     );
@@ -211,9 +212,9 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
         aprendizado_continuo = $39, apis_integrados = $40, percentual_nao_estruturado = $41,
         documentacao = $42, homologacao = $43, operacao_assistida = $44, acrescimo_horas = $45,
         margem_percentual = $46, percentual_sustentacao = $47, custo_medio_rpa = $48, custo_implantacao = $49, margem_recorrente = $50, comentarios = $51,
-        analise_tecnica = $52,
+        analise_tecnica = $52, metrics_snapshot = $53,
         updated_at = NOW()
-      WHERE id = $53
+      WHERE id = $54
       RETURNING *`,
       [
         d.type,
@@ -268,6 +269,7 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
         d.margemRecorrente ?? 0,
         d.comentarios ?? '',
         JSON.stringify(d.analiseTecnica ?? {}),
+        d.metricsSnapshot ? JSON.stringify(d.metricsSnapshot) : null,
         id,
       ]
     );

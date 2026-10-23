@@ -4,9 +4,11 @@ import { IndicatorAggregation, IndicatorField, FIELD_LABELS, formatIndicatorValu
 interface Props {
   data: SlopeData;
   aggregation: IndicatorAggregation;
-  fieldA: IndicatorField;
-  fieldB: IndicatorField;
+  fieldA: string;
+  fieldB: string;
   height?: number;
+  fieldLabel?: (f: string) => string;
+  formatValue?: (f: string, v: number) => string;
 }
 
 const MARGIN = { top: 24, right: 96, bottom: 24, left: 96 };
@@ -19,7 +21,9 @@ function truncateLabel(label: string, max = 14): string {
 // Slope chart clássico: dois eixos verticais (Ponto A/Ponto B), uma linha por grupo ligando os
 // dois valores — cor por direção (subiu/caiu), não por categoria, porque o que importa aqui é
 // o movimento, não "de quem" é cada linha (isso já está no rótulo ao lado do ponto).
-export function IndicatorSlopeChart({ data, aggregation, fieldA, fieldB, height }: Props) {
+export function IndicatorSlopeChart({ data, aggregation, fieldA, fieldB, height, fieldLabel, formatValue }: Props) {
+  const flabel = fieldLabel ?? ((f: string) => FIELD_LABELS[f as IndicatorField] ?? f);
+  const fval = formatValue ?? ((f: string, v: number) => formatIndicatorValue(aggregation, f as IndicatorField, v));
   if (data.points.length === 0) {
     return (
       <div className="flex items-center justify-center h-32 text-xs text-muted-foreground">
@@ -45,10 +49,10 @@ export function IndicatorSlopeChart({ data, aggregation, fieldA, fieldB, height 
         <line x1={xLeft} y1={MARGIN.top} x2={xLeft} y2={MARGIN.top + plotHeight} stroke="hsl(var(--border))" strokeWidth={1} />
         <line x1={xRight} y1={MARGIN.top} x2={xRight} y2={MARGIN.top + plotHeight} stroke="hsl(var(--border))" strokeWidth={1} />
         <text x={xLeft} y={MARGIN.top - 10} textAnchor="middle" fontSize={10} fontWeight={600} fill="hsl(var(--foreground))">
-          {FIELD_LABELS[fieldA]}
+          {flabel(fieldA)}
         </text>
         <text x={xRight} y={MARGIN.top - 10} textAnchor="middle" fontSize={10} fontWeight={600} fill="hsl(var(--foreground))">
-          {FIELD_LABELS[fieldB]}
+          {flabel(fieldB)}
         </text>
         {data.points.map(p => {
           const color = p.b > p.a ? 'hsl(var(--success))' : p.b < p.a ? 'hsl(var(--destructive))' : 'hsl(var(--muted-foreground))';
@@ -57,15 +61,15 @@ export function IndicatorSlopeChart({ data, aggregation, fieldA, fieldB, height 
           return (
             <g key={p.key}>
               <line x1={xLeft} y1={ya} x2={xRight} y2={yb} stroke={color} strokeWidth={1.75} strokeOpacity={0.85}>
-                <title>{`${p.label}: ${formatIndicatorValue(aggregation, fieldA, p.a)} → ${formatIndicatorValue(aggregation, fieldB, p.b)}`}</title>
+                <title>{`${p.label}: ${fval(fieldA, p.a)} → ${fval(fieldB, p.b)}`}</title>
               </line>
               <circle cx={xLeft} cy={ya} r={2.5} fill={color} />
               <circle cx={xRight} cy={yb} r={2.5} fill={color} />
               <text x={xLeft - 8} y={ya + 3} textAnchor="end" fontSize={9} fill="hsl(var(--muted-foreground))">
-                {truncateLabel(p.label)} · {formatIndicatorValue(aggregation, fieldA, p.a)}
+                {truncateLabel(p.label)} · {fval(fieldA, p.a)}
               </text>
               <text x={xRight + 8} y={yb + 3} textAnchor="start" fontSize={9} fill="hsl(var(--muted-foreground))">
-                {formatIndicatorValue(aggregation, fieldB, p.b)}
+                {fval(fieldB, p.b)}
               </text>
             </g>
           );

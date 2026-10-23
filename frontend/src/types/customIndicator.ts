@@ -1,4 +1,5 @@
 import { BlockKey, Priority, Technology } from './pipeline';
+import type { Aggregation, FilterSpec } from './analytics';
 
 export type IndicatorSource = 'cards' | 'estimates';
 export type IndicatorAggregation = 'count' | 'sum' | 'avg' | 'percent';
@@ -65,6 +66,79 @@ export interface CustomIndicatorConfig {
   // vira uma linha ligando os dois valores, colorida por subiu/caiu.
   slopeFieldA: IndicatorField | null;
   slopeFieldB: IndicatorField | null;
+
+  // ── Camada analítica (BI) dirigida pelo catálogo ────────────────────────────────────────
+  // Discriminador de motor. Ausente ou 'legacy' = indicador antigo, calculado 100% no
+  // navegador pelo custom-indicator-engine (comportamento inalterado). 'catalog' = indicador
+  // novo, cujos campos/filtros vêm do catálogo do servidor e cuja conta roda em SQL via
+  // POST /api/analytics/query. Os dois convivem: nenhum indicador salvo é afetado.
+  engine?: IndicatorEngine;
+  // Preenchido só quando engine === 'catalog'. Os campos legados acima ficam com seus padrões
+  // (EMPTY_CONFIG) só pra satisfazer o tipo — não são lidos no caminho 'catalog'.
+  catalog?: CatalogIndicatorConfig;
+}
+
+export type IndicatorEngine = 'legacy' | 'catalog';
+export type CatalogChartType = 'bar' | 'pie' | 'line' | 'treemap' | 'bubble' | 'parallel' | 'slope' | 'boxplot';
+
+// Config de um indicador dirigido pelo catálogo. Espelha a AST que o backend compila
+// (backend/src/analytics/queryCompiler.ts), mais a apresentação (visualização, cor via chaves
+// do catálogo). `source`/`measure`/`groupBy`/`filters[].field` são CHAVES do catálogo — o
+// servidor é quem as resolve em SQL (whitelist), nunca o cliente.
+export interface CatalogIndicatorConfig {
+  source: string;
+  aggregation: Aggregation;        // count | sum | avg | min | max
+  measure: string | null;          // chave de medida (obrigatório p/ sum/avg/min/max)
+  groupBy: string | null;          // chave de dimensão (Eixo X)
+  groupBy2: string | null;         // 2ª dimensão (pivot/matriz) — só vale em gráfico com groupBy
+  filters: FilterSpec[];           // campo/operador/valor
+  visualization: IndicatorVisualization; // 'number' | 'chart'
+  chartType: CatalogChartType | null;
+  // Campos extras dos gráficos avançados: bolha [x,y,tamanho], slope [A,B], paralelas [3..6],
+  // box plot [campo]. Vazio para os gráficos básicos (que usam measure/aggregation simples).
+  measures?: string[];
+  // Modo Número + Agrupar por: qual grupo (key) o número mostra. Null = total geral.
+  groupValue: string | null;
+  // Unidade do valor exibido, só pra formatação (herdada da medida ou 'count').
+  unit: FieldUnit | null;
+  // Rótulo da medida/contagem, pra legenda do card.
+  measureLabel: string;
+}
+
+export function blankCatalogConfig(): CatalogIndicatorConfig {
+  return {
+    source: 'cards',
+    aggregation: 'count',
+    measure: null,
+    groupBy: null,
+    groupBy2: null,
+    filters: [],
+    visualization: 'number',
+    chartType: null,
+    groupValue: null,
+    unit: 'count',
+    measureLabel: 'Cards',
+  };
+}
+
+// Formata um valor do indicador de catálogo conforme a unidade e a agregação. Contagem sempre
+// é inteiro; soma/média/min/máx seguem a unidade da medida.
+export function formatCatalogValue(unit: FieldUnit | null, aggregation: Aggregation, value: number): string {
+  if (aggregation === 'count') return value.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+  switch (unit) {
+    case 'currency':
+      return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+    case 'percent':
+      return `${value.toFixed(1)}%`;
+    case 'months':
+      return `${value.toFixed(1)} meses`;
+    case 'fte':
+      return `${value.toFixed(1)} FTEs`;
+    case 'hours':
+      return `${value.toFixed(1)} h`;
+    default:
+      return value.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+  }
 }
 
 export const GROUP_BY_LABELS: Record<GroupByDimension, string> = {
