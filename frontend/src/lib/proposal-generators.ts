@@ -7,7 +7,7 @@ import PizZip from 'pizzip';
 import mammoth from 'mammoth';
 import html2canvas from 'html2canvas';
 import { calculateRPA } from './rpa-calculator';
-import { calculateAI } from './ai-calculator';
+import { calculateAI, deriveAnaliseTecnica, VEREDITO_OPTIONS, SCORECARD_CRITERIOS } from './ai-calculator';
 import { apiGetPPTXTemplate, apiAIChat } from './api';
 
 export interface ProposalData {
@@ -434,31 +434,55 @@ async function buildTemplateData(data: ProposalData) {
     totalInvestimento: fmtBRL(totalCusto),
     premissasFormatadas,
     premises: data.premises.map(texto => ({ texto })),
-    estimates: data.estimates.map((e, i) => ({
-      nome: e.nome,
-      tipo: e.type.toUpperCase(),
-      area: e.area || '—',
-      frequencia: e.frequencia || '—',
-      horas: fmtHoras(e.results.propostaHoras),
-      viabilidade: e.results.viabilidade,
-      roiAnual: fmtBRL(e.results.beneficiosAnuais),
-      investimento: fmtBRL(e.results.custoPropostaTotal),
-      payback: `${e.results.paybackEstimado.toFixed(1)} meses`,
-      custoImplantacao: fmtBRL(Number(e.row?.custo_implantacao ?? 0)),
-      sistemas: e.row?.sistemas_utilizados || '—',
-      qtdColaboradores: String(e.row?.qtd_colaboradores ?? '—'),
-      custoMensal: e.row?.custo_total_mensal ? fmtBRL(Number(e.row.custo_total_mensal)) : '—',
-      volumeTransacoes: String(e.row?.volume_transacoes ?? '—'),
-      tempoMedioTransacao: e.row?.tempo_medio_transacao ? `${e.row.tempo_medio_transacao} min` : '—',
-      cargaHorariaDiaria: e.row?.carga_horaria_diaria ? `${e.row.carga_horaria_diaria}h` : '—',
-      mediaDiasMes: String(e.row?.media_dias_mes ?? '—'),
-      mediaErrosHumanos: e.row?.media_erros_humanos ? `${e.row.media_erros_humanos}%` : '—',
-      percentualDigital: e.row?.percentual_digital ? `${e.row.percentual_digital}%` : '—',
-      passoAPasso: formattedPassos[i],
-      ...parsePassos(formattedPassos[i]),
-      comentarios: e.row?.comentarios || '—',
-      linkEspecificacao: e.row?.link_especificacao || '—',
-    })),
+    estimates: data.estimates.map((e, i) => {
+      // Análise Técnica (JSONB por estimativa) — exposta como variáveis dentro de {{#estimates}}.
+      const at = (e.row?.analise_tecnica ?? {}) as Partial<import('./ai-calculator').AnaliseTecnica>;
+      const atd = deriveAnaliseTecnica(at as import('./ai-calculator').AnaliseTecnica);
+      return {
+        nome: e.nome,
+        tipo: e.type.toUpperCase(),
+        area: e.area || '—',
+        frequencia: e.frequencia || '—',
+        horas: fmtHoras(e.results.propostaHoras),
+        viabilidade: e.results.viabilidade,
+        roiAnual: fmtBRL(e.results.beneficiosAnuais),
+        investimento: fmtBRL(e.results.custoPropostaTotal),
+        payback: `${e.results.paybackEstimado.toFixed(1)} meses`,
+        custoImplantacao: fmtBRL(Number(e.row?.custo_implantacao ?? 0)),
+        sistemas: e.row?.sistemas_utilizados || '—',
+        qtdColaboradores: String(e.row?.qtd_colaboradores ?? '—'),
+        custoMensal: e.row?.custo_total_mensal ? fmtBRL(Number(e.row.custo_total_mensal)) : '—',
+        volumeTransacoes: String(e.row?.volume_transacoes ?? '—'),
+        tempoMedioTransacao: e.row?.tempo_medio_transacao ? `${e.row.tempo_medio_transacao} min` : '—',
+        cargaHorariaDiaria: e.row?.carga_horaria_diaria ? `${e.row.carga_horaria_diaria}h` : '—',
+        mediaDiasMes: String(e.row?.media_dias_mes ?? '—'),
+        mediaErrosHumanos: e.row?.media_erros_humanos ? `${e.row.media_erros_humanos}%` : '—',
+        percentualDigital: e.row?.percentual_digital ? `${e.row.percentual_digital}%` : '—',
+        passoAPasso: formattedPassos[i],
+        ...parsePassos(formattedPassos[i]),
+        comentarios: e.row?.comentarios || '—',
+        linkEspecificacao: e.row?.link_especificacao || '—',
+        // ── Análise Técnica ──────────────────────────────────────────────────────────────
+        veredito: VEREDITO_OPTIONS.find(o => o.value === at.veredito)?.label ?? '—',
+        justificativaViabilidade: at.justificativa || '—',
+        sugestaoPoC: at.sugestaoPoC || '—',
+        escopo: at.escopo || '—',
+        premissasTecnicas: at.premissas || '—',
+        restricoes: at.restricoes || '—',
+        dinamicaExecucao: at.dinamicaExecucao || '—',
+        analiseTecnicaPassoAPasso: at.analisePassoAPasso || '—',
+        impedimentos: at.impedimentos || '—',
+        riscos: at.riscos || '—',
+        scoreTecnico: String(atd.score),
+        esforcoHoras: `${atd.esforcoHoras}h`,
+        senioridade: atd.senioridade || '—',
+        scorecard: (at.scorecard ?? []).map((it, idx) => ({
+          criterio: SCORECARD_CRITERIOS[idx] ?? `Critério ${idx + 1}`,
+          nota: it?.nota != null ? String(it.nota) : '—',
+          justificativa: it?.justificativa || '—',
+        })),
+      };
+    }),
   };
 }
 

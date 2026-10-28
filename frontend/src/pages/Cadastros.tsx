@@ -781,6 +781,22 @@ const TEMPLATE_VARIABLES = [
     { key: '{{comentarios}}', desc: 'Comentários / observações adicionais' },
     { key: '{{linkEspecificacao}}', desc: 'Link da especificação técnica' },
   ]},
+  { group: 'Análise Técnica — também dentro de {{#estimates}} ... {{/estimates}}', vars: [
+    { key: '{{veredito}}', desc: 'Veredito (Viável / Viável com ressalvas / Inviável ...)' },
+    { key: '{{justificativaViabilidade}}', desc: 'Justificativa do veredito' },
+    { key: '{{sugestaoPoC}}', desc: 'Sugestão de Prova de Conceito (PoC)' },
+    { key: '{{escopo}}', desc: 'Escopo' },
+    { key: '{{premissasTecnicas}}', desc: 'Premissas técnicas' },
+    { key: '{{restricoes}}', desc: 'Restrições' },
+    { key: '{{dinamicaExecucao}}', desc: 'Dinâmica de execução' },
+    { key: '{{analiseTecnicaPassoAPasso}}', desc: 'Análise do passo a passo (da aba Análise Técnica)' },
+    { key: '{{impedimentos}}', desc: 'Impedimentos' },
+    { key: '{{riscos}}', desc: 'Riscos' },
+    { key: '{{scoreTecnico}}', desc: 'Score do scorecard (soma das notas)' },
+    { key: '{{esforcoHoras}}', desc: 'Esforço estimado em horas (derivado do score)' },
+    { key: '{{senioridade}}', desc: 'Senioridade sugerida (derivada do score)' },
+    { key: '{{#scorecard}} ... {{/scorecard}}', desc: 'Loop dos critérios do scorecard — dentro dele use {{criterio}}, {{nota}} e {{justificativa}}' },
+  ]},
 ];
 
 function fmtBytes(b: number) {
