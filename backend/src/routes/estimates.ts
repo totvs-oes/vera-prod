@@ -212,7 +212,7 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
         aprendizado_continuo = $39, apis_integrados = $40, percentual_nao_estruturado = $41,
         documentacao = $42, homologacao = $43, operacao_assistida = $44, acrescimo_horas = $45,
         margem_percentual = $46, percentual_sustentacao = $47, custo_medio_rpa = $48, custo_implantacao = $49, margem_recorrente = $50, comentarios = $51,
-        analise_tecnica = $52, metrics_snapshot = $53,
+        analise_tecnica = COALESCE($52, analise_tecnica), metrics_snapshot = $53,
         updated_at = NOW()
       WHERE id = $54
       RETURNING *`,
@@ -268,7 +268,9 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
         d.custoImplantacao ?? 0,
         d.margemRecorrente ?? 0,
         d.comentarios ?? '',
-        JSON.stringify(d.analiseTecnica ?? {}),
+        // null quando o payload não traz análise técnica (edições inline/em massa) → COALESCE
+        // preserva a existente em vez de zerá-la para {}.
+        d.analiseTecnica !== undefined ? JSON.stringify(d.analiseTecnica) : null,
         d.metricsSnapshot ? JSON.stringify(d.metricsSnapshot) : null,
         id,
       ]

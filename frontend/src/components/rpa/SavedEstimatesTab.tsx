@@ -60,7 +60,9 @@ function dbRowToInputs(row: any): any {
     custoMedioRPA: Number(row.custo_medio_rpa ?? 0),
     custoImplantacao: Number(row.custo_implantacao ?? 0),
     comentarios: row.comentarios ?? "",
-    analiseTecnica: row.analise_tecnica ?? blankAnaliseTecnica(),
+    // Mescla sobre o default para garantir que scorecard/matriz existam mesmo em linhas antigas
+    // salvas como {} — senão a validação da Análise Técnica quebra ao editar.
+    analiseTecnica: { ...blankAnaliseTecnica(), ...(row.analise_tecnica ?? {}) },
   };
 
   if (isAI) {
