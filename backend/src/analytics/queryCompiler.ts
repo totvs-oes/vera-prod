@@ -126,13 +126,20 @@ export function compile(spec: QuerySpec): CompiledQuery {
   const where = buildWhere(source, spec.filters ?? [], params);
   const mode = spec.mode ?? 'aggregate';
 
+  // Cast numérico TOLERANTE a texto: várias colunas são salvas como string (ex.: qtd_etapas),
+  // e SUM/AVG numa coluna text explode. Converte via text e só aceita o que casa com um número
+  // (inteiro/decimal, opcionalmente negativo); o resto vira NULL (ignorado pelas agregações).
+  // Nunca é texto do usuário — sempre a expressão do catálogo.
+  const numeric = (sql: string): string =>
+    `(CASE WHEN (${sql})::text ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN (${sql})::text::numeric ELSE NULL END)`;
+
   // Expressão SQL de uma medida sob uma agregação (count ignora o campo → COUNT(*)).
   const measureExpr = (field: string, agg: Aggregation): string => {
     if (agg === 'count') return 'COUNT(*)::float8';
     const m = getField(source, field);
     if (!m) throw new QueryError(`Campo de medida desconhecido: "${field}".`);
     if (m.role !== 'measure') throw new QueryError(`"${field}" não é um campo numérico agregável.`);
-    return `${agg.toUpperCase()}(${m.sql})::float8`;
+    return `${agg.toUpperCase()}(${numeric(m.sql)})::float8`;
   };
   const requireDim = (key: string | null | undefined, ctx: string) => {
     if (!key) throw new QueryError(`${ctx} exige uma dimensão (groupBy).`);
@@ -163,7 +170,7 @@ export function compile(spec: QuerySpec): CompiledQuery {
     const m = getField(source, spec.measure);
     if (!m) throw new QueryError(`Campo de medida desconhecido: "${spec.measure}".`);
     if (m.role !== 'measure') throw new QueryError(`"${spec.measure}" não é um campo numérico.`);
-    const x = `(${m.sql})::float8`;
+    const x = numeric(m.sql);
     const limit = clampLimit(spec.limit, 100, 1000);
     const text =
       `SELECT ${dim.sql} AS group_key, ` +
@@ -203,7 +210,7 @@ export function compile(spec: QuerySpec): CompiledQuery {
     if (!measure) throw new QueryError(`Campo de medida desconhecido: "${spec.measure}".`);
     if (measure.role !== 'measure') throw new QueryError(`"${spec.measure}" não é um campo numérico agregável.`);
     const fn = agg.toUpperCase();
-    valueExpr = `${fn}(${measure.sql})::float8`;
+    valueExpr = `${fn}(${numeric(measure.sql)})::float8`;
   }
 
   if (spec.groupBy) {
