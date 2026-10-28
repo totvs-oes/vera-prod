@@ -113,8 +113,8 @@ const AICalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
     if (!inputs.entradaDados)          e.push("Entrada de Dados não selecionada (Viabilidade)");
     if (!inputs.estabilidadeProcesso)  e.push("Estabilidade do Processo não selecionada (Viabilidade)");
     if (!inputs.estabilidadeSistemas)  e.push("Estabilidade dos Sistemas não selecionada (Viabilidade)");
-    inputs.analiseTecnica?.scorecard.forEach((item, i) => {
-      if (item.nota != null && !item.justificativa.trim()) {
+    inputs.analiseTecnica?.scorecard?.forEach((item, i) => {
+      if (item.nota != null && !item.justificativa?.trim()) {
         e.push(`Justificativa da nota do critério ${i + 1} é obrigatória (Análise Técnica)`);
       }
     });
