@@ -11,6 +11,7 @@ import {
   apiDeletePipelineColumn,
 } from '@/lib/api';
 import { toast } from 'sonner';
+import { useAuth } from '@/context/AuthContext';
 
 interface PipelineContextType {
   columns: PipelineColumn[];
@@ -32,11 +33,13 @@ interface PipelineContextType {
 const PipelineContext = createContext<PipelineContextType | null>(null);
 
 export function PipelineProvider({ children }: { children: ReactNode }) {
+  const { token } = useAuth();
   const [columns, setColumns] = useState<PipelineColumn[]>([]);
   const [cards, setCards] = useState<PipelineCard[]>([]);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
+    setLoading(true);
     try {
       const [cols, cds] = await Promise.all([apiGetPipelineColumns(), apiGetPipelineCards()]);
       setColumns(cols);
@@ -48,7 +51,18 @@ export function PipelineProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  // Carrega o pipeline atrelado à autenticação: busca quando há token (login ou reidratação) e
+  // limpa ao sair. Antes isto rodava uma única vez na montagem — que acontece na tela de login,
+  // antes do token existir —, então os dados só vinham após um F5.
+  useEffect(() => {
+    if (token) {
+      refresh();
+    } else {
+      setColumns([]);
+      setCards([]);
+      setLoading(false);
+    }
+  }, [token, refresh]);
 
   const createCard = useCallback(async (data: Partial<PipelineCard>): Promise<PipelineCard | null> => {
     try {

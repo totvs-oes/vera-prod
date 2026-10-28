@@ -115,7 +115,11 @@ const migrations: Migration[] = [
     // não re-salvas) ficam com essas medidas nulas.
     id: '005_estimates_fact_snapshot_measures',
     sql: `
-      CREATE OR REPLACE VIEW vw_estimates_fact AS
+      -- DROP + CREATE (não CREATE OR REPLACE): a view 002 foi criada antes da coluna
+      -- metrics_snapshot existir, então agora o e.* mudaria a ordem/nome das colunas e o
+      -- Postgres recusa um REPLACE. Ninguém depende desta view, então o DROP é seguro.
+      DROP VIEW IF EXISTS vw_estimates_fact;
+      CREATE VIEW vw_estimates_fact AS
         SELECT e.*,
                (e.metrics_snapshot->>'roi')::float8                 AS snap_roi,
                (e.metrics_snapshot->>'payback')::float8             AS snap_payback,
