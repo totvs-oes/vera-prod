@@ -17,6 +17,7 @@ import usersRoutes from './routes/users';
 import rolesRoutes from './routes/roles';
 import customIndicatorsRoutes from './routes/customIndicators';
 import analyticsRoutes from './routes/analytics';
+import presentationsRoutes from './routes/presentations';
 import { runMigrations } from './migrations';
 dotenv.config();
 
@@ -57,6 +58,7 @@ app.use('/api/users', usersRoutes);
 app.use('/api/roles', rolesRoutes);
 app.use('/api/custom-indicators', customIndicatorsRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/presentations', presentationsRoutes);
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });

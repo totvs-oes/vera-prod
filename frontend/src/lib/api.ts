@@ -214,30 +214,6 @@ export async function apiDeleteWordTemplate(id: number): Promise<void> {
   if (!res.ok) throw new Error('Erro ao remover template');
 }
 
-// ── PPTX Template ─────────────────────────────────────────────────────────────
-
-export async function apiGetPPTXTemplate(): Promise<{ name: string; base64: string; size: number; uploadedAt: string | null; uploadedBy: string | null } | null> {
-  const res = await fetch(apiUrl('/api/settings/template/pptx'), {
-    headers: { Authorization: `Bearer ${getToken()}` },
-  });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error('Erro ao buscar template PPTX');
-  const data = await res.json();
-  return { ...data, size: Math.round((data.base64.length * 3) / 4) };
-}
-
-export async function apiUploadPPTXTemplate(name: string, base64: string, onProgress?: (pct: number) => void): Promise<void> {
-  await uploadInChunks('/api/settings/template/pptx/chunk', { name }, base64, onProgress);
-}
-
-export async function apiDeletePPTXTemplate(): Promise<void> {
-  const res = await fetch(apiUrl('/api/settings/template/pptx'), {
-    method: 'DELETE',
-    headers: { Authorization: `Bearer ${getToken()}` },
-  });
-  if (!res.ok) throw new Error('Erro ao remover template PPTX');
-}
-
 // ── Proposal Premises ─────────────────────────────────────────────────────────
 
 export async function apiGetPremises(): Promise<string[]> {
@@ -676,6 +652,7 @@ export async function apiGetUsers(): Promise<PlatformUser[]> {
 import type { Role, ScreenPermission } from '@/types/permissions';
 import type { CustomIndicator, CustomIndicatorConfig } from '@/types/customIndicator';
 import type { AnalyticsCatalog, QuerySpec, QueryResult, Exploration } from '@/types/analytics';
+import type { PresentationTemplate, PresentationTemplatePayload } from '@/types/presentation';
 export type { Role, ScreenPermission };
 
 export async function apiGetRoles(): Promise<Role[]> {
@@ -852,3 +829,40 @@ export async function apiDeleteExploration(id: string): Promise<void> {
     throw new Error(err.error ?? 'Erro ao excluir exploração');
   }
 }
+
+// ── apresentações (deck web parametrizável) ───────────────────────────────────
+
+export async function apiListPresentations(): Promise<PresentationTemplate[]> {
+  const res = await fetch(apiUrl('/api/presentations'), { headers: { Authorization: `Bearer ${getToken()}` } });
+  if (!res.ok) throw new Error('Erro ao buscar apresentações');
+  return res.json();
+}
+
+export async function apiCreatePresentation(data: PresentationTemplatePayload): Promise<PresentationTemplate> {
+  const res = await fetch(apiUrl('/api/presentations'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error ?? 'Erro ao criar apresentação'); }
+  return res.json();
+}
+
+export async function apiUpdatePresentation(id: string, data: Partial<PresentationTemplatePayload>): Promise<PresentationTemplate> {
+  const res = await fetch(apiUrl(`/api/presentations/${id}`), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error ?? 'Erro ao atualizar apresentação'); }
+  return res.json();
+}
+
+export async function apiDeletePresentation(id: string): Promise<void> {
+  const res = await fetch(apiUrl(`/api/presentations/${id}`), {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error ?? 'Erro ao excluir apresentação'); }
+}
+
