@@ -7,6 +7,7 @@ import { ArrowRight } from 'lucide-react';
 import type { DeckSlide } from './buildSlides';
 import type { ResolvedBlock } from '@/lib/presentation/renderTemplate';
 import type { TextStyle } from '@/types/presentation';
+import { POLY_POINTS, isPolyShape, type ShapeKind } from '@/lib/presentation/shapes';
 
 // Estilo de texto do bloco (fonte/tamanho/cor/negrito), com defaults por tipo.
 const txtStyle = (st: TextStyle | undefined, defSize: number, defBold: boolean): React.CSSProperties => ({
@@ -286,7 +287,16 @@ function BlocksSlide({ slide }: { slide: DeckSlide }) {
         <div style={horiz ? { width: '100%', height: thick, background: col } : { height: '100%', width: thick, background: col }} />
       </div>;
     }
-    if (b.type === 'shape') return null; // o visual é a própria caixa (box)
+    if (b.type === 'shape') {
+      const pts = POLY_POINTS[b.shapeKind as ShapeKind];
+      if (!pts) return null; // rect/ellipse: o visual é a própria caixa (box)
+      const bw = b.box?.borderWidth;
+      return (
+        <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ display: 'block' }}>
+          <polygon points={pts} fill={b.box?.fill || accent} stroke={bw ? (b.box?.borderColor || '#000000') : 'none'} strokeWidth={bw || 0} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+      );
+    }
     if (b.type === 'image' && b.src) return <img src={b.src} alt="" className="max-h-full max-w-full object-contain mx-auto" draggable={false} />;
     if (b.type === 'chart') {
       const data = b.chart ?? [];
@@ -341,12 +351,14 @@ function BlocksSlide({ slide }: { slide: DeckSlide }) {
       {positioned.map((b) => {
         const bx = b.box;
         const isText = b.type === 'heading' || b.type === 'richText' || b.type === 'bullets';
+        // Formas poligonais e linha desenham o próprio preenchimento/borda — a caixa não aplica.
+        const drawsOwn = b.type === 'line' || (b.type === 'shape' && isPolyShape(b.shapeKind));
         return (
           <div key={b.id} className={isText ? 'absolute' : 'absolute overflow-hidden'} style={{
             left: b.pos!.x, top: b.pos!.y, width: b.pos!.w, height: b.pos!.h,
-            background: b.type === 'line' ? undefined : (bx?.fill ?? b.textStyle?.bg),
-            border: bx?.borderWidth ? `${bx.borderWidth}px solid ${bx.borderColor || '#000000'}` : undefined,
-            borderRadius: b.shapeKind === 'ellipse' ? '50%' : (bx?.radius || undefined),
+            background: drawsOwn ? undefined : (bx?.fill ?? b.textStyle?.bg),
+            border: !drawsOwn && bx?.borderWidth ? `${bx.borderWidth}px solid ${bx.borderColor || '#000000'}` : undefined,
+            borderRadius: b.shapeKind === 'ellipse' ? '50%' : (!drawsOwn && bx?.radius ? bx.radius : undefined),
             boxShadow: bx?.shadow ? '0 8px 24px rgba(0,0,0,0.28)' : undefined,
             opacity: bx?.opacity != null ? bx.opacity : undefined,
           }}>

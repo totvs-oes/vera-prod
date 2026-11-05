@@ -28,7 +28,7 @@ export interface ResolvedBlock {
   pos?: { x: number; y: number; w: number; h: number };
   textStyle?: TextStyle;
   box?: BoxStyle;
-  shapeKind?: 'rect' | 'ellipse';
+  shapeKind?: string;
 }
 
 function resolveBlock(b: Block, ctx: TokenContext, appValues: Record<string, string>, chartData: Record<string, ChartPoint[]>): ResolvedBlock {

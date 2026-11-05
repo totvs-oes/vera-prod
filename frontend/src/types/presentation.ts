@@ -40,7 +40,8 @@ export interface Block {
   align?: 'left' | 'center';
   style?: TextStyle;          // formatação de texto (heading / richText / bullets)
   box?: BoxStyle;             // fundo/borda/cantos/sombra/opacidade da caixa
-  shapeKind?: 'rect' | 'ellipse'; // shape
+  shapeKind?: string; // shape (ver lib/presentation/shapes.ts)
+  lockAspect?: boolean;       // imagem: trava de proporção no editor (não afeta a renderização)
   // Condicional: ocultar o bloco quando não há dado (vazio) ou quando o token `showIf` vier vazio.
   hideWhenEmpty?: boolean;
   showIf?: string;            // token {{escopo.campo}}; mostra o bloco só se resolver para algo
