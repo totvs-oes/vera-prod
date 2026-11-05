@@ -4,7 +4,8 @@ import { Plus, Trash2, ChevronUp, ChevronDown, ChevronLeft, Copy, Save, Presenta
   Heading, Type, List, LayoutGrid, Table as TableIcon, BarChart3, Image as ImageIcon, MousePointerClick, Undo2, Redo2, CopyPlus,
   Grid3x3, BringToFront, SendToBack, AlignHorizontalJustifyStart, AlignHorizontalJustifyCenter, AlignHorizontalJustifyEnd,
   AlignVerticalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd,
-  AlignHorizontalSpaceBetween, AlignVerticalSpaceBetween, Minus, Loader2, Boxes, Braces, Palette, Square, Slash, StickyNote, MonitorPlay, CheckCheck } from 'lucide-react';
+  AlignHorizontalSpaceBetween, AlignVerticalSpaceBetween, Minus, Loader2, Boxes, Braces, Palette, Square, Slash, StickyNote, MonitorPlay, CheckCheck,
+  SlidersHorizontal, X, Lock, Maximize2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import AppLayout from '@/components/AppLayout';
 import { PageTitle } from '@/components/PageTitle';
@@ -19,15 +20,16 @@ import { apiListPresentations, apiCreatePresentation, apiUpdatePresentation, api
 import { buildEstimateItems, type ProposalData } from '@/lib/proposal-generators';
 import { buildTokenContext, resolveText, type BcMetrics } from '@/lib/presentation/resolveTokens';
 import { ClientComboboxField } from '@/components/ClientComboboxField';
-import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { Popover, PopoverTrigger, PopoverContent, PopoverClose } from '@/components/ui/popover';
 import { Command, CommandInput, CommandList, CommandEmpty, CommandItem } from '@/components/ui/command';
-import type { PresentationTemplate, Slide, Block, BlockType, KpiItem, TokenScope, DeckFooter } from '@/types/presentation';
+import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem } from '@/components/ui/context-menu';
+import type { PresentationTemplate, Slide, Block, BlockType, KpiItem, TableColumn, TokenScope, DeckFooter } from '@/types/presentation';
 import type { AnalyticsCatalog } from '@/types/analytics';
 import { BASE_TOKENS, LOOP_SOURCES, SCOPE_LABELS, SCOPE_ORDER, tokensByScope, type TokenDef } from '@/lib/presentation/tokenCatalog';
 import { renderTemplate } from '@/lib/presentation/renderTemplate';
 import type { TokenContext } from '@/lib/presentation/resolveTokens';
-import { totvsSeedSlides } from '@/lib/presentation/seedTotvs';
 import { SLIDE_PRESETS } from '@/lib/presentation/slidePresets';
+import { SHAPES, POLY_POINTS, type ShapeKind } from '@/lib/presentation/shapes';
 import { SlideView } from '@/components/propostas/DeckSlides';
 import { BcMetricsComputer, useClientBc, useAppResolution } from '@/components/propostas/useDeckResolution';
 import { ProposalDeck } from '@/components/propostas/ProposalDeck';
@@ -101,6 +103,7 @@ export default function Apresentacoes() {
   const editTaRef = useRef<HTMLTextAreaElement | null>(null); // textarea ativa da edição inline
   const [dataScope, setDataScope] = useState<TokenScope>('proposta'); // escopo ("tela") do seletor de dado
   const [grid, setGrid] = useState(false); // grade + snap à grade no canvas
+  const [formatOpen, setFormatOpen] = useState(false); // painel "Formatar imagem" (lado direito)
   const [presenting, setPresenting] = useState(false); // abre o apresentador (deck ao vivo + PDF)
   const [autoState, setAutoState] = useState<'idle' | 'saving' | 'saved'>('idle'); // autosave
   const savedRef = useRef<string | null>(null); // última versão salva (serializada) p/ autosave
@@ -132,7 +135,7 @@ export default function Apresentacoes() {
   useEffect(() => { if (!previewBc) setBcMetrics(null); }, [previewBc]);
   const previewCtx = useMemo(() => (previewData ? buildTokenContext(previewData, bcMetrics) : demoContext()), [previewData, bcMetrics]);
   const [pendingToken, setPendingToken] = useState<TokenDef | null>(null); // "carimbo" armado: clique no slide posiciona
-  useEffect(() => { setSelIds([]); setEditingId(null); }, [sel]); // trocar de slide limpa seleção/edição
+  useEffect(() => { setSelIds([]); setEditingId(null); setFormatOpen(false); }, [sel]); // trocar de slide limpa seleção/edição
   // Edição de texto inline no canvas (duplo-clique).
   const startEditBlock = (bid: string) => { checkpointSlides(); setSelIds([bid]); setEditingId(bid); };
   const editBlockText = (bid: string, value: string) => {
@@ -162,7 +165,6 @@ export default function Apresentacoes() {
 
   const open = (t: PresentationTemplate) => { setCurrent(t); setName(t.name); setShared(t.shared); setAccent(t.accent ?? ''); setFont(t.font ?? ''); setFooter(t.footer ?? {}); resetSlides(t.slides.length ? t.slides : [blankSlide()]); setSel(0); setView('editor'); savedRef.current = null; setAutoState('idle'); };
   const novo = () => { setCurrent(null); setName('Nova apresentação'); setShared(false); setAccent(''); setFont(''); setFooter({}); resetSlides([blankSlide()]); setSel(0); setView('editor'); };
-  const seedTotvs = () => { setCurrent(null); setName('Apresentação TOTVS'); setShared(false); setAccent('#CDEB45'); setFont(''); setFooter({}); resetSlides(totvsSeedSlides()); setSel(0); setView('editor'); };
 
   // Verifica problemas comuns: elementos fora do slide e tokens desconhecidos (no preview real).
   const validate = () => {
@@ -230,12 +232,13 @@ export default function Apresentacoes() {
   const slide = slides[sel];
   const selBlockId = selIds.length === 1 ? selIds[0] : null;
   const selBlock = slide?.blocks.find((b) => b.id === selBlockId) ?? null;
+  const showFormat = formatOpen && selBlock?.type === 'image'; // painel de formatação só p/ imagem selecionada
   const selBlocks = slide ? slide.blocks.filter((b) => selIds.includes(b.id) && b.pos) : [];
   const patchSlide = (p: Partial<Slide>, record = true) => setSlides((s) => s.map((x, i) => (i === sel ? { ...x, ...p } : x)), record);
   // record=false durante arrastar/redimensionar (um único passo de histórico via checkpoint no início).
   const patchBlock = (bid: string, p: Partial<Block>, record = true) =>
     setSlides((s) => s.map((x, i) => (i === sel ? { ...x, blocks: x.blocks.map((b) => (b.id === bid ? { ...b, ...p } : b)) } : x)), record);
-  const addBlock = (type: BlockType) => {
+  const addBlock = (type: BlockType, shapeKind: ShapeKind = 'rect') => {
     const src0 = catalog?.sources[0];
     const dim0 = src0?.fields.find((f) => f.role === 'dimension')?.key ?? '';
     const id = uid();
@@ -245,7 +248,7 @@ export default function Apresentacoes() {
       ...(type === 'kpiGrid' ? { kpis: [] } : {}),
       ...(type === 'table' || type === 'loopCards' ? { columns: [], loop: 'estimativas' } : {}),
       ...(type === 'chart' ? { chart: { source: src0?.key ?? 'cards', aggregation: 'count', measure: null, groupBy: dim0 } } : {}),
-      ...(type === 'shape' ? { shapeKind: 'rect', box: { fill: '#2BC4DE', radius: 12 } } : {}),
+      ...(type === 'shape' ? { shapeKind, box: { fill: '#2BC4DE', ...(shapeKind === 'rect' ? { radius: 12 } : {}) } } : {}),
       ...(type === 'line' ? { box: { borderWidth: 3 } } : {}),
     }] });
     setSelIds([id]); // já seleciona o novo elemento (abre a barra contextual dele)
@@ -395,9 +398,6 @@ export default function Apresentacoes() {
             <div className="flex items-center justify-between">
               <PageTitle title="Apresentações" description="Escolha uma apresentação para editar ou crie uma nova. Os dados são puxados automaticamente — sem código." />
               <div className="flex items-center gap-2">
-                <Button size="sm" variant="outline" className="gap-1.5" onClick={seedTotvs}>
-                  <Presentation className="w-3.5 h-3.5" /> Modelo TOTVS
-                </Button>
                 <Button size="sm" className="gap-1.5" onClick={novo}><Plus className="w-3.5 h-3.5" /> Nova</Button>
               </div>
             </div>
@@ -405,7 +405,7 @@ export default function Apresentacoes() {
             {list.length === 0 ? (
               <div className="glass-card flex flex-col items-center justify-center gap-3 py-20 text-center">
                 <Presentation className="w-8 h-8 text-muted-foreground" />
-                <p className="text-sm text-muted-foreground">Nenhuma apresentação ainda.<br />Crie uma nova ou comece pelo modelo TOTVS.</p>
+                <p className="text-sm text-muted-foreground">Nenhuma apresentação ainda.<br />Clique em "Nova" para começar.</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -497,7 +497,7 @@ export default function Apresentacoes() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-6 items-start">
+            <div className={cn('grid grid-cols-1 gap-6 items-start', showFormat ? 'lg:grid-cols-[220px_1fr_300px]' : 'lg:grid-cols-[220px_1fr]')}>
               {/* Coluna esquerda: painel de slides (miniaturas estilo PowerPoint) */}
               <div className="glass-card p-2 space-y-2 max-h-[72vh] overflow-y-auto">
                 {slides.map((s, i) => (
@@ -533,13 +533,36 @@ export default function Apresentacoes() {
                 <div className="glass-card p-2 space-y-2">
                   <div className="flex items-center gap-1 flex-wrap">
                     <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground px-2 self-stretch flex items-center border-r border-border mr-1">Inserir</span>
-                    {BLOCK_TYPES.map((t) => (
+                    {BLOCK_TYPES.map((t) => (t.value === 'shape' ? (
+                      <Popover key={t.value}>
+                        <PopoverTrigger asChild>
+                          <button title="Adicionar forma — escolha o tipo"
+                            className="flex flex-col items-center justify-center gap-1 px-3 py-1.5 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground min-w-[60px]">
+                            <t.icon className="w-5 h-5" />
+                            <span className="text-[10px] leading-none flex items-center gap-0.5">{t.label}<ChevronDown className="w-3 h-3" /></span>
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-60 p-2" align="start">
+                          <div className="text-[10px] uppercase tracking-wide text-muted-foreground px-1 pb-1.5">Escolha a forma</div>
+                          <div className="grid grid-cols-5 gap-1.5">
+                            {SHAPES.map((s) => (
+                              <PopoverClose asChild key={s.kind}>
+                                <button onClick={() => addBlock('shape', s.kind)} title={s.label}
+                                  className="aspect-square rounded border border-border hover:bg-muted hover:border-primary flex items-center justify-center p-1.5 text-foreground">
+                                  {shapeMini(s.kind)}
+                                </button>
+                              </PopoverClose>
+                            ))}
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                    ) : (
                       <button key={t.value} onClick={() => addBlock(t.value)} title={`Adicionar ${t.label}`}
                         className="flex flex-col items-center justify-center gap-1 px-3 py-1.5 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground min-w-[60px]">
                         <t.icon className="w-5 h-5" />
                         <span className="text-[10px] leading-none">{t.label}</span>
                       </button>
-                    ))}
+                    )))}
                     <div className="ml-auto flex items-center gap-2 pl-2 border-l border-border">
                       <button onClick={() => setGrid((g) => !g)} className={cn('h-8 w-8 flex items-center justify-center rounded border', grid ? 'border-primary text-primary' : 'border-border text-muted-foreground')} title="Grade (snap)"><Grid3x3 className="w-4 h-4" /></button>
                       <ShadcnSelect value={slide.theme} onValueChange={(v) => patchSlide({ theme: v as 'dark' | 'light' })}>
@@ -599,7 +622,8 @@ export default function Apresentacoes() {
                   {/* Viewport de altura fixa: o zoom rola aqui dentro, sem mexer no layout da página */}
                   <div className="overflow-auto rounded-md" style={{ height: '56vh' }}>
                     <EditableCanvas resolved={previewSlides[sel]} source={slide} selectedIds={selIds} onSelectIds={setSelIds} onPatch={(bid, pos) => patchBlock(bid, { pos }, false)} onPatchMany={(u) => patchBlocks(u, false)} onDragStart={checkpointSlides} placing={!!pendingToken} onPlace={placeToken} showGrid={grid} zoom={zoom}
-                      editingId={editingId} onEdit={startEditBlock} onText={editBlockText} onEditEnd={() => setEditingId(null)} taRef={editTaRef} />
+                      editingId={editingId} onEdit={startEditBlock} onText={editBlockText} onEditEnd={() => setEditingId(null)} taRef={editTaRef}
+                      onFormat={(id) => { setSelIds([id]); setFormatOpen(true); }} />
                   </div>
                   <p className="text-[10px] text-muted-foreground mt-1.5">
                     {pendingToken ? 'Clique no slide para posicionar a tag selecionada (Esc cancela).'
@@ -615,6 +639,11 @@ export default function Apresentacoes() {
                   <Textarea value={slide.notes ?? ''} onChange={(e) => patchSlide({ notes: e.target.value })} rows={2} className="text-sm" placeholder="Anotações que aparecem só para você ao apresentar (aceita tokens)." />
                 </div>
               </div>
+
+              {/* Painel "Formatar imagem" (3ª coluna, estilo PowerPoint) */}
+              {showFormat && selBlock && (
+                <ImageFormatPanel block={selBlock} onChange={(p) => patchBlock(selBlock.id, p)} onClose={() => setFormatOpen(false)} />
+              )}
             </div>
           </>
         )}
@@ -639,6 +668,70 @@ function SlideThumb({ resolved }: { resolved?: ReturnType<typeof renderTemplate>
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+// Painel "Formatar imagem" (lado direito, estilo PowerPoint): posição/tamanho em px do palco
+// (1280×720), trava de proporção e "ajustar à proporção da imagem" (usa as dimensões reais).
+function ImageFormatPanel({ block, onChange, onClose }: { block: Block; onChange: (p: Partial<Block>) => void; onClose: () => void }) {
+  const [nat, setNat] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    setNat(null);
+    const src = block.src; if (!src) return;
+    const img = new Image();
+    img.onload = () => setNat({ w: img.naturalWidth, h: img.naturalHeight });
+    img.src = src;
+  }, [block.src]);
+
+  const p = block.pos ?? { x: 0, y: 0, w: 560, h: 420 };
+  const ratio = p.h ? p.w / p.h : 1;
+  const setPos = (patch: Partial<typeof p>) => onChange({ pos: { ...p, ...patch } });
+  const onW = (v: number) => { const w = clamp(Math.round(v) || 20, 20, 1280); setPos(block.lockAspect ? { w, h: clamp(Math.round(w / ratio), 20, 720) } : { w }); };
+  const onH = (v: number) => { const h = clamp(Math.round(v) || 20, 20, 720); setPos(block.lockAspect ? { h, w: clamp(Math.round(h * ratio), 20, 1280) } : { h }); };
+  const fitToImage = () => {
+    if (!nat || !nat.w || !nat.h) return;
+    let w = p.w, h = Math.round(w * nat.h / nat.w);
+    if (h > 720) { h = 720; w = Math.round(h * nat.w / nat.h); }
+    onChange({ pos: { ...p, w, h } });
+  };
+  const fieldCls = 'h-8 w-full text-xs';
+
+  return (
+    <div className="glass-card p-3 space-y-3 lg:sticky lg:top-4 self-start">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-semibold flex items-center gap-1.5"><SlidersHorizontal className="w-3.5 h-3.5" /> Formatar imagem</span>
+        <button onClick={onClose} className="p-1 text-muted-foreground hover:text-foreground" title="Fechar"><X className="w-4 h-4" /></button>
+      </div>
+
+      <div className="space-y-1.5">
+        <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Posição (px)</span>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="text-[11px] text-muted-foreground">L<Input type="number" value={Math.round(p.x)} onChange={(e) => setPos({ x: Math.round(Number(e.target.value)) })} className={fieldCls} /></label>
+          <label className="text-[11px] text-muted-foreground">T<Input type="number" value={Math.round(p.y)} onChange={(e) => setPos({ y: Math.round(Number(e.target.value)) })} className={fieldCls} /></label>
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Tamanho (px)</span>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="text-[11px] text-muted-foreground">Larg.<Input type="number" value={Math.round(p.w)} onChange={(e) => onW(Number(e.target.value))} className={fieldCls} /></label>
+          <label className="text-[11px] text-muted-foreground">Alt.<Input type="number" value={Math.round(p.h)} onChange={(e) => onH(Number(e.target.value))} className={fieldCls} /></label>
+        </div>
+      </div>
+
+      <button onClick={() => onChange({ lockAspect: !block.lockAspect })}
+        className={cn('w-full h-8 rounded border text-[11px] flex items-center justify-center gap-1.5', block.lockAspect ? 'border-primary text-primary' : 'border-border text-muted-foreground hover:text-foreground')}
+        title="Manter proporção ao redimensionar">
+        <Lock className="w-3.5 h-3.5" /> Manter proporção {block.lockAspect ? '(ligado)' : '(desligado)'}
+      </button>
+
+      <button onClick={fitToImage} disabled={!nat}
+        className="w-full h-8 rounded border border-border text-[11px] flex items-center justify-center gap-1.5 text-muted-foreground hover:text-foreground disabled:opacity-50"
+        title="Ajustar a caixa à proporção original da imagem (remove as bordas vazias)">
+        <Maximize2 className="w-3.5 h-3.5" /> Ajustar à proporção da imagem
+      </button>
+      <p className="text-[10px] text-muted-foreground">{nat ? `Original ${nat.w}×${nat.h}px (proporção ${(nat.w / nat.h).toFixed(2)}:1)` : 'Lendo dimensões da imagem…'}</p>
+    </div>
+  );
+}
 
 // Alterna um marcador inline (ex.: ** / *) ao redor da seleção: envolve se não tiver, remove se já tiver.
 function toggleWrap(v: string, s: number, en: number, mk: string): { value: string; selStart: number; selEnd: number } {
@@ -682,7 +775,7 @@ function hasBlockToken(b: Block): boolean {
   if (b.type === 'chart' && b.chart) return true;
   return false;
 }
-function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, onPatchMany, onDragStart, placing = false, onPlace, showGrid = false, zoom = 1, editingId = null, onEdit, onText, onEditEnd }: {
+function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, onPatchMany, onDragStart, placing = false, onPlace, showGrid = false, zoom = 1, editingId = null, onEdit, onText, onEditEnd, onFormat }: {
   resolved: ReturnType<typeof renderTemplate>[number] | undefined;
   source: Slide;
   selectedIds: string[];
@@ -698,6 +791,7 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
   onEdit?: (bid: string) => void;
   onText?: (bid: string, value: string) => void;
   onEditEnd?: () => void;
+  onFormat?: (bid: string) => void;
   taRef?: React.MutableRefObject<HTMLTextAreaElement | null>;
 }) {
   const scale = SCALE * zoom;
@@ -721,11 +815,12 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
   const drag = useRef<
     | null
     | { mode: 'move'; scale: number; sx: number; sy: number; primary: Rect; orig: OrigBlock[]; others: Rect[]; grid: boolean }
-    | { mode: 'resize'; scale: number; sx: number; sy: number; bid: string; o: Rect; others: Rect[]; grid: boolean }
+    | { mode: 'resize'; scale: number; sx: number; sy: number; bid: string; o: Rect; others: Rect[]; grid: boolean; lockRatio?: number }
     | { mode: 'marquee'; scale: number; ox: number; oy: number; rect: Rect; blocks: OrigBlock[]; additive: boolean; base: string[] }
   >(null);
 
   const startMove = (bid: string, e: React.PointerEvent) => {
+    if (e.button !== 0) return; // só o botão esquerdo move; o direito abre o menu de contexto
     const mod = e.shiftKey || e.metaKey || e.ctrlKey;
     const inSel = selectedIds.includes(bid);
     if (mod) { onSelectIds(inSel ? selectedIds.filter((x) => x !== bid) : [...selectedIds, bid]); return; }
@@ -740,7 +835,9 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
   const startResize = (bid: string, pos: Rect, e: React.PointerEvent) => {
     onDragStart?.();
     const others = source.blocks.filter((b) => b.pos && b.id !== bid).map((b) => b.pos!);
-    drag.current = { mode: 'resize', scale, sx: e.clientX, sy: e.clientY, bid, o: { ...pos }, others, grid: showGrid };
+    const blk = source.blocks.find((b) => b.id === bid);
+    const lockRatio = blk?.lockAspect && pos.h ? pos.w / pos.h : undefined;
+    drag.current = { mode: 'resize', scale, sx: e.clientX, sy: e.clientY, bid, o: { ...pos }, others, grid: showGrid, lockRatio };
   };
 
   useEffect(() => {
@@ -771,6 +868,7 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
       } else {
         let w = Math.max(60, d.o.w + dx), h = Math.max(32, d.o.h + dy);
         if (d.grid) { w = Math.max(GRID, Math.round((d.o.x + w) / GRID) * GRID - d.o.x); h = Math.max(GRID, Math.round((d.o.y + h) / GRID) * GRID - d.o.y); }
+        if (d.lockRatio) { h = Math.max(32, Math.round(w / d.lockRatio)); } // trava de proporção: altura segue a largura
         cb.current.onPatch(d.bid, { x: d.o.x, y: d.o.y, w, h });
       }
     };
@@ -809,9 +907,9 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
             const isSel = selectedIds.includes(b.id);
             const isText = b.type === 'heading' || b.type === 'richText' || b.type === 'bullets';
             const isEditing = editingId === b.id && isText;
-            return (
+            const node = (
               <div key={b.id}
-                onPointerDown={(e) => { if (isEditing) return; e.stopPropagation(); e.preventDefault(); startMove(b.id, e); }}
+                onPointerDown={(e) => { if (isEditing) return; e.stopPropagation(); if (e.button === 0) e.preventDefault(); startMove(b.id, e); }}
                 onDoubleClick={(e) => { if (isText && onEdit) { e.stopPropagation(); onEdit(b.id); } }}
                 className={isEditing ? 'absolute' : 'absolute cursor-move'}
                 style={{ left: b.pos!.x, top: b.pos!.y, width: b.pos!.w, height: b.pos!.h, border: isSel ? '2px solid #22d3ee' : '2px dashed rgba(34,211,238,0.5)', boxShadow: isSel ? '0 0 0 2px rgba(34,211,238,0.25)' : undefined }}>
@@ -855,11 +953,24 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
                   </div>
                 )}
                 {isSel && single && (
-                  <div onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); startResize(b.id, b.pos!, e); }}
+                  <div onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); e.preventDefault(); startResize(b.id, b.pos!, e); }}
                     className="absolute w-5 h-5 bg-cyan-400 cursor-nwse-resize" style={{ right: -2, bottom: -2 }} />
                 )}
               </div>
             );
+            if (b.type === 'image' && onFormat) {
+              return (
+                <ContextMenu key={b.id}>
+                  <ContextMenuTrigger asChild>{node}</ContextMenuTrigger>
+                  <ContextMenuContent className="w-44">
+                    <ContextMenuItem onSelect={() => onFormat(b.id)}>
+                      <SlidersHorizontal className="w-4 h-4 mr-2" /> Formatar
+                    </ContextMenuItem>
+                  </ContextMenuContent>
+                </ContextMenu>
+              );
+            }
+            return node;
           })}
         </div>
         {marquee && <div className="absolute pointer-events-none" style={{ left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h, border: '1px dashed #22d3ee', background: 'rgba(34,211,238,0.1)' }} />}
@@ -1006,6 +1117,15 @@ function ImageInput({ value, onChange, placeholder, compact }: { value?: string;
   );
 }
 
+// Miniatura de uma forma (preview no seletor), na cor atual do texto.
+function shapeMini(kind?: string) {
+  if (!kind || kind === 'rect') return <div className="w-full h-full rounded-[2px] bg-current" />;
+  if (kind === 'ellipse') return <div className="w-full h-full rounded-full bg-current" />;
+  const pts = POLY_POINTS[kind as ShapeKind];
+  if (!pts) return null;
+  return <svg viewBox="0 0 100 100" className="w-full h-full" preserveAspectRatio="none"><polygon points={pts} fill="currentColor" /></svg>;
+}
+
 function BlockEditor({ block, catalog, onChange, onDelete, onReorder, editing, onBold, onItalic }: { block: Block; catalog: AnalyticsCatalog | null; onChange: (p: Partial<Block>) => void; onDelete: () => void; onReorder?: (dir: 'front' | 'back' | 'forward' | 'backward') => void; editing?: boolean; onBold?: () => void; onItalic?: () => void }) {
   const setKpi = (i: number, patch: Partial<KpiItem>) => onChange({ kpis: (block.kpis ?? []).map((x, j) => (j === i ? { ...x, ...patch } : x)) });
   const p = block.pos;
@@ -1060,7 +1180,24 @@ function BlockEditor({ block, catalog, onChange, onDelete, onReorder, editing, o
           <div className="flex flex-wrap items-center gap-2 text-[11px] pb-1 border-b border-border">
             <span className="uppercase tracking-wide text-muted-foreground">Caixa</span>
             {block.type === 'shape' && (
-              <button className={cn('h-7 px-2 rounded border text-[11px]', 'border-border text-muted-foreground hover:text-foreground')} onClick={() => onChange({ shapeKind: block.shapeKind === 'ellipse' ? 'rect' : 'ellipse' })} title="Alternar forma">{block.shapeKind === 'ellipse' ? 'Elipse' : 'Retângulo'}</button>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button className="h-7 pl-1.5 pr-2 rounded border border-border text-[11px] flex items-center gap-1.5 text-muted-foreground hover:text-foreground" title="Escolher forma">
+                    <span className="w-4 h-4 inline-flex text-foreground">{shapeMini(block.shapeKind)}</span>
+                    {SHAPES.find((s) => s.kind === block.shapeKind)?.label ?? 'Forma'}
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent className="w-56 p-2" align="start">
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {SHAPES.map((s) => (
+                      <button key={s.kind} onClick={() => onChange({ shapeKind: s.kind })} title={s.label}
+                        className={cn('aspect-square rounded border flex items-center justify-center p-1.5 text-foreground', block.shapeKind === s.kind ? 'border-primary ring-1 ring-primary' : 'border-border hover:bg-muted')}>
+                        {shapeMini(s.kind)}
+                      </button>
+                    ))}
+                  </div>
+                </PopoverContent>
+              </Popover>
             )}
             <label className="flex items-center gap-1 text-muted-foreground" title={isLine ? 'Cor da linha' : 'Preenchimento'}>{isLine ? 'Cor' : 'Fundo'}
               <input type="color" value={bx.fill ?? '#2BC4DE'} onChange={(e) => setBox({ fill: e.target.value })} className="h-7 w-8 rounded border border-border bg-transparent cursor-pointer" />
@@ -1155,6 +1292,7 @@ function BlockEditor({ block, catalog, onChange, onDelete, onReorder, editing, o
 
       {(block.type === 'table' || block.type === 'loopCards') && (() => {
         const isCards = block.type === 'loopCards';
+        const setCol = (i: number, patch: Partial<TableColumn>) => onChange({ columns: (block.columns ?? []).map((x, j) => (j === i ? { ...x, ...patch } : x)) });
         return (
         <div className="space-y-1.5">
           <div className="flex items-center gap-2">
@@ -1167,9 +1305,11 @@ function BlockEditor({ block, catalog, onChange, onDelete, onReorder, editing, o
           </div>
           {(block.columns ?? []).map((c, i) => (
             <div key={i} className="flex items-center gap-1.5">
-              <Input value={c.label} onChange={(e) => onChange({ columns: (block.columns ?? []).map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} className="h-8 text-xs w-32" placeholder={isCards ? 'Rótulo' : 'Coluna'} />
-              <ShadcnSelect value={c.token} onValueChange={(v) => onChange({ columns: (block.columns ?? []).map((x, j) => (j === i ? { ...x, token: v } : x)) })}>
-                <SelectTrigger className="h-8 text-xs flex-1"><SelectValue placeholder="Token" /></SelectTrigger>
+              <Input value={c.label} onChange={(e) => setCol(i, { label: e.target.value })} className="h-8 text-xs w-32" placeholder={isCards ? 'Rótulo' : 'Coluna'} />
+              {/* Conteúdo: texto livre (pode conter {{dados}}); o seletor ao lado insere um dado no campo. */}
+              <Input value={c.token} onChange={(e) => setCol(i, { token: e.target.value })} className="h-8 text-xs flex-1" placeholder="Texto livre ou {{dado}}" />
+              <ShadcnSelect value="" onValueChange={(v) => setCol(i, { token: (c.token ?? '') + v })}>
+                <SelectTrigger className="h-8 w-9 px-0 justify-center shrink-0" title="Inserir um dado"><Braces className="w-3.5 h-3.5" /></SelectTrigger>
                 <SelectContent className="max-h-64">{BASE_TOKENS.filter((t) => t.loopOnly).map((t) => <SelectItem key={t.key} value={t.token}>{t.label}</SelectItem>)}</SelectContent>
               </ShadcnSelect>
               <button onClick={() => onChange({ columns: (block.columns ?? []).filter((_, j) => j !== i) })} className="p-1 text-muted-foreground hover:text-destructive"><Trash2 className="w-3 h-3" /></button>
@@ -1230,7 +1370,19 @@ function BlockEditor({ block, catalog, onChange, onDelete, onReorder, editing, o
       })()}
 
       {block.type === 'image' && (
-        <ImageInput value={block.src} onChange={(src) => onChange({ src })} />
+        <ImageInput value={block.src} onChange={(src) => {
+          onChange({ src });
+          // Ao definir a imagem, ajusta a caixa à proporção dela (mantendo a largura) p/ entrar sem letterbox.
+          const pp = block.pos; if (!src || !pp) return;
+          const img = new Image();
+          img.onload = () => {
+            if (!img.naturalWidth || !img.naturalHeight) return;
+            let w = pp.w, h = Math.round(w * img.naturalHeight / img.naturalWidth);
+            if (h > 720) { h = 720; w = Math.round(h * img.naturalWidth / img.naturalHeight); }
+            onChange({ pos: { ...pp, w, h } });
+          };
+          img.src = src;
+        }} />
       )}
     </div>
   );
