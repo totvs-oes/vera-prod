@@ -8,6 +8,7 @@ import type { DeckSlide } from './buildSlides';
 import type { ResolvedBlock } from '@/lib/presentation/renderTemplate';
 import type { TextStyle } from '@/types/presentation';
 import { POLY_POINTS, isPolyShape, type ShapeKind } from '@/lib/presentation/shapes';
+import { cssGradient, svgGradientCoords } from '@/lib/presentation/gradient';
 
 // Estilo de texto do bloco (fonte/tamanho/cor/negrito), com defaults por tipo.
 const txtStyle = (st: TextStyle | undefined, defSize: number, defBold: boolean): React.CSSProperties => ({
@@ -249,22 +250,28 @@ function BlocksSlide({ slide }: { slide: DeckSlide }) {
         ))}
       </div>
     );
-    if (b.type === 'table') return (
-      <div className="rounded-xl overflow-hidden" style={{ background: panel, border: `1.5px solid ${line}` }}>
-        <table className="w-full text-base">
-          <thead><tr className="text-left">
-            {(b.headers ?? []).map((h, i) => <th key={i} className="px-3 py-2 font-bold" style={{ color: accent }}>{h}</th>)}
-          </tr></thead>
-          <tbody>
-            {(b.rows ?? []).slice(0, 10).map((row, ri) => (
-              <tr key={ri} style={{ borderTop: `1px solid ${line}` }}>
-                {row.map((cell, ci) => <td key={ci} className="px-3 py-1.5">{cell}</td>)}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
+    if (b.type === 'table') {
+      const tLine = b.lineColor || line;      // cor das linhas (configurável)
+      const colW = b.colW ?? [];
+      const rowH = b.rowH;                     // altura mínima das linhas (px)
+      return (
+        <div className="rounded-xl overflow-hidden" style={{ background: panel, border: `1.5px solid ${tLine}` }}>
+          <table className="w-full text-base" style={{ tableLayout: colW.some((w) => w) ? 'fixed' : 'auto' }}>
+            {colW.some((w) => w) && <colgroup>{(b.headers ?? []).map((_, i) => <col key={i} style={colW[i] ? { width: colW[i] } : undefined} />)}</colgroup>}
+            <thead><tr className="text-left" style={{ height: rowH }}>
+              {(b.headers ?? []).map((h, i) => <th key={i} className="px-3 py-2 font-bold align-middle" style={{ color: accent }}>{h}</th>)}
+            </tr></thead>
+            <tbody>
+              {(b.rows ?? []).slice(0, 10).map((row, ri) => (
+                <tr key={ri} style={{ borderTop: `1px solid ${tLine}`, height: rowH }}>
+                  {row.map((cell, ci) => <td key={ci} className="px-3 py-1.5 align-middle">{cell}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
     if (b.type === 'loopCards') return (
       <div className="grid grid-cols-3 gap-4 content-start">
         {(b.cards ?? []).slice(0, 9).map((card, ci) => (
@@ -280,20 +287,34 @@ function BlocksSlide({ slide }: { slide: DeckSlide }) {
       </div>
     );
     if (b.type === 'line') {
-      const horiz = (b.pos?.w ?? 1) >= (b.pos?.h ?? 1);
+      const w = b.pos?.w ?? 100, h = b.pos?.h ?? 100;
       const thick = b.box?.borderWidth || 3;
       const col = b.box?.fill || accent;
-      return <div className="w-full h-full flex items-center justify-center">
-        <div style={horiz ? { width: '100%', height: thick, background: col } : { height: '100%', width: thick, background: col }} />
-      </div>;
+      // Orientação explícita; sem ela, infere pela proporção da caixa (retrocompatível).
+      const dir = b.lineDir ?? (w >= h ? 'h' : 'v');
+      const pts: Record<string, [number, number, number, number]> = {
+        h: [0, h / 2, w, h / 2], v: [w / 2, 0, w / 2, h], d1: [0, 0, w, h], d2: [0, h, w, 0],
+      };
+      const [x1, y1, x2, y2] = pts[dir] ?? pts.h;
+      const grad = b.box?.gradient;
+      const gid = `gradln-${b.id}`;
+      return (
+        <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ display: 'block', overflow: 'visible' }}>
+          {grad && <defs><linearGradient id={gid} {...svgGradientCoords(grad.angle)}><stop offset="0%" stopColor={grad.from} /><stop offset="100%" stopColor={grad.to} /></linearGradient></defs>}
+          <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={grad ? `url(#${gid})` : col} strokeWidth={thick} strokeLinecap="round" />
+        </svg>
+      );
     }
     if (b.type === 'shape') {
       const pts = POLY_POINTS[b.shapeKind as ShapeKind];
       if (!pts) return null; // rect/ellipse: o visual é a própria caixa (box)
       const bw = b.box?.borderWidth;
+      const grad = b.box?.gradient;
+      const gid = `grad-${b.id}`;
       return (
         <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ display: 'block' }}>
-          <polygon points={pts} fill={b.box?.fill || accent} stroke={bw ? (b.box?.borderColor || '#000000') : 'none'} strokeWidth={bw || 0} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          {grad && <defs><linearGradient id={gid} {...svgGradientCoords(grad.angle)}><stop offset="0%" stopColor={grad.from} /><stop offset="100%" stopColor={grad.to} /></linearGradient></defs>}
+          <polygon points={pts} fill={grad ? `url(#${gid})` : (b.box?.fill || accent)} stroke={bw ? (b.box?.borderColor || '#000000') : 'none'} strokeWidth={bw || 0} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
         </svg>
       );
     }
@@ -356,7 +377,7 @@ function BlocksSlide({ slide }: { slide: DeckSlide }) {
         return (
           <div key={b.id} className={isText ? 'absolute' : 'absolute overflow-hidden'} style={{
             left: b.pos!.x, top: b.pos!.y, width: b.pos!.w, height: b.pos!.h,
-            background: drawsOwn ? undefined : (bx?.fill ?? b.textStyle?.bg),
+            background: drawsOwn ? undefined : (bx?.gradient ? cssGradient(bx.gradient) : (bx?.fill ?? b.textStyle?.bg)),
             border: !drawsOwn && bx?.borderWidth ? `${bx.borderWidth}px solid ${bx.borderColor || '#000000'}` : undefined,
             borderRadius: b.shapeKind === 'ellipse' ? '50%' : (!drawsOwn && bx?.radius ? bx.radius : undefined),
             boxShadow: bx?.shadow ? '0 8px 24px rgba(0,0,0,0.28)' : undefined,

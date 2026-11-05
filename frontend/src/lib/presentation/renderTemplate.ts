@@ -29,10 +29,14 @@ export interface ResolvedBlock {
   textStyle?: TextStyle;
   box?: BoxStyle;
   shapeKind?: string;
+  lineDir?: 'h' | 'v' | 'd1' | 'd2';
+  colW?: (number | undefined)[]; // table: largura por coluna (px), alinhada a `headers`
+  rowH?: number;                 // table: altura mínima das linhas (px)
+  lineColor?: string;            // table: cor das linhas internas
 }
 
 function resolveBlock(b: Block, ctx: TokenContext, appValues: Record<string, string>, chartData: Record<string, ChartPoint[]>): ResolvedBlock {
-  return { ...resolveBlockInner(b, ctx, appValues, chartData), pos: b.pos, textStyle: b.style, box: b.box, shapeKind: b.shapeKind };
+  return { ...resolveBlockInner(b, ctx, appValues, chartData), pos: b.pos, textStyle: b.style, box: b.box, shapeKind: b.shapeKind, lineDir: b.lineDir, rowH: b.rowH, lineColor: b.tableLineColor };
 }
 
 function resolveBlockInner(b: Block, ctx: TokenContext, appValues: Record<string, string>, chartData: Record<string, ChartPoint[]>): ResolvedBlock {
@@ -55,7 +59,7 @@ function resolveBlockInner(b: Block, ctx: TokenContext, appValues: Record<string
       const rows = b.loop === 'estimativas'
         ? ctx.estimativas.map((item) => cols.map((c) => resolveText(c.token, ctx, item)))
         : [];
-      return { id: b.id, type: b.type, headers: cols.map((c) => c.label), rows };
+      return { id: b.id, type: b.type, headers: cols.map((c) => c.label), rows, colW: cols.map((c) => c.width) };
     }
     case 'loopCards': {
       const cols = b.columns ?? [];

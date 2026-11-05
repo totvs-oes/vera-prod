@@ -30,6 +30,8 @@ import { renderTemplate } from '@/lib/presentation/renderTemplate';
 import type { TokenContext } from '@/lib/presentation/resolveTokens';
 import { SLIDE_PRESETS } from '@/lib/presentation/slidePresets';
 import { SHAPES, POLY_POINTS, type ShapeKind } from '@/lib/presentation/shapes';
+import { cssGradient, GRADIENT_PRESETS } from '@/lib/presentation/gradient';
+import type { Gradient } from '@/types/presentation';
 import { SlideView } from '@/components/propostas/DeckSlides';
 import { BcMetricsComputer, useClientBc, useAppResolution } from '@/components/propostas/useDeckResolution';
 import { ProposalDeck } from '@/components/propostas/ProposalDeck';
@@ -391,7 +393,7 @@ export default function Apresentacoes() {
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-6 py-8 space-y-6">
+      <div className={view === 'editor' ? 'h-[calc(100vh-2.75rem)] flex flex-col min-h-0' : 'max-w-6xl mx-auto px-6 py-8 space-y-6'}>
         {view === 'list' ? (
           /* ── Tela 1: seleção da apresentação a editar ──────────────────────────────────── */
           <>
@@ -441,7 +443,7 @@ export default function Apresentacoes() {
         ) : (
           /* ── Tela 2: edição da apresentação selecionada ────────────────────────────────── */
           <>
-            <div className="flex items-center justify-between gap-3">
+            <div className="shrink-0 flex items-center justify-between gap-3 h-12 px-3 border-b border-border">
               <div className="flex items-center gap-2 min-w-0">
                 <Button size="sm" variant="ghost" className="gap-1.5 shrink-0" onClick={() => setView('list')}><ChevronLeft className="w-4 h-4" /> Voltar</Button>
                 <PageTitle title={name || 'Apresentação'} />
@@ -497,9 +499,79 @@ export default function Apresentacoes() {
               </div>
             </div>
 
-            <div className={cn('grid grid-cols-1 gap-6 items-start', showFormat ? 'lg:grid-cols-[220px_1fr_300px]' : 'lg:grid-cols-[220px_1fr]')}>
-              {/* Coluna esquerda: painel de slides (miniaturas estilo PowerPoint) */}
-              <div className="glass-card p-2 space-y-2 max-h-[72vh] overflow-y-auto">
+            {/* Barra de ferramentas única (estilo Google Slides): Inserir + Dado + configurações do slide */}
+            <div className="shrink-0 flex items-center gap-1 flex-wrap px-3 py-1 border-b border-border">
+              <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground pr-1.5 border-r border-border mr-1">Inserir</span>
+              {BLOCK_TYPES.map((t) => (t.value === 'shape' ? (
+                <Popover key={t.value}>
+                  <PopoverTrigger asChild>
+                    <button title="Adicionar forma — escolha o tipo"
+                      className="flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground min-w-[52px]">
+                      <t.icon className="w-4 h-4" />
+                      <span className="text-[10px] leading-none flex items-center gap-0.5">{t.label}<ChevronDown className="w-3 h-3" /></span>
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-60 p-2" align="start">
+                    <div className="text-[10px] uppercase tracking-wide text-muted-foreground px-1 pb-1.5">Escolha a forma</div>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {SHAPES.map((s) => (
+                        <PopoverClose asChild key={s.kind}>
+                          <button onClick={() => addBlock('shape', s.kind)} title={s.label}
+                            className="aspect-square rounded border border-border hover:bg-muted hover:border-primary flex items-center justify-center p-1.5 text-foreground">
+                            {shapeMini(s.kind)}
+                          </button>
+                        </PopoverClose>
+                      ))}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              ) : (
+                <button key={t.value} onClick={() => addBlock(t.value)} title={`Adicionar ${t.label}`}
+                  className="flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground min-w-[52px]">
+                  <t.icon className="w-4 h-4" />
+                  <span className="text-[10px] leading-none">{t.label}</span>
+                </button>
+              )))}
+              <span className="w-px h-7 bg-border mx-1" />
+              <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground pr-1.5 border-r border-border mr-1">Dado</span>
+              <ShadcnSelect value={dataScope} onValueChange={(v) => { setDataScope(v as TokenScope); setPendingToken(null); }}>
+                <SelectTrigger className="h-8 w-36 text-xs" title="Tela / origem do dado"><SelectValue /></SelectTrigger>
+                <SelectContent>{SCOPE_ORDER.map((s) => <SelectItem key={s} value={s}>{SCOPE_LABELS[s]}</SelectItem>)}</SelectContent>
+              </ShadcnSelect>
+              <TokenPicker scope={dataScope} ctx={previewCtx} onPick={setPendingToken} />
+              {pendingToken && (
+                <div className="flex items-center gap-2 rounded-md bg-primary/10 px-2 py-1 text-xs text-primary">
+                  <MousePointerClick className="w-3.5 h-3.5 shrink-0" />
+                  <span>Clique no slide para posicionar <code className="font-mono">{pendingToken.token}</code></span>
+                  <button onClick={() => setPendingToken(null)} className="text-muted-foreground hover:text-foreground underline">Cancelar</button>
+                </div>
+              )}
+              <div className="ml-auto flex items-center gap-2 pl-2 border-l border-border">
+                <button onClick={() => setGrid((g) => !g)} className={cn('h-8 w-8 flex items-center justify-center rounded border', grid ? 'border-primary text-primary' : 'border-border text-muted-foreground')} title="Grade (snap)"><Grid3x3 className="w-4 h-4" /></button>
+                <ShadcnSelect value={slide.theme} onValueChange={(v) => patchSlide({ theme: v as 'dark' | 'light' })}>
+                  <SelectTrigger className="h-8 w-24 text-xs" title="Tema do slide"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="dark">Escuro</SelectItem><SelectItem value="light">Claro</SelectItem></SelectContent>
+                </ShadcnSelect>
+                <BackgroundPicker value={slide.background} onChange={(bg) => patchSlide({ background: bg })} />
+                <ImageInput value={slide.background} onChange={(src) => patchSlide({ background: src })} placeholder="Fundo: URL ou enviar" compact />
+              </div>
+            </div>
+
+            {/* Barra contextual do elemento selecionado (aparece só quando há seleção) */}
+            {(selIds.length >= 2 || selBlock) && (
+              <div className="shrink-0 px-3 py-1.5 border-b border-border overflow-x-auto">
+                {selIds.length >= 2 ? (
+                  <GroupToolbar count={selIds.length} onAlign={alignGroup} onDistribute={distribute} onDelete={deleteSelected} />
+                ) : selBlock && (
+                  <BlockEditor block={selBlock} catalog={catalog} onChange={(p) => patchBlock(selBlock.id, p)} onDelete={() => delBlock(selBlock.id)} onReorder={(dir) => reorderBlock(selBlock.id, dir)} editing={editingId === selBlock.id} onBold={() => wrapInline('**')} onItalic={() => wrapInline('*')} />
+                )}
+              </div>
+            )}
+
+            {/* Área central: miniaturas (esq.) | canvas (centro) | painel de formatação (dir.) */}
+            <div className="flex-1 min-h-0 flex">
+              {/* Miniaturas dos slides */}
+              <div className="w-52 shrink-0 overflow-y-auto border-r border-border p-2 space-y-2">
                 {slides.map((s, i) => (
                   <div key={s.id} className="group flex items-start gap-1.5 cursor-grab active:cursor-grabbing"
                     draggable
@@ -527,123 +599,41 @@ export default function Apresentacoes() {
                 </ShadcnSelect>
               </div>
 
-              {/* Editor — coluna única: faixa contextual (estilo PowerPoint) → canvas */}
-              <div className="space-y-4 min-w-0">
-                {/* Faixa: inserir elementos + configurações do slide; abaixo, opções do elemento selecionado */}
-                <div className="glass-card p-2 space-y-2">
-                  <div className="flex items-center gap-1 flex-wrap">
-                    <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground px-2 self-stretch flex items-center border-r border-border mr-1">Inserir</span>
-                    {BLOCK_TYPES.map((t) => (t.value === 'shape' ? (
-                      <Popover key={t.value}>
-                        <PopoverTrigger asChild>
-                          <button title="Adicionar forma — escolha o tipo"
-                            className="flex flex-col items-center justify-center gap-1 px-3 py-1.5 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground min-w-[60px]">
-                            <t.icon className="w-5 h-5" />
-                            <span className="text-[10px] leading-none flex items-center gap-0.5">{t.label}<ChevronDown className="w-3 h-3" /></span>
-                          </button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-60 p-2" align="start">
-                          <div className="text-[10px] uppercase tracking-wide text-muted-foreground px-1 pb-1.5">Escolha a forma</div>
-                          <div className="grid grid-cols-5 gap-1.5">
-                            {SHAPES.map((s) => (
-                              <PopoverClose asChild key={s.kind}>
-                                <button onClick={() => addBlock('shape', s.kind)} title={s.label}
-                                  className="aspect-square rounded border border-border hover:bg-muted hover:border-primary flex items-center justify-center p-1.5 text-foreground">
-                                  {shapeMini(s.kind)}
-                                </button>
-                              </PopoverClose>
-                            ))}
-                          </div>
-                        </PopoverContent>
-                      </Popover>
-                    ) : (
-                      <button key={t.value} onClick={() => addBlock(t.value)} title={`Adicionar ${t.label}`}
-                        className="flex flex-col items-center justify-center gap-1 px-3 py-1.5 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground min-w-[60px]">
-                        <t.icon className="w-5 h-5" />
-                        <span className="text-[10px] leading-none">{t.label}</span>
-                      </button>
-                    )))}
-                    <div className="ml-auto flex items-center gap-2 pl-2 border-l border-border">
-                      <button onClick={() => setGrid((g) => !g)} className={cn('h-8 w-8 flex items-center justify-center rounded border', grid ? 'border-primary text-primary' : 'border-border text-muted-foreground')} title="Grade (snap)"><Grid3x3 className="w-4 h-4" /></button>
-                      <ShadcnSelect value={slide.theme} onValueChange={(v) => patchSlide({ theme: v as 'dark' | 'light' })}>
-                        <SelectTrigger className="h-8 w-24 text-xs" title="Tema do slide"><SelectValue /></SelectTrigger>
-                        <SelectContent><SelectItem value="dark">Escuro</SelectItem><SelectItem value="light">Claro</SelectItem></SelectContent>
-                      </ShadcnSelect>
-                      <BackgroundPicker value={slide.background} onChange={(bg) => patchSlide({ background: bg })} />
-                      <ImageInput value={slide.background} onChange={(src) => patchSlide({ background: src })} placeholder="Fundo: URL ou enviar" compact />
-                    </div>
+              {/* Canvas — ocupa o espaço restante e preenche a altura */}
+              <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-muted/20">
+                <div className="shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 border-b border-border">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-[11px] text-muted-foreground shrink-0">Pré-visualizar:</span>
+                    <div className="w-56"><ClientComboboxField value={previewClient?.name ?? ''} onChange={(id, nm) => setPreviewClient(id ? { id, name: nm } : null)} /></div>
+                    {previewLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
+                    {previewClient && <button onClick={() => setPreviewClient(null)} className="text-[11px] text-muted-foreground hover:text-foreground underline shrink-0">rótulos</button>}
+                    {previewBc && <BcMetricsComputer bc={previewBc} onReady={setBcMetrics} />}
                   </div>
-
-                  {/* Inserir dado por clique: escolha tela + campo e clique no slide */}
-                  <div className="flex items-center gap-2 flex-wrap border-t border-border pt-2">
-                    <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground px-2 flex items-center border-r border-border mr-1">Dado</span>
-                    <ShadcnSelect value={dataScope} onValueChange={(v) => { setDataScope(v as TokenScope); setPendingToken(null); }}>
-                      <SelectTrigger className="h-8 w-40 text-xs" title="Tela / origem do dado"><SelectValue /></SelectTrigger>
-                      <SelectContent>{SCOPE_ORDER.map((s) => <SelectItem key={s} value={s}>{SCOPE_LABELS[s]}</SelectItem>)}</SelectContent>
-                    </ShadcnSelect>
-                    <TokenPicker scope={dataScope} ctx={previewCtx} onPick={setPendingToken} />
-                    {pendingToken && (
-                      <div className="flex items-center gap-2 rounded-md bg-primary/10 px-2 py-1 text-xs text-primary">
-                        <MousePointerClick className="w-3.5 h-3.5 shrink-0" />
-                        <span>Clique no slide para posicionar <code className="font-mono">{pendingToken.token}</code></span>
-                        <button onClick={() => setPendingToken(null)} className="text-muted-foreground hover:text-foreground underline">Cancelar</button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Barra contextual: 1 selecionado = editor do elemento; 2+ = alinhar/distribuir */}
-                  {selIds.length >= 2 ? (
-                    <div className="border-t border-border pt-2">
-                      <GroupToolbar count={selIds.length} onAlign={alignGroup} onDistribute={distribute} onDelete={deleteSelected} />
-                    </div>
-                  ) : selBlock && (
-                    <div className="border-t border-border pt-2">
-                      <BlockEditor block={selBlock} catalog={catalog} onChange={(p) => patchBlock(selBlock.id, p)} onDelete={() => delBlock(selBlock.id)} onReorder={(dir) => reorderBlock(selBlock.id, dir)} editing={editingId === selBlock.id} onBold={() => wrapInline('**')} onItalic={() => wrapInline('*')} />
-                    </div>
-                  )}
-                </div>
-
-                {/* Canvas (quadrado do slide) */}
-                <div className="glass-card p-3">
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-[11px] text-muted-foreground shrink-0">Pré-visualizar:</span>
-                      <div className="w-56"><ClientComboboxField value={previewClient?.name ?? ''} onChange={(id, nm) => setPreviewClient(id ? { id, name: nm } : null)} /></div>
-                      {previewLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
-                      {previewClient && <button onClick={() => setPreviewClient(null)} className="text-[11px] text-muted-foreground hover:text-foreground underline shrink-0">rótulos</button>}
-                      {previewBc && <BcMetricsComputer bc={previewBc} onReady={setBcMetrics} />}
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button onClick={() => setZoom((z) => Math.max(0.25, Math.round((z - 0.1) * 100) / 100))} className="h-7 w-7 flex items-center justify-center rounded border border-border text-muted-foreground hover:text-foreground" title="Diminuir zoom"><Minus className="w-3.5 h-3.5" /></button>
                     <button onClick={() => setZoom(1)} className="h-7 px-2 rounded border border-border text-[11px] text-muted-foreground hover:text-foreground tabular-nums" title="Ajustar (100%)">{Math.round(zoom * 100)}%</button>
                     <button onClick={() => setZoom((z) => Math.min(2, Math.round((z + 0.1) * 100) / 100))} className="h-7 w-7 flex items-center justify-center rounded border border-border text-muted-foreground hover:text-foreground" title="Aumentar zoom"><Plus className="w-3.5 h-3.5" /></button>
-                    </div>
                   </div>
-                  {/* Viewport de altura fixa: o zoom rola aqui dentro, sem mexer no layout da página */}
-                  <div className="overflow-auto rounded-md" style={{ height: '56vh' }}>
-                    <EditableCanvas resolved={previewSlides[sel]} source={slide} selectedIds={selIds} onSelectIds={setSelIds} onPatch={(bid, pos) => patchBlock(bid, { pos }, false)} onPatchMany={(u) => patchBlocks(u, false)} onDragStart={checkpointSlides} placing={!!pendingToken} onPlace={placeToken} showGrid={grid} zoom={zoom}
-                      editingId={editingId} onEdit={startEditBlock} onText={editBlockText} onEditEnd={() => setEditingId(null)} taRef={editTaRef}
-                      onFormat={(id) => { setSelIds([id]); setFormatOpen(true); }} />
-                  </div>
-                  <p className="text-[10px] text-muted-foreground mt-1.5">
-                    {pendingToken ? 'Clique no slide para posicionar a tag selecionada (Esc cancela).'
-                      : selIds.length >= 2 ? `${selIds.length} elementos selecionados — alinhe/distribua na faixa acima; arraste para mover em grupo.`
-                      : selBlock ? 'Edite o elemento na faixa acima. Arraste para mover (Shift+clique soma à seleção) e use o cantinho para redimensionar.'
-                      : 'Clique num elemento, ou arraste um laço no slide para selecionar vários. Shift+clique soma à seleção.'}
-                  </p>
                 </div>
-
-                {/* Notas do apresentador (por slide; pode conter tokens) */}
-                <div className="glass-card p-3">
-                  <Label className="text-[11px] text-muted-foreground flex items-center gap-1.5 mb-1"><StickyNote className="w-3.5 h-3.5" /> Notas do apresentador (slide {sel + 1})</Label>
-                  <Textarea value={slide.notes ?? ''} onChange={(e) => patchSlide({ notes: e.target.value })} rows={2} className="text-sm" placeholder="Anotações que aparecem só para você ao apresentar (aceita tokens)." />
+                <div className="flex-1 min-h-0">
+                  <EditableCanvas resolved={previewSlides[sel]} source={slide} selectedIds={selIds} onSelectIds={setSelIds} onPatch={(bid, pos) => patchBlock(bid, { pos }, false)} onPatchMany={(u) => patchBlocks(u, false)} onDragStart={checkpointSlides} placing={!!pendingToken} onPlace={placeToken} showGrid={grid} zoom={zoom} fit
+                    editingId={editingId} onEdit={startEditBlock} onText={editBlockText} onEditEnd={() => setEditingId(null)} taRef={editTaRef}
+                    onFormat={(id) => { setSelIds([id]); setFormatOpen(true); }} />
                 </div>
               </div>
 
-              {/* Painel "Formatar imagem" (3ª coluna, estilo PowerPoint) */}
+              {/* Painel "Formatar imagem" (coluna direita, estilo PowerPoint) */}
               {showFormat && selBlock && (
-                <ImageFormatPanel block={selBlock} onChange={(p) => patchBlock(selBlock.id, p)} onClose={() => setFormatOpen(false)} />
+                <div className="w-[300px] shrink-0 overflow-y-auto border-l border-border">
+                  <ImageFormatPanel block={selBlock} onChange={(p) => patchBlock(selBlock.id, p)} onClose={() => setFormatOpen(false)} />
+                </div>
               )}
+            </div>
+
+            {/* Notas do apresentador (faixa fina embaixo) */}
+            <div className="shrink-0 border-t border-border px-3 py-1.5 flex items-center gap-2">
+              <Label className="text-[11px] text-muted-foreground flex items-center gap-1.5 shrink-0"><StickyNote className="w-3.5 h-3.5" /> Notas (slide {sel + 1})</Label>
+              <Textarea value={slide.notes ?? ''} onChange={(e) => patchSlide({ notes: e.target.value })} rows={1} className="text-sm min-h-0 h-8 py-1.5 resize-none" placeholder="Anotações que aparecem só para você ao apresentar (aceita tokens)." />
             </div>
           </>
         )}
@@ -775,7 +765,18 @@ function hasBlockToken(b: Block): boolean {
   if (b.type === 'chart' && b.chart) return true;
   return false;
 }
-function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, onPatchMany, onDragStart, placing = false, onPlace, showGrid = false, zoom = 1, editingId = null, onEdit, onText, onEditEnd, onFormat }: {
+// Alças de redimensionamento: 4 cantos + 4 lados. Cada uma move só as bordas da sua direção.
+const RESIZE_HANDLES: { dir: string; style: React.CSSProperties; cursor: string }[] = [
+  { dir: 'nw', style: { left: -4, top: -4 }, cursor: 'nwse-resize' },
+  { dir: 'n', style: { left: '50%', top: -4, transform: 'translateX(-50%)' }, cursor: 'ns-resize' },
+  { dir: 'ne', style: { right: -4, top: -4 }, cursor: 'nesw-resize' },
+  { dir: 'e', style: { right: -4, top: '50%', transform: 'translateY(-50%)' }, cursor: 'ew-resize' },
+  { dir: 'se', style: { right: -4, bottom: -4 }, cursor: 'nwse-resize' },
+  { dir: 's', style: { left: '50%', bottom: -4, transform: 'translateX(-50%)' }, cursor: 'ns-resize' },
+  { dir: 'sw', style: { left: -4, bottom: -4 }, cursor: 'nesw-resize' },
+  { dir: 'w', style: { left: -4, top: '50%', transform: 'translateY(-50%)' }, cursor: 'ew-resize' },
+];
+function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, onPatchMany, onDragStart, placing = false, onPlace, showGrid = false, zoom = 1, fit = false, editingId = null, onEdit, onText, onEditEnd, onFormat, taRef }: {
   resolved: ReturnType<typeof renderTemplate>[number] | undefined;
   source: Slide;
   selectedIds: string[];
@@ -787,6 +788,7 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
   onPlace?: (x: number, y: number) => void;
   showGrid?: boolean;
   zoom?: number;
+  fit?: boolean; // responsivo: ajusta a escala para caber na área disponível (zoom multiplica em cima)
   editingId?: string | null;
   onEdit?: (bid: string) => void;
   onText?: (bid: string, value: string) => void;
@@ -794,9 +796,22 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
   onFormat?: (bid: string) => void;
   taRef?: React.MutableRefObject<HTMLTextAreaElement | null>;
 }) {
-  const scale = SCALE * zoom;
-  const W = 1280 * scale;
   const stageRef = useRef<HTMLDivElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [avail, setAvail] = useState<{ w: number; h: number } | null>(null);
+  // No modo "fit", mede a área disponível e calcula a escala-base para o slide 16:9 caber nela.
+  useEffect(() => {
+    if (!fit) return;
+    const el = wrapRef.current; if (!el) return;
+    const measure = () => setAvail({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fit]);
+  const baseScale = fit && avail ? Math.max(0.1, Math.min(avail.w / 1280, avail.h / 720) * 0.97) : SCALE;
+  const scale = baseScale * zoom;
+  const W = 1280 * scale;
   const [guides, setGuides] = useState<{ v: number[]; h: number[] }>({ v: [], h: [] });
   const [marquee, setMarquee] = useState<Rect | null>(null);
   // Callbacks sempre atualizados (os listeners de janela são registrados uma vez).
@@ -815,7 +830,7 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
   const drag = useRef<
     | null
     | { mode: 'move'; scale: number; sx: number; sy: number; primary: Rect; orig: OrigBlock[]; others: Rect[]; grid: boolean }
-    | { mode: 'resize'; scale: number; sx: number; sy: number; bid: string; o: Rect; others: Rect[]; grid: boolean; lockRatio?: number }
+    | { mode: 'resize'; scale: number; sx: number; sy: number; bid: string; o: Rect; others: Rect[]; grid: boolean; lockRatio?: number; dir: string }
     | { mode: 'marquee'; scale: number; ox: number; oy: number; rect: Rect; blocks: OrigBlock[]; additive: boolean; base: string[] }
   >(null);
 
@@ -832,12 +847,12 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
     const primary = source.blocks.find((b) => b.id === bid)!.pos!;
     drag.current = { mode: 'move', scale, sx: e.clientX, sy: e.clientY, primary: { ...primary }, orig, others, grid: showGrid };
   };
-  const startResize = (bid: string, pos: Rect, e: React.PointerEvent) => {
+  const startResize = (bid: string, pos: Rect, e: React.PointerEvent, dir: string) => {
     onDragStart?.();
     const others = source.blocks.filter((b) => b.pos && b.id !== bid).map((b) => b.pos!);
     const blk = source.blocks.find((b) => b.id === bid);
     const lockRatio = blk?.lockAspect && pos.h ? pos.w / pos.h : undefined;
-    drag.current = { mode: 'resize', scale, sx: e.clientX, sy: e.clientY, bid, o: { ...pos }, others, grid: showGrid, lockRatio };
+    drag.current = { mode: 'resize', scale, sx: e.clientX, sy: e.clientY, bid, o: { ...pos }, others, grid: showGrid, lockRatio, dir };
   };
 
   useEffect(() => {
@@ -866,10 +881,34 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
         setGuides({ v, h: hh });
         cb.current.onPatchMany(d.orig.map((o) => ({ id: o.id, pos: { ...o.pos, x: o.pos.x + mdx, y: o.pos.y + mdy } })));
       } else {
-        let w = Math.max(60, d.o.w + dx), h = Math.max(32, d.o.h + dy);
-        if (d.grid) { w = Math.max(GRID, Math.round((d.o.x + w) / GRID) * GRID - d.o.x); h = Math.max(GRID, Math.round((d.o.y + h) / GRID) * GRID - d.o.y); }
-        if (d.lockRatio) { h = Math.max(32, Math.round(w / d.lockRatio)); } // trava de proporção: altura segue a largura
-        cb.current.onPatch(d.bid, { x: d.o.x, y: d.o.y, w, h });
+        // Redimensiona pela alça (d.dir): cada borda envolvida (n/s/e/w) se move; as outras ficam ancoradas.
+        const west = d.dir.includes('w'), east = d.dir.includes('e'), north = d.dir.includes('n'), south = d.dir.includes('s');
+        let left = d.o.x, top = d.o.y, right = d.o.x + d.o.w, bottom = d.o.y + d.o.h;
+        if (east) right = d.o.x + d.o.w + dx;
+        if (west) left = d.o.x + dx;
+        if (south) bottom = d.o.y + d.o.h + dy;
+        if (north) top = d.o.y + dy;
+        if (d.grid) {
+          if (east) right = Math.round(right / GRID) * GRID;
+          if (west) left = Math.round(left / GRID) * GRID;
+          if (south) bottom = Math.round(bottom / GRID) * GRID;
+          if (north) top = Math.round(top / GRID) * GRID;
+        }
+        let w = right - left, h = bottom - top;
+        if (d.lockRatio) {
+          const r = d.lockRatio;
+          if ((east || west) && (north || south)) { // canto: altura segue a largura, ancora o canto oposto
+            h = w / r; if (north) top = bottom - h; else bottom = top + h;
+          } else if (east || west) {                 // lado horizontal: ancora o centro vertical
+            const cy = d.o.y + d.o.h / 2; h = w / r; top = cy - h / 2; bottom = cy + h / 2;
+          } else {                                    // lado vertical: ancora o centro horizontal
+            const cx = d.o.x + d.o.w / 2; w = h * r; left = cx - w / 2; right = cx + w / 2;
+          }
+        }
+        const minW = 60, minH = 32;
+        if (w < minW) { if (west) left = right - minW; else right = left + minW; w = minW; }
+        if (h < minH) { if (north) top = bottom - minH; else bottom = top + minH; h = minH; }
+        cb.current.onPatch(d.bid, { x: left, y: top, w, h });
       }
     };
     const onUp = () => {
@@ -892,6 +931,7 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
   const positioned = source.blocks.filter((b) => b.pos);
   const single = selectedIds.length === 1;
   return (
+    <div ref={wrapRef} className={fit ? 'w-full h-full overflow-auto flex items-center justify-center' : 'contents'}>
     <div ref={stageRef} className="relative mx-auto overflow-hidden rounded-md shadow-lg" style={{ width: W, height: W * 9 / 16, background: '#0A2731', cursor: placing ? 'crosshair' : undefined }}
       onPointerDown={onStageDown}>
       <div style={{ width: 1280, height: 720, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
@@ -952,10 +992,12 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
                     <Braces style={{ width: 11, height: 11 }} />
                   </div>
                 )}
-                {isSel && single && (
-                  <div onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); e.preventDefault(); startResize(b.id, b.pos!, e); }}
-                    className="absolute w-5 h-5 bg-cyan-400 cursor-nwse-resize" style={{ right: -2, bottom: -2 }} />
-                )}
+                {isSel && single && !isEditing && RESIZE_HANDLES.map((hnd) => (
+                  <div key={hnd.dir}
+                    onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); e.preventDefault(); startResize(b.id, b.pos!, e, hnd.dir); }}
+                    className="absolute w-2.5 h-2.5 bg-cyan-400 border border-white/80 rounded-[2px]"
+                    style={{ ...hnd.style, cursor: hnd.cursor }} />
+                ))}
               </div>
             );
             if (b.type === 'image' && onFormat) {
@@ -977,6 +1019,7 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
         {guides.v.map((x, i) => <div key={`v${i}`} className="absolute top-0 bottom-0 pointer-events-none" style={{ left: x, width: 1, background: '#FF2D95' }} />)}
         {guides.h.map((y, i) => <div key={`h${i}`} className="absolute left-0 right-0 pointer-events-none" style={{ top: y, height: 1, background: '#FF2D95' }} />)}
       </div>
+    </div>
     </div>
   );
 }
@@ -1117,6 +1160,44 @@ function ImageInput({ value, onChange, placeholder, compact }: { value?: string;
   );
 }
 
+// Seletor de preenchimento: cor sólida OU gradiente (presets + gradiente de 2 cores com ângulo).
+function FillPicker({ fill, gradient, onChange }: { fill?: string; gradient?: Gradient; onChange: (patch: { fill?: string; gradient?: Gradient | undefined }) => void }) {
+  const [open, setOpen] = useState(false);
+  const swatch = gradient ? cssGradient(gradient) : (fill ?? '#2BC4DE');
+  const g: Gradient = gradient ?? { from: fill ?? '#2BC4DE', to: '#1D4ED8', angle: 135 };
+  const setG = (patch: Partial<Gradient>) => onChange({ gradient: { ...g, ...patch } });
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" className="h-7 w-8 rounded border border-border shrink-0" style={{ background: swatch }} title="Escolher cor sólida ou gradiente" />
+      </PopoverTrigger>
+      <PopoverContent className="w-64 p-3 space-y-3" align="start">
+        <div className="space-y-1.5">
+          <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Cor sólida</span>
+          <input type="color" value={/^#[0-9a-f]{6}$/i.test(fill ?? '') ? (fill as string) : '#2BC4DE'} onChange={(e) => onChange({ fill: e.target.value, gradient: undefined })} className="h-8 w-full rounded border border-border bg-transparent cursor-pointer" />
+        </div>
+        <div className="space-y-1.5">
+          <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Gradiente</span>
+          <div className="grid grid-cols-5 gap-1.5">
+            {GRADIENT_PRESETS.map((p) => (
+              <button key={p.label} type="button" title={p.label} onClick={() => onChange({ gradient: p.grad })}
+                className={cn('h-8 rounded border', gradient && gradient.from === p.grad.from && gradient.to === p.grad.to && gradient.angle === p.grad.angle ? 'border-primary ring-1 ring-primary' : 'border-border')}
+                style={{ background: cssGradient(p.grad) }} />
+            ))}
+          </div>
+          <div className="flex items-center gap-2 pt-1">
+            <input type="color" value={g.from} onChange={(e) => setG({ from: e.target.value })} className="h-7 w-8 rounded border border-border bg-transparent cursor-pointer" title="Cor inicial" />
+            <input type="color" value={g.to} onChange={(e) => setG({ to: e.target.value })} className="h-7 w-8 rounded border border-border bg-transparent cursor-pointer" title="Cor final" />
+            <label className="flex items-center gap-1 text-[11px] text-muted-foreground flex-1" title="Ângulo do gradiente">Âng.
+              <input type="range" min={0} max={360} step={15} value={g.angle} onChange={(e) => setG({ angle: Number(e.target.value) })} className="flex-1" />
+            </label>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 // Miniatura de uma forma (preview no seletor), na cor atual do texto.
 function shapeMini(kind?: string) {
   if (!kind || kind === 'rect') return <div className="w-full h-full rounded-[2px] bg-current" />;
@@ -1199,12 +1280,24 @@ function BlockEditor({ block, catalog, onChange, onDelete, onReorder, editing, o
                 </PopoverContent>
               </Popover>
             )}
-            <label className="flex items-center gap-1 text-muted-foreground" title={isLine ? 'Cor da linha' : 'Preenchimento'}>{isLine ? 'Cor' : 'Fundo'}
-              <input type="color" value={bx.fill ?? '#2BC4DE'} onChange={(e) => setBox({ fill: e.target.value })} className="h-7 w-8 rounded border border-border bg-transparent cursor-pointer" />
+            <label className="flex items-center gap-1 text-muted-foreground" title={isLine ? 'Cor da linha (sólida ou gradiente)' : 'Preenchimento (sólido ou gradiente)'}>{isLine ? 'Cor' : 'Fundo'}
+              <FillPicker fill={bx.fill} gradient={bx.gradient} onChange={setBox} />
             </label>
-            {!isLine && bx.fill && <button onClick={() => setBox({ fill: undefined })} className="text-muted-foreground hover:text-foreground underline">sem fundo</button>}
+            {!isLine && (bx.fill || bx.gradient) && <button onClick={() => setBox({ fill: undefined, gradient: undefined })} className="text-muted-foreground hover:text-foreground underline">sem fundo</button>}
             {isLine ? (
-              <label className="flex items-center gap-1 text-muted-foreground" title="Espessura">Esp.<Input type="number" value={bx.borderWidth ?? 3} onChange={(e) => setBox({ borderWidth: Number(e.target.value) || 1 })} className="h-7 w-14 text-xs" /></label>
+              <>
+                <label className="flex items-center gap-1 text-muted-foreground" title="Espessura">Esp.<Input type="number" value={bx.borderWidth ?? 3} onChange={(e) => setBox({ borderWidth: Number(e.target.value) || 1 })} className="h-7 w-14 text-xs" /></label>
+                <span className="text-muted-foreground ml-1">Direção</span>
+                {([['h', 'Horizontal', [2, 8, 14, 8]], ['v', 'Vertical', [8, 2, 8, 14]], ['d1', 'Diagonal ↘', [2, 2, 14, 14]], ['d2', 'Diagonal ↗', [2, 14, 14, 2]]] as const).map(([d, label, c]) => {
+                  const active = (block.lineDir ?? ((block.pos?.w ?? 1) >= (block.pos?.h ?? 1) ? 'h' : 'v')) === d;
+                  return (
+                    <button key={d} onClick={() => onChange({ lineDir: d })} title={label}
+                      className={cn('h-7 w-7 flex items-center justify-center rounded border', active ? 'border-primary text-primary' : 'border-border text-muted-foreground hover:text-foreground')}>
+                      <svg width="16" height="16" viewBox="0 0 16 16"><line x1={c[0]} y1={c[1]} x2={c[2]} y2={c[3]} stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                    </button>
+                  );
+                })}
+              </>
             ) : (
               <>
                 <label className="flex items-center gap-1 text-muted-foreground" title="Borda (espessura)">Borda<Input type="number" value={bx.borderWidth ?? ''} placeholder="0" onChange={(e) => setBox({ borderWidth: e.target.value ? Number(e.target.value) : undefined })} className="h-7 w-14 text-xs" /></label>
@@ -1303,6 +1396,17 @@ function BlockEditor({ block, catalog, onChange, onDelete, onReorder, editing, o
             </ShadcnSelect>
             {isCards && <span className="text-[10px] text-muted-foreground">1º campo = título do card</span>}
           </div>
+          {!isCards && (
+            <div className="flex items-center gap-2 flex-wrap text-[11px] text-muted-foreground border-b border-border pb-1.5">
+              <span className="uppercase tracking-wide">Linhas</span>
+              <label className="flex items-center gap-1" title="Cor das linhas/bordas da tabela">Cor
+                <input type="color" value={block.tableLineColor ?? '#334155'} onChange={(e) => onChange({ tableLineColor: e.target.value })} className="h-7 w-8 rounded border border-border bg-transparent cursor-pointer" />
+              </label>
+              {block.tableLineColor && <button onClick={() => onChange({ tableLineColor: undefined })} className="underline hover:text-foreground">padrão</button>}
+              <label className="flex items-center gap-1" title="Altura das linhas em px (vazio = automática)">Altura<Input type="number" value={block.rowH ?? ''} placeholder="auto" onChange={(e) => onChange({ rowH: e.target.value ? Number(e.target.value) : undefined })} className="h-7 w-16 text-xs" /></label>
+              <span className="text-[10px]">· largura por coluna ao lado de cada campo →</span>
+            </div>
+          )}
           {(block.columns ?? []).map((c, i) => (
             <div key={i} className="flex items-center gap-1.5">
               <Input value={c.label} onChange={(e) => setCol(i, { label: e.target.value })} className="h-8 text-xs w-32" placeholder={isCards ? 'Rótulo' : 'Coluna'} />
@@ -1312,6 +1416,7 @@ function BlockEditor({ block, catalog, onChange, onDelete, onReorder, editing, o
                 <SelectTrigger className="h-8 w-9 px-0 justify-center shrink-0" title="Inserir um dado"><Braces className="w-3.5 h-3.5" /></SelectTrigger>
                 <SelectContent className="max-h-64">{BASE_TOKENS.filter((t) => t.loopOnly).map((t) => <SelectItem key={t.key} value={t.token}>{t.label}</SelectItem>)}</SelectContent>
               </ShadcnSelect>
+              {!isCards && <Input type="number" value={c.width ?? ''} placeholder="larg." title="Largura da coluna em px (vazio = automática)" onChange={(e) => setCol(i, { width: e.target.value ? Number(e.target.value) : undefined })} className="h-8 w-16 text-xs" />}
               <button onClick={() => onChange({ columns: (block.columns ?? []).filter((_, j) => j !== i) })} className="p-1 text-muted-foreground hover:text-destructive"><Trash2 className="w-3 h-3" /></button>
             </div>
           ))}
