@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Plus, Trash2, ChevronUp, ChevronDown, ChevronLeft, Copy, Save, Presentation, Pencil, Edit3,
+import { Plus, Trash2, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Copy, Save, Presentation, Pencil, Edit3,
   Heading, Type, List, LayoutGrid, Table as TableIcon, BarChart3, Image as ImageIcon, MousePointerClick, Undo2, Redo2, CopyPlus,
   Grid3x3, BringToFront, SendToBack, AlignHorizontalJustifyStart, AlignHorizontalJustifyCenter, AlignHorizontalJustifyEnd,
   AlignVerticalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd,
@@ -8,6 +8,7 @@ import { Plus, Trash2, ChevronUp, ChevronDown, ChevronLeft, Copy, Save, Presenta
   SlidersHorizontal, X, Lock, Maximize2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import AppLayout from '@/components/AppLayout';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { PageTitle } from '@/components/PageTitle';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -316,8 +317,8 @@ export default function Apresentacoes() {
     else if (selBlock) addBlockToSlide(cloneBlock(selBlock));
     else if (slide) duplicateSlide(sel);
   };
-  const copySelected = () => { if (selectedBlocks.length) clipboard.current = selectedBlocks; };
-  const pasteClipboard = () => { if (clipboard.current.length && slide) addBlocks(clipboard.current.map(cloneBlock)); };
+  const copySelected = () => { if (selectedBlocks.length) { clipboard.current = selectedBlocks.map((b) => JSON.parse(JSON.stringify(b)) as Block); toast.success(`${selectedBlocks.length} elemento(s) copiado(s)`); } };
+  const pasteClipboard = () => { if (clipboard.current.length && slide) { addBlocks(clipboard.current.map(cloneBlock)); toast.success(`${clipboard.current.length} elemento(s) colado(s)`); } };
   // Mover a seleção (1 ou vários) mantendo o grupo dentro do slide.
   const nudgeSelected = (dx: number, dy: number) => {
     if (!selBlocks.length) return;
@@ -442,6 +443,7 @@ export default function Apresentacoes() {
           </>
         ) : (
           /* ── Tela 2: edição da apresentação selecionada ────────────────────────────────── */
+          <ErrorBoundary resetKey={slide?.id} message="Algo quebrou ao renderizar o editor. A navegação continua funcionando.">
           <>
             <div className="shrink-0 flex items-center justify-between gap-3 h-12 px-3 border-b border-border">
               <div className="flex items-center gap-2 min-w-0">
@@ -557,18 +559,7 @@ export default function Apresentacoes() {
               </div>
             </div>
 
-            {/* Barra contextual do elemento selecionado (aparece só quando há seleção) */}
-            {(selIds.length >= 2 || selBlock) && (
-              <div className="shrink-0 px-3 py-1.5 border-b border-border overflow-x-auto">
-                {selIds.length >= 2 ? (
-                  <GroupToolbar count={selIds.length} onAlign={alignGroup} onDistribute={distribute} onDelete={deleteSelected} />
-                ) : selBlock && (
-                  <BlockEditor block={selBlock} catalog={catalog} onChange={(p) => patchBlock(selBlock.id, p)} onDelete={() => delBlock(selBlock.id)} onReorder={(dir) => reorderBlock(selBlock.id, dir)} editing={editingId === selBlock.id} onBold={() => wrapInline('**')} onItalic={() => wrapInline('*')} />
-                )}
-              </div>
-            )}
-
-            {/* Área central: miniaturas (esq.) | canvas (centro) | painel de formatação (dir.) */}
+            {/* Área central: miniaturas (esq.) | canvas (centro) | propriedades (dir.) */}
             <div className="flex-1 min-h-0 flex">
               {/* Miniaturas dos slides */}
               <div className="w-52 shrink-0 overflow-y-auto border-r border-border p-2 space-y-2">
@@ -616,16 +607,24 @@ export default function Apresentacoes() {
                   </div>
                 </div>
                 <div className="flex-1 min-h-0">
-                  <EditableCanvas resolved={previewSlides[sel]} source={slide} selectedIds={selIds} onSelectIds={setSelIds} onPatch={(bid, pos) => patchBlock(bid, { pos }, false)} onPatchMany={(u) => patchBlocks(u, false)} onDragStart={checkpointSlides} placing={!!pendingToken} onPlace={placeToken} showGrid={grid} zoom={zoom} fit
+                  <EditableCanvas resolved={previewSlides[sel]} source={slide} selectedIds={selIds} onSelectIds={setSelIds} onPatch={(bid, pos) => patchBlock(bid, { pos }, false)} onPatchMany={(u) => patchBlocks(u, false)} onRotate={(bid, deg) => patchBlock(bid, { rotation: deg }, false)} onDragStart={checkpointSlides} placing={!!pendingToken} onPlace={placeToken} showGrid={grid} zoom={zoom} fit
                     editingId={editingId} onEdit={startEditBlock} onText={editBlockText} onEditEnd={() => setEditingId(null)} taRef={editTaRef}
                     onFormat={(id) => { setSelIds([id]); setFormatOpen(true); }} />
                 </div>
               </div>
 
-              {/* Painel "Formatar imagem" (coluna direita, estilo PowerPoint) */}
-              {showFormat && selBlock && (
-                <div className="w-[300px] shrink-0 overflow-y-auto border-l border-border">
-                  <ImageFormatPanel block={selBlock} onChange={(p) => patchBlock(selBlock.id, p)} onClose={() => setFormatOpen(false)} />
+              {/* Propriedades do elemento selecionado (coluna direita, estilo PowerPoint —
+                  não reduz a altura do canvas no centro) */}
+              {(selIds.length >= 2 || selBlock) && (
+                <div className="w-[320px] shrink-0 overflow-y-auto border-l border-border p-2 space-y-2">
+                  {selIds.length >= 2 ? (
+                    <GroupToolbar count={selIds.length} onAlign={alignGroup} onDistribute={distribute} onDelete={deleteSelected} />
+                  ) : selBlock && (
+                    <>
+                      <BlockEditor block={selBlock} catalog={catalog} onChange={(p) => patchBlock(selBlock.id, p)} onDelete={() => delBlock(selBlock.id)} onReorder={(dir) => reorderBlock(selBlock.id, dir)} editing={editingId === selBlock.id} onBold={() => wrapInline('**')} onItalic={() => wrapInline('*')} />
+                      {showFormat && <ImageFormatPanel block={selBlock} onChange={(p) => patchBlock(selBlock.id, p)} onClose={() => setFormatOpen(false)} />}
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -636,6 +635,7 @@ export default function Apresentacoes() {
               <Textarea value={slide.notes ?? ''} onChange={(e) => patchSlide({ notes: e.target.value })} rows={1} className="text-sm min-h-0 h-8 py-1.5 resize-none" placeholder="Anotações que aparecem só para você ao apresentar (aceita tokens)." />
             </div>
           </>
+          </ErrorBoundary>
         )}
       </div>
       {presenting && previewData && <ProposalDeck data={previewData} template={previewTemplate} onClose={() => setPresenting(false)} />}
@@ -776,13 +776,14 @@ const RESIZE_HANDLES: { dir: string; style: React.CSSProperties; cursor: string 
   { dir: 'sw', style: { left: -4, bottom: -4 }, cursor: 'nesw-resize' },
   { dir: 'w', style: { left: -4, top: '50%', transform: 'translateY(-50%)' }, cursor: 'ew-resize' },
 ];
-function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, onPatchMany, onDragStart, placing = false, onPlace, showGrid = false, zoom = 1, fit = false, editingId = null, onEdit, onText, onEditEnd, onFormat, taRef }: {
+function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, onPatchMany, onRotate, onDragStart, placing = false, onPlace, showGrid = false, zoom = 1, fit = false, editingId = null, onEdit, onText, onEditEnd, onFormat, taRef }: {
   resolved: ReturnType<typeof renderTemplate>[number] | undefined;
   source: Slide;
   selectedIds: string[];
   onSelectIds: (ids: string[]) => void;
   onPatch: (bid: string, pos: Rect) => void;
   onPatchMany: (updates: { id: string; pos: Rect }[]) => void;
+  onRotate: (bid: string, deg: number) => void;
   onDragStart?: () => void;
   placing?: boolean;
   onPlace?: (x: number, y: number) => void;
@@ -815,8 +816,8 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
   const [guides, setGuides] = useState<{ v: number[]; h: number[] }>({ v: [], h: [] });
   const [marquee, setMarquee] = useState<Rect | null>(null);
   // Callbacks sempre atualizados (os listeners de janela são registrados uma vez).
-  const cb = useRef({ onPatch, onPatchMany, onSelectIds });
-  cb.current = { onPatch, onPatchMany, onSelectIds };
+  const cb = useRef({ onPatch, onPatchMany, onSelectIds, onRotate });
+  cb.current = { onPatch, onPatchMany, onSelectIds, onRotate };
 
   const logical = (e: { clientX: number; clientY: number }) => {
     const r = stageRef.current!.getBoundingClientRect();
@@ -829,8 +830,9 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
   };
   const drag = useRef<
     | null
-    | { mode: 'move'; scale: number; sx: number; sy: number; primary: Rect; orig: OrigBlock[]; others: Rect[]; grid: boolean }
+    | { mode: 'move'; scale: number; sx: number; sy: number; orig: OrigBlock[]; others: Rect[]; grid: boolean }
     | { mode: 'resize'; scale: number; sx: number; sy: number; bid: string; o: Rect; others: Rect[]; grid: boolean; lockRatio?: number; dir: string }
+    | { mode: 'rotate'; scale: number; bid: string; cx: number; cy: number; startRot: number; startPointer: number }
     | { mode: 'marquee'; scale: number; ox: number; oy: number; rect: Rect; blocks: OrigBlock[]; additive: boolean; base: string[] }
   >(null);
 
@@ -844,8 +846,7 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
     onDragStart?.();
     const orig: OrigBlock[] = source.blocks.filter((b) => b.pos && ids.includes(b.id)).map((b) => ({ id: b.id, pos: { ...b.pos! } }));
     const others = source.blocks.filter((b) => b.pos && !ids.includes(b.id)).map((b) => b.pos!);
-    const primary = source.blocks.find((b) => b.id === bid)!.pos!;
-    drag.current = { mode: 'move', scale, sx: e.clientX, sy: e.clientY, primary: { ...primary }, orig, others, grid: showGrid };
+    drag.current = { mode: 'move', scale, sx: e.clientX, sy: e.clientY, orig, others, grid: showGrid };
   };
   const startResize = (bid: string, pos: Rect, e: React.PointerEvent, dir: string) => {
     onDragStart?.();
@@ -853,6 +854,14 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
     const blk = source.blocks.find((b) => b.id === bid);
     const lockRatio = blk?.lockAspect && pos.h ? pos.w / pos.h : undefined;
     drag.current = { mode: 'resize', scale, sx: e.clientX, sy: e.clientY, bid, o: { ...pos }, others, grid: showGrid, lockRatio, dir };
+  };
+  const startRotate = (bid: string, pos: Rect, e: React.PointerEvent) => {
+    onDragStart?.();
+    const cx = pos.x + pos.w / 2, cy = pos.y + pos.h / 2;
+    const pl = logical(e);
+    const startPointer = Math.atan2(pl.y - cy, pl.x - cx) * 180 / Math.PI;
+    const startRot = source.blocks.find((b) => b.id === bid)?.rotation ?? 0;
+    drag.current = { mode: 'rotate', scale, bid, cx, cy, startRot, startPointer };
   };
 
   useEffect(() => {
@@ -865,19 +874,31 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
         setMarquee(d.rect);
         return;
       }
+      if (d.mode === 'rotate') {
+        const r = stageRef.current!.getBoundingClientRect();
+        const x = (e.clientX - r.left) / d.scale, y = (e.clientY - r.top) / d.scale;
+        const ang = Math.atan2(y - d.cy, x - d.cx) * 180 / Math.PI;
+        let rot = d.startRot + (ang - d.startPointer);
+        if (e.shiftKey) rot = Math.round(rot / 15) * 15;
+        rot = Math.round(((rot % 360) + 360) % 360);
+        cb.current.onRotate(d.bid, rot);
+        return;
+      }
       const dx = (e.clientX - d.sx) / d.scale, dy = (e.clientY - d.sy) / d.scale;
       if (d.mode === 'move') {
-        let mdx = dx, mdy = dy; const p = d.primary; const v: number[] = [], hh: number[] = [];
-        if (d.grid) { mdx = Math.round((p.x + dx) / GRID) * GRID - p.x; mdy = Math.round((p.y + dy) / GRID) * GRID - p.y; }
+        let mdx = dx, mdy = dy; const v: number[] = [], hh: number[] = [];
+        // Bounding box do grupo (= caixa do bloco único quando só há um selecionado).
+        const gx = Math.min(...d.orig.map((o) => o.pos.x)), gr = Math.max(...d.orig.map((o) => o.pos.x + o.pos.w));
+        const gy = Math.min(...d.orig.map((o) => o.pos.y)), gb = Math.max(...d.orig.map((o) => o.pos.y + o.pos.h));
+        const gw = gr - gx, gh = gb - gy;
+        if (d.grid) { mdx = Math.round((gx + dx) / GRID) * GRID - gx; mdy = Math.round((gy + dy) / GRID) * GRID - gy; }
         else {
           const tX = [0, 640, 1280], tY = [0, 360, 720];
           d.others.forEach((o) => { tX.push(o.x, o.x + o.w / 2, o.x + o.w); tY.push(o.y, o.y + o.h / 2, o.y + o.h); });
-          const sX = snapAxis([p.x + mdx, p.x + mdx + p.w / 2, p.x + mdx + p.w], tX); if (sX) { mdx += sX.delta; v.push(sX.line); }
-          const sY = snapAxis([p.y + mdy, p.y + mdy + p.h / 2, p.y + mdy + p.h], tY); if (sY) { mdy += sY.delta; hh.push(sY.line); }
+          const sX = snapAxis([gx + mdx, gx + mdx + gw / 2, gx + mdx + gw], tX); if (sX) { mdx += sX.delta; v.push(sX.line); }
+          const sY = snapAxis([gy + mdy, gy + mdy + gh / 2, gy + mdy + gh], tY); if (sY) { mdy += sY.delta; hh.push(sY.line); }
         }
-        const minX = Math.min(...d.orig.map((o) => o.pos.x)), maxR = Math.max(...d.orig.map((o) => o.pos.x + o.pos.w));
-        const minY = Math.min(...d.orig.map((o) => o.pos.y)), maxB = Math.max(...d.orig.map((o) => o.pos.y + o.pos.h));
-        mdx = clamp(mdx, -minX, 1280 - maxR); mdy = clamp(mdy, -minY, 720 - maxB);
+        mdx = clamp(mdx, -gx, 1280 - gr); mdy = clamp(mdy, -gy, 720 - gb);
         setGuides({ v, h: hh });
         cb.current.onPatchMany(d.orig.map((o) => ({ id: o.id, pos: { ...o.pos, x: o.pos.x + mdx, y: o.pos.y + mdy } })));
       } else {
@@ -888,11 +909,20 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
         if (west) left = d.o.x + dx;
         if (south) bottom = d.o.y + d.o.h + dy;
         if (north) top = d.o.y + dy;
+        const rv: number[] = [], rh: number[] = [];
         if (d.grid) {
           if (east) right = Math.round(right / GRID) * GRID;
           if (west) left = Math.round(left / GRID) * GRID;
           if (south) bottom = Math.round(bottom / GRID) * GRID;
           if (north) top = Math.round(top / GRID) * GRID;
+        } else {
+          // Guias inteligentes: a(s) borda(s) arrastada(s) grudam nas bordas/centro do palco e dos outros blocos.
+          const tX = [0, 640, 1280], tY = [0, 360, 720];
+          d.others.forEach((o) => { tX.push(o.x, o.x + o.w / 2, o.x + o.w); tY.push(o.y, o.y + o.h / 2, o.y + o.h); });
+          if (east) { const s = snapAxis([right], tX); if (s) { right += s.delta; rv.push(s.line); } }
+          if (west) { const s = snapAxis([left], tX); if (s) { left += s.delta; rv.push(s.line); } }
+          if (south) { const s = snapAxis([bottom], tY); if (s) { bottom += s.delta; rh.push(s.line); } }
+          if (north) { const s = snapAxis([top], tY); if (s) { top += s.delta; rh.push(s.line); } }
         }
         let w = right - left, h = bottom - top;
         if (d.lockRatio) {
@@ -908,6 +938,7 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
         const minW = 60, minH = 32;
         if (w < minW) { if (west) left = right - minW; else right = left + minW; w = minW; }
         if (h < minH) { if (north) top = bottom - minH; else bottom = top + minH; h = minH; }
+        setGuides({ v: rv, h: rh });
         cb.current.onPatch(d.bid, { x: left, y: top, w, h });
       }
     };
@@ -952,7 +983,7 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
                 onPointerDown={(e) => { if (isEditing) return; e.stopPropagation(); if (e.button === 0) e.preventDefault(); startMove(b.id, e); }}
                 onDoubleClick={(e) => { if (isText && onEdit) { e.stopPropagation(); onEdit(b.id); } }}
                 className={isEditing ? 'absolute' : 'absolute cursor-move'}
-                style={{ left: b.pos!.x, top: b.pos!.y, width: b.pos!.w, height: b.pos!.h, border: isSel ? '2px solid #22d3ee' : '2px dashed rgba(34,211,238,0.5)', boxShadow: isSel ? '0 0 0 2px rgba(34,211,238,0.25)' : undefined }}>
+                style={{ left: b.pos!.x, top: b.pos!.y, width: b.pos!.w, height: b.pos!.h, border: isSel ? '2px solid #22d3ee' : '2px dashed rgba(34,211,238,0.5)', boxShadow: isSel ? '0 0 0 2px rgba(34,211,238,0.25)' : undefined, transform: b.rotation ? `rotate(${b.rotation}deg)` : undefined }}>
                 {isEditing && (
                   <textarea
                     autoFocus
@@ -998,6 +1029,12 @@ function EditableCanvas({ resolved, source, selectedIds, onSelectIds, onPatch, o
                     className="absolute w-2.5 h-2.5 bg-cyan-400 border border-white/80 rounded-[2px]"
                     style={{ ...hnd.style, cursor: hnd.cursor }} />
                 ))}
+                {isSel && single && !isEditing && (<>
+                  <div className="absolute pointer-events-none" style={{ left: '50%', top: -22, width: 1, height: 22, background: '#22d3ee', transform: 'translateX(-50%)' }} />
+                  <div onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); e.preventDefault(); startRotate(b.id, b.pos!, e); }}
+                    className="absolute w-3 h-3 bg-white border border-cyan-400 rounded-full cursor-grab active:cursor-grabbing"
+                    style={{ left: '50%', top: -28, transform: 'translateX(-50%)' }} title="Girar (segure Shift para 15°)" />
+                </>)}
               </div>
             );
             if (b.type === 'image' && onFormat) {
@@ -1219,38 +1256,64 @@ function BlockEditor({ block, catalog, onChange, onDelete, onReorder, editing, o
         <button onClick={onDelete} className="p-1 text-muted-foreground hover:text-destructive"><Trash2 className="w-3.5 h-3.5" /></button>
       </div>
 
-      {p && (
-        <div className="flex flex-wrap items-center gap-1 pb-1 border-b border-border">
-          <span className="text-[10px] uppercase tracking-wide text-muted-foreground mr-1">Alinhar</span>
-          <button className={toolBtn} title="Esquerda" onClick={() => alignTo(0)}><AlignHorizontalJustifyStart className="w-3.5 h-3.5" /></button>
-          <button className={toolBtn} title="Centro (horizontal)" onClick={() => alignTo(Math.round((1280 - p.w) / 2))}><AlignHorizontalJustifyCenter className="w-3.5 h-3.5" /></button>
-          <button className={toolBtn} title="Direita" onClick={() => alignTo(1280 - p.w)}><AlignHorizontalJustifyEnd className="w-3.5 h-3.5" /></button>
-          <span className="w-px h-5 bg-border mx-0.5" />
-          <button className={toolBtn} title="Topo" onClick={() => alignTo(undefined, 0)}><AlignVerticalJustifyStart className="w-3.5 h-3.5" /></button>
-          <button className={toolBtn} title="Centro (vertical)" onClick={() => alignTo(undefined, Math.round((720 - p.h) / 2))}><AlignVerticalJustifyCenter className="w-3.5 h-3.5" /></button>
-          <button className={toolBtn} title="Base" onClick={() => alignTo(undefined, 720 - p.h)}><AlignVerticalJustifyEnd className="w-3.5 h-3.5" /></button>
-          {onReorder && <>
-            <span className="w-px h-5 bg-border mx-0.5" />
-            <button className={toolBtn} title="Trazer para frente (Ctrl+Shift+])" onClick={() => onReorder('front')}><BringToFront className="w-3.5 h-3.5" /></button>
-            <button className={toolBtn} title="Enviar para trás (Ctrl+Shift+[)" onClick={() => onReorder('back')}><SendToBack className="w-3.5 h-3.5" /></button>
-          </>}
-        </div>
-      )}
+      {p && (() => {
+        const setPos = (patch: Partial<NonNullable<Block['pos']>>) => onChange({ pos: { ...p, ...patch } });
+        const num = (label: string, val: number, on: (v: number) => void, title: string) => (
+          <label className="flex items-center gap-1 text-[11px] text-muted-foreground" title={title}>{label}
+            <Input type="number" value={Math.round(val)} onChange={(e) => on(Number(e.target.value) || 0)} className="h-7 w-16 text-xs" />
+          </label>
+        );
+        return (
+          <div className="space-y-1.5 pb-1 border-b border-border">
+            <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Posição & tamanho</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {num('X', p.x, (v) => setPos({ x: Math.max(0, v) }), 'Posição horizontal (px)')}
+              {num('Y', p.y, (v) => setPos({ y: Math.max(0, v) }), 'Posição vertical (px)')}
+              {num('L', p.w, (v) => setPos({ w: Math.max(20, v) }), 'Largura (px)')}
+              {num('A', p.h, (v) => setPos({ h: Math.max(20, v) }), 'Altura (px)')}
+              <label className="flex items-center gap-1 text-[11px] text-muted-foreground" title="Rotação em graus (horário)">Âng.
+                <Input type="number" value={Math.round(block.rotation ?? 0)} onChange={(e) => { const r = ((Number(e.target.value) || 0) % 360 + 360) % 360; onChange({ rotation: r || undefined }); }} className="h-7 w-16 text-xs" />
+              </label>
+              {!!block.rotation && <button onClick={() => onChange({ rotation: undefined })} className="h-7 px-2 rounded border border-border text-[11px] text-muted-foreground hover:text-foreground" title="Zerar rotação">0°</button>}
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[10px] uppercase tracking-wide text-muted-foreground mr-1">Alinhar</span>
+              <button className={toolBtn} title="Esquerda" onClick={() => alignTo(0)}><AlignHorizontalJustifyStart className="w-3.5 h-3.5" /></button>
+              <button className={toolBtn} title="Centro (horizontal)" onClick={() => alignTo(Math.round((1280 - p.w) / 2))}><AlignHorizontalJustifyCenter className="w-3.5 h-3.5" /></button>
+              <button className={toolBtn} title="Direita" onClick={() => alignTo(1280 - p.w)}><AlignHorizontalJustifyEnd className="w-3.5 h-3.5" /></button>
+              <span className="w-px h-5 bg-border mx-0.5" />
+              <button className={toolBtn} title="Topo" onClick={() => alignTo(undefined, 0)}><AlignVerticalJustifyStart className="w-3.5 h-3.5" /></button>
+              <button className={toolBtn} title="Centro (vertical)" onClick={() => alignTo(undefined, Math.round((720 - p.h) / 2))}><AlignVerticalJustifyCenter className="w-3.5 h-3.5" /></button>
+              <button className={toolBtn} title="Base" onClick={() => alignTo(undefined, 720 - p.h)}><AlignVerticalJustifyEnd className="w-3.5 h-3.5" /></button>
+              {onReorder && <>
+                <span className="w-px h-5 bg-border mx-0.5" />
+                <button className={toolBtn} title="Trazer para frente (Ctrl+Shift+])" onClick={() => onReorder('front')}><BringToFront className="w-3.5 h-3.5" /></button>
+                <button className={toolBtn} title="Enviar para trás (Ctrl+Shift+[)" onClick={() => onReorder('back')}><SendToBack className="w-3.5 h-3.5" /></button>
+              </>}
+            </div>
+          </div>
+        );
+      })()}
 
-      {/* Condicional: ocultar quando vazio / mostrar só se um dado existir */}
-      <div className="flex flex-wrap items-center gap-2 text-[11px] pb-1 border-b border-border">
-        <label className="flex items-center gap-1 cursor-pointer text-muted-foreground">
-          <input type="checkbox" checked={!!block.hideWhenEmpty} onChange={(e) => onChange({ hideWhenEmpty: e.target.checked })} /> Ocultar se vazio
-        </label>
-        <span className="text-muted-foreground">· Mostrar só se:</span>
-        <ShadcnSelect value={block.showIf ?? '__none__'} onValueChange={(v) => onChange({ showIf: v === '__none__' ? undefined : v })}>
-          <SelectTrigger className="h-7 w-44 text-[11px]"><SelectValue /></SelectTrigger>
-          <SelectContent className="max-h-64">
-            <SelectItem value="__none__">(sempre)</SelectItem>
-            {BASE_TOKENS.filter((t) => !t.loopOnly).map((t) => <SelectItem key={t.key} value={t.token}>{t.scope} · {t.label}</SelectItem>)}
-          </SelectContent>
-        </ShadcnSelect>
-      </div>
+      {/* Condicional: ocultar quando vazio / mostrar só se um dado existir (recolhível) */}
+      <details className="group border-b border-border pb-1">
+        <summary className="cursor-pointer list-none text-[10px] uppercase tracking-wide text-muted-foreground flex items-center gap-1 select-none">
+          <ChevronRight className="w-3 h-3 transition-transform group-open:rotate-90" /> Condicional
+        </summary>
+        <div className="flex flex-wrap items-center gap-2 text-[11px] pt-1.5">
+          <label className="flex items-center gap-1 cursor-pointer text-muted-foreground">
+            <input type="checkbox" checked={!!block.hideWhenEmpty} onChange={(e) => onChange({ hideWhenEmpty: e.target.checked })} /> Ocultar se vazio
+          </label>
+          <span className="text-muted-foreground">· Mostrar só se:</span>
+          <ShadcnSelect value={block.showIf ?? '__none__'} onValueChange={(v) => onChange({ showIf: v === '__none__' ? undefined : v })}>
+            <SelectTrigger className="h-7 w-44 text-[11px]"><SelectValue /></SelectTrigger>
+            <SelectContent className="max-h-64">
+              <SelectItem value="__none__">(sempre)</SelectItem>
+              {BASE_TOKENS.filter((t) => !t.loopOnly).map((t) => <SelectItem key={t.key} value={t.token}>{t.scope} · {t.label}</SelectItem>)}
+            </SelectContent>
+          </ShadcnSelect>
+        </div>
+      </details>
 
       {/* Estilo da caixa: preenchimento, borda, cantos, sombra, opacidade (qualquer elemento) */}
       {(() => {

@@ -382,6 +382,7 @@ function BlocksSlide({ slide }: { slide: DeckSlide }) {
             borderRadius: b.shapeKind === 'ellipse' ? '50%' : (!drawsOwn && bx?.radius ? bx.radius : undefined),
             boxShadow: bx?.shadow ? '0 8px 24px rgba(0,0,0,0.28)' : undefined,
             opacity: bx?.opacity != null ? bx.opacity : undefined,
+            transform: b.rotation ? `rotate(${b.rotation}deg)` : undefined,
           }}>
             {renderContent(b)}
           </div>

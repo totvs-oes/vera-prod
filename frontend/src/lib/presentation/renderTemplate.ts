@@ -26,6 +26,7 @@ export interface ResolvedBlock {
   chart?: ChartPoint[];
   chartKind?: 'bar' | 'line' | 'pie';
   pos?: { x: number; y: number; w: number; h: number };
+  rotation?: number;             // rotação em graus (horário) em torno do centro
   textStyle?: TextStyle;
   box?: BoxStyle;
   shapeKind?: string;
@@ -36,7 +37,7 @@ export interface ResolvedBlock {
 }
 
 function resolveBlock(b: Block, ctx: TokenContext, appValues: Record<string, string>, chartData: Record<string, ChartPoint[]>): ResolvedBlock {
-  return { ...resolveBlockInner(b, ctx, appValues, chartData), pos: b.pos, textStyle: b.style, box: b.box, shapeKind: b.shapeKind, lineDir: b.lineDir, rowH: b.rowH, lineColor: b.tableLineColor };
+  return { ...resolveBlockInner(b, ctx, appValues, chartData), pos: b.pos, rotation: b.rotation, textStyle: b.style, box: b.box, shapeKind: b.shapeKind, lineDir: b.lineDir, rowH: b.rowH, lineColor: b.tableLineColor };
 }
 
 function resolveBlockInner(b: Block, ctx: TokenContext, appValues: Record<string, string>, chartData: Record<string, ChartPoint[]>): ResolvedBlock {
