@@ -40,6 +40,7 @@ export interface Block {
   src?: string;               // image: caminho/asset
   // Posição/tamanho livre no slide (unidades do palco 1280×720). Ausente = flui na pilha.
   pos?: { x: number; y: number; w: number; h: number };
+  rotation?: number;          // rotação em graus (sentido horário), em torno do centro; ausente/0 = sem rotação
   chart?: ChartSpec;          // chart
   align?: 'left' | 'center';
   style?: TextStyle;          // formatação de texto (heading / richText / bullets)
