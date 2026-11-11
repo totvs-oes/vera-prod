@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Download, Save, FlaskConical, PlusCircle, Loader2 } from "lucide-react";
+import { Download, Save, FlaskConical, PlusCircle, Loader2, FileText } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useSettings } from "@/hooks/useSettings";
 import { apiSaveEstimate, apiUpdateEstimate } from "@/lib/api";
 import { exportAIToCSV } from "@/lib/export-utils";
+import { exportAIViabilityPDF } from "@/lib/ai-viability-pdf";
 import { CalcMemory, buildAISteps } from "@/components/rpa/CalcMemory";
 
 interface Props {
@@ -101,6 +102,11 @@ const AICalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
   const handleExport = () => {
     exportAIToCSV(inputs, results);
     toast.success("Exportado!", { description: "Arquivo CSV gerado com sucesso." });
+  };
+
+  const handleExportPDF = () => {
+    exportAIViabilityPDF(inputs, results);
+    toast.success("Exportado!", { description: "PDF gerado sem os valores de precificação." });
   };
 
   const validateAI = (): string[] => {
@@ -195,6 +201,17 @@ const AICalculatorForm = ({ pendingEdit, onEditLoaded }: Props) => {
           <Download className="w-3.5 h-3.5 mr-1.5" />
           Exportar CSV
         </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="outline" size="sm" onClick={handleExportPDF} className="font-display text-xs">
+              <FileText className="w-3.5 h-3.5 mr-1.5" />
+              Imprimir PDF
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="max-w-[220px] text-center text-xs">
+            PDF de todas as abas para o cliente, sem Valor Recorrente, Custo de Implantação e Payback.
+          </TooltipContent>
+        </Tooltip>
         {canWrite && (
           <Button size="sm" onClick={handleSave} disabled={saving} className="font-display text-xs">
             {saving ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Save className="w-3.5 h-3.5 mr-1.5" />}
