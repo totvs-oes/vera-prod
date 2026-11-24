@@ -266,6 +266,7 @@ function dbRowToApiBody(row: any): Record<string, unknown> {
     percentualSustentacao:     Number(row.percentual_sustentacao ?? 5),
     custoMedioRPA:             Number(row.custo_medio_rpa ?? 0),
     custoImplantacao:          Number(row.custo_implantacao ?? 0),
+    margemRecorrente:          Number(row.margem_recorrente ?? 0),
     comentarios:               row.comentarios ?? '',
   };
 }
