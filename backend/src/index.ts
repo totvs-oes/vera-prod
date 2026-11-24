@@ -75,6 +75,26 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(staticPath, 'index.html'));
 });
 
+// Erro não tratado em qualquer rota (encaminhado pelo Router de utils/asyncRouter): responde em
+// vez de derrubar o processo. Erros de formato do Postgres (uuid/número/data inválidos) viram 400.
+const PG_INPUT_ERRORS = new Set(['22P02', '22007', '22008', '22003']);
+app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  console.error(`[unhandled] ${req.method} ${req.originalUrl}`, err);
+  if (res.headersSent) return next(err);
+  if (err?.code && PG_INPUT_ERRORS.has(err.code)) {
+    return res.status(400).json({ error: 'Parâmetro inválido.' });
+  }
+  if (err?.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'JSON inválido.' });
+  }
+  res.status(500).json({ error: 'Erro interno do servidor' });
+});
+
+// Rede de segurança para promises fora de rota (ex.: CREATE TABLE no boot): só registra.
+process.on('unhandledRejection', (reason) => {
+  console.error('[unhandledRejection]', reason);
+});
+
 // Sobe servidor local apenas fora do Vercel
 if (process.env.VERCEL !== '1') {
   const PORT = process.env.PORT || 3001;
