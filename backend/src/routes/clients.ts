@@ -216,10 +216,38 @@ router.put('/:id', requireAdmin, async (req: AuthRequest, res: Response): Promis
   const cleanFantasia = nomeFantasia?.trim() || '';
   const cleanSegmento = segmento?.trim() || null;
 
-  await pool.query(
-    `UPDATE clients SET client_name = $1, cnpj = $2, nome_fantasia = $3, segmento = $4 WHERE client_id = $5`,
-    [cleanName, cleanCnpj, cleanFantasia, cleanSegmento, id]
-  );
+  // Várias telas ainda casam o cliente pelo nome (Calculadora, Análise de Cliente, comentários),
+  // então renomear precisa levar o nome novo junto para os registros vinculados — senão eles
+  // ficam com o nome antigo e "somem" entre telas. Tudo numa transação.
+  const db = await pool.connect();
+  try {
+    await db.query('BEGIN');
+    const prev = await db.query(`SELECT client_name FROM clients WHERE client_id = $1 FOR UPDATE`, [id]);
+    const oldName: string | undefined = prev.rows[0]?.client_name;
+
+    await db.query(
+      `UPDATE clients SET client_name = $1, cnpj = $2, nome_fantasia = $3, segmento = $4 WHERE client_id = $5`,
+      [cleanName, cleanCnpj, cleanFantasia, cleanSegmento, id]
+    );
+
+    if (oldName !== undefined && oldName !== cleanName) {
+      await db.query(`UPDATE estimates SET cliente = $1 WHERE client_id = $2`, [cleanName, id]);
+      await db.query(`UPDATE pipeline_cards SET client_name = $1 WHERE client_id = $2`, [cleanName, id]);
+      await db.query(`UPDATE business_cases SET client_name = $1 WHERE client_id = $2`, [cleanName, id]);
+      await db.query(
+        `UPDATE client_analysis_comments SET client_name = $1 WHERE client_name = $2`,
+        [cleanName, oldName]
+      );
+    }
+    await db.query('COMMIT');
+  } catch (err) {
+    await db.query('ROLLBACK').catch(() => {});
+    console.error('[clients:put]', err);
+    res.status(500).json({ error: 'Erro ao atualizar cliente.' });
+    return;
+  } finally {
+    db.release();
+  }
 
   if (Array.isArray(contacts)) {
     await pool.query(`DELETE FROM client_contacts WHERE client_id = $1`, [id]);
