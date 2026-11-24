@@ -168,7 +168,7 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
 
-    const existing = await pool.query('SELECT created_by FROM estimates WHERE id = $1', [id]);
+    const existing = await pool.query('SELECT created_by, client_id FROM estimates WHERE id = $1', [id]);
     if (existing.rows.length === 0) {
       res.status(404).json({ error: 'Estimativa não encontrada' });
       return;
@@ -184,7 +184,11 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
     const isAI = d.type === 'ai';
     const nome = isAI ? (d.nomeAgente ?? '') : (d.nomeAutomacao ?? '');
     const cliente = d.cliente ?? '';
-    const clientId = d.clienteId ? Number(d.clienteId) : null;
+    // Se o corpo não traz `clienteId`, preserva o vínculo atual em vez de gravar NULL
+    // (ex.: edição em massa). `clienteId: null` explícito ainda desvincula.
+    const clientId = d.clienteId === undefined
+      ? existing.rows[0].client_id
+      : (d.clienteId ? Number(d.clienteId) : null);
 
     // Verificar duplicata excluindo a própria estimativa sendo editada
     if (nome && cliente) {
