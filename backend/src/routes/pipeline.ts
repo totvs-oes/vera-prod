@@ -1,4 +1,6 @@
-import { Router, Response } from 'express';
+import { Response } from 'express';
+import { Router } from '../utils/asyncRouter';
+import { hasScreenPermission, requireScreen } from '../utils/permissions';
 import crypto from 'crypto';
 import { pool } from '../db';
 import { authenticate, requireApproved, AuthRequest } from '../middleware/auth';
@@ -195,7 +197,7 @@ router.get('/columns', async (_req: AuthRequest, res: Response): Promise<void> =
   res.json(result.rows.map(rowToColumn));
 });
 
-router.post('/columns', async (req: AuthRequest, res: Response): Promise<void> => {
+router.post('/columns', requireScreen('pipeline', 'canWrite'), async (req: AuthRequest, res: Response): Promise<void> => {
   const { name, color = '#6366f1', description = '', blockKey } = req.body;
   if (!name?.trim()) { res.status(400).json({ error: 'Nome é obrigatório.' }); return; }
   if (!BLOCK_KEYS.includes(blockKey)) { res.status(400).json({ error: 'Bloco inválido.' }); return; }
@@ -212,7 +214,7 @@ router.post('/columns', async (req: AuthRequest, res: Response): Promise<void> =
   res.status(201).json(rowToColumn(result.rows[0]));
 });
 
-router.put('/columns/:id', async (req: AuthRequest, res: Response): Promise<void> => {
+router.put('/columns/:id', requireScreen('pipeline', 'canEdit'), async (req: AuthRequest, res: Response): Promise<void> => {
   const { id } = req.params;
   const { name, color, description, hidden, position, blockKey } = req.body;
   const existing = await pool.query('SELECT * FROM pipeline_columns WHERE id = $1', [id]);
@@ -252,7 +254,7 @@ router.put('/columns/:id', async (req: AuthRequest, res: Response): Promise<void
   res.json(rowToColumn(result.rows[0]));
 });
 
-router.delete('/columns/:id', async (req: AuthRequest, res: Response): Promise<void> => {
+router.delete('/columns/:id', requireScreen('pipeline', 'canDelete'), async (req: AuthRequest, res: Response): Promise<void> => {
   const { id } = req.params;
   const existing = await pool.query('SELECT * FROM pipeline_columns WHERE id = $1', [id]);
   if (existing.rows.length === 0) { res.status(404).json({ error: 'Coluna não encontrada.' }); return; }
@@ -288,7 +290,7 @@ router.get('/cards', async (_req: AuthRequest, res: Response): Promise<void> => 
   res.json(result.rows.map(rowToCard));
 });
 
-router.post('/cards', async (req: AuthRequest, res: Response): Promise<void> => {
+router.post('/cards', requireScreen('pipeline', 'canWrite'), async (req: AuthRequest, res: Response): Promise<void> => {
   const {
     columnId, clientId = null, clientName, responsible = '', temperature = 'morno',
     priority = 'media', technology = 'RPA', currentStatus = '',
@@ -341,7 +343,7 @@ router.post('/cards', async (req: AuthRequest, res: Response): Promise<void> => 
   res.status(201).json(created);
 });
 
-router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> => {
+router.put('/cards/:id', requireScreen('pipeline', 'canEdit'), async (req: AuthRequest, res: Response): Promise<void> => {
   const { id } = req.params;
   const {
     columnId, position, clientId, clientName, responsible, temperature, priority, technology,
@@ -474,7 +476,7 @@ router.put('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> 
   res.json(updated);
 });
 
-router.delete('/cards/:id', async (req: AuthRequest, res: Response): Promise<void> => {
+router.delete('/cards/:id', requireScreen('pipeline', 'canDelete'), async (req: AuthRequest, res: Response): Promise<void> => {
   const { id } = req.params;
   const existing = await pool.query('SELECT id FROM pipeline_cards WHERE id = $1', [id]);
   if (existing.rows.length === 0) {
@@ -504,11 +506,12 @@ router.get('/cards/:id/history', async (req: AuthRequest, res: Response): Promis
     oldValue: r.old_value,
     newValue: r.new_value,
     authorName: r.author_name,
+    createdBy: r.created_by,
     createdAt: r.created_at,
   })));
 });
 
-router.post('/cards/:id/history', async (req: AuthRequest, res: Response): Promise<void> => {
+router.post('/cards/:id/history', requireScreen('pipeline', 'canEdit'), async (req: AuthRequest, res: Response): Promise<void> => {
   const { action = 'contact', detail = '', oldValue = '', newValue = '' } = req.body;
 
   if (!detail?.trim() && action === 'contact') {
@@ -537,7 +540,20 @@ router.post('/cards/:id/history', async (req: AuthRequest, res: Response): Promi
   }
 });
 
+// Excluir registro de histórico: admin, quem tem `pipeline.canDelete`, ou o próprio autor.
 router.delete('/history/:id', async (req: AuthRequest, res: Response): Promise<void> => {
+  const existing = await pool.query('SELECT created_by FROM pipeline_history WHERE id = $1', [req.params.id]);
+  if (existing.rows.length === 0) {
+    res.status(404).json({ error: 'Registro não encontrado.' });
+    return;
+  }
+  const isAuthor = !!existing.rows[0].created_by && existing.rows[0].created_by === req.user!.id;
+  const allowed = req.user!.role === 'admin' || isAuthor
+    || await hasScreenPermission(req.user!.id, 'pipeline', 'canDelete');
+  if (!allowed) {
+    res.status(403).json({ error: 'Você só pode excluir registros criados por você.' });
+    return;
+  }
   await pool.query('DELETE FROM pipeline_history WHERE id = $1', [req.params.id]);
   res.json({ ok: true });
 });

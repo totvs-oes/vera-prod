@@ -258,6 +258,10 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
   const isAdmin = user?.role === 'admin';
   const canEdit = isNew || isAdmin || can('pipeline', 'edit');
   const isReadOnly = !canEdit;
+  const canDeleteCard = isAdmin || can('pipeline', 'delete');
+  // Histórico: quem tem 'excluir' no Pipeline ou o próprio autor do registro (igual ao servidor).
+  const canDeleteHistory = (h: { createdBy?: string | null }) =>
+    canDeleteCard || (!!h.createdBy && h.createdBy === user?.id);
 
   const defaultResponsible = user?.email?.toLowerCase() ?? '';
 
@@ -971,7 +975,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                                 <span className="text-xs text-foreground shrink-0">{dateLabel}</span>
                                 {commentPart && <span className="text-xs text-muted-foreground truncate">— {commentPart}</span>}
                               </div>
-                              {!isReadOnly && (
+                              {canDeleteHistory(h) && (
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteHistory(h.id)}
@@ -1405,6 +1409,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                                 <span className="text-[10px] text-muted-foreground">
                                   {new Date(h.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
                                 </span>
+                                {canDeleteHistory(h) && (
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteHistory(h.id)}
@@ -1412,6 +1417,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
                                 >
                                   <Trash2 className="w-3 h-3" />
                                 </button>
+                                )}
                               </div>
                             </div>
                             {h.authorName && <p className="text-[10px] text-muted-foreground/60 mt-0.5">{h.authorName}</p>}
@@ -1427,7 +1433,7 @@ export function CardDetailModal({ card, defaultColumnId, onClose, onCreated }: P
 
           {/* Footer */}
           <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-border shrink-0">
-            {!isNew && !isReadOnly ? (
+            {!isNew && canDeleteCard ? (
               <button
                 type="button"
                 onClick={handleDelete}

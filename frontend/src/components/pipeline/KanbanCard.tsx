@@ -1,6 +1,7 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/context/AuthContext';
 import { PipelineCard, calcScore, isStale, isSaleOverdue, Priority, Temperature, Technology } from '@/types/pipeline';
 import { AlertTriangle, Lock, Clock } from 'lucide-react';
 
@@ -31,9 +32,12 @@ interface Props {
 }
 
 export function KanbanCard({ card, onClick, overlay = false, isFinalizados = false }: Props) {
+  const { user, can } = useAuth();
+  // Mover card = editar no servidor; sem essa permissão o card não é arrastável.
+  const canMove = user?.role === 'admin' || can('pipeline', 'edit');
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: card.id,
-    disabled: overlay,
+    disabled: overlay || !canMove,
   });
 
   const score = calcScore(card);
