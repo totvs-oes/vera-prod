@@ -23,7 +23,6 @@ import Propostas from "./pages/Propostas";
 import ClientsPanel from "./pages/ClientsPanel";
 import Reunioes from "./pages/Reunioes";
 import Indicadores from "./pages/Indicadores";
-import Apresentacoes from "./pages/Apresentacoes";
 import Ajuda from "./pages/Ajuda";
 import NotFound from "./pages/NotFound";
 
@@ -81,9 +80,6 @@ const App = () => (
             } />
             <Route path="/indicadores" element={
               <ProtectedRoute screen="indicadores"><Indicadores /></ProtectedRoute>
-            } />
-            <Route path="/apresentacoes" element={
-              <ProtectedRoute screen="apresentacoes"><Apresentacoes /></ProtectedRoute>
             } />
             <Route path="/ajuda" element={
               <ProtectedRoute><Ajuda /></ProtectedRoute>

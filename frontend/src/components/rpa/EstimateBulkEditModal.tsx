@@ -220,7 +220,8 @@ function dbRowToApiBody(row: any): Record<string, unknown> {
     nomeAutomacao:             isAI ? '' : (row.nome ?? ''),
     nomeAgente:                isAI ? (row.nome ?? '') : '',
     cliente:                   row.cliente ?? '',
-    area:                      row.area ?? '',
+    clienteId:                 row.client_id != null ? String(row.client_id) : null,
+    area:                     row.area ?? '',
     responsavel:               row.responsavel ?? '',
     sistemasUtilizados:        row.sistemas_utilizados ?? '',
     clienteJaPossuiApis:       row.cliente_ja_possui_apis ?? '',
@@ -265,6 +266,7 @@ function dbRowToApiBody(row: any): Record<string, unknown> {
     percentualSustentacao:     Number(row.percentual_sustentacao ?? 5),
     custoMedioRPA:             Number(row.custo_medio_rpa ?? 0),
     custoImplantacao:          Number(row.custo_implantacao ?? 0),
+    margemRecorrente:          Number(row.margem_recorrente ?? 0),
     comentarios:               row.comentarios ?? '',
   };
 }

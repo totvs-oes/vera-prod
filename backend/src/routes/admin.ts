@@ -1,4 +1,5 @@
-import { Router, Response } from 'express';
+import { Response } from 'express';
+import { Router } from '../utils/asyncRouter';
 import bcrypt from 'bcryptjs';
 import { pool } from '../db';
 import { authenticate, requireAdmin, AuthRequest } from '../middleware/auth';

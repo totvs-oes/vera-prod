@@ -1,4 +1,5 @@
-import { Router, Response } from 'express';
+import { Response } from 'express';
+import { Router } from '../utils/asyncRouter';
 import { pool } from '../db';
 import { authenticate, requireApproved, AuthRequest } from '../middleware/auth';
 import { hasScreenPermission } from '../utils/permissions';
@@ -168,7 +169,7 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
 
-    const existing = await pool.query('SELECT created_by FROM estimates WHERE id = $1', [id]);
+    const existing = await pool.query('SELECT * FROM estimates WHERE id = $1', [id]);
     if (existing.rows.length === 0) {
       res.status(404).json({ error: 'Estimativa não encontrada' });
       return;
@@ -181,10 +182,23 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
     }
 
     const d = req.body;
-    const isAI = d.type === 'ai';
-    const nome = isAI ? (d.nomeAgente ?? '') : (d.nomeAutomacao ?? '');
-    const cliente = d.cliente ?? '';
-    const clientId = d.clienteId ? Number(d.clienteId) : null;
+    const r = existing.rows[0];
+    // Merge: campo ausente no corpo (undefined) mantém o valor atual do banco, em vez de ser
+    // sobrescrito pelo default. Telas que salvam só parte dos campos (edição em massa, edição
+    // inline na Análise de Cliente) não apagam mais dados. `null`/'' explícito continua
+    // limpando, com o mesmo default de antes.
+    const keep = (key: string, col: string, fallback: unknown = null) =>
+      d[key] === undefined ? r[col] : (d[key] ?? fallback);
+    const type = d.type ?? r.type;
+    const isAI = type === 'ai';
+    const nome = keep(isAI ? 'nomeAgente' : 'nomeAutomacao', 'nome', '') ?? '';
+    const cliente = keep('cliente', 'cliente', '') ?? '';
+    const clientId = d.clienteId === undefined
+      ? r.client_id
+      : (d.clienteId ? Number(d.clienteId) : null);
+    // Campos exclusivos de RPA ou de IA continuam nulos no tipo que não os usa.
+    const rpaOnly = (key: string, col: string) => (isAI ? null : keep(key, col));
+    const aiOnly = (key: string, col: string) => (isAI ? keep(key, col) : null);
 
     // Verificar duplicata excluindo a própria estimativa sendo editada
     if (nome && cliente) {
@@ -212,64 +226,63 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
         aprendizado_continuo = $39, apis_integrados = $40, percentual_nao_estruturado = $41,
         documentacao = $42, homologacao = $43, operacao_assistida = $44, acrescimo_horas = $45,
         margem_percentual = $46, percentual_sustentacao = $47, custo_medio_rpa = $48, custo_implantacao = $49, margem_recorrente = $50, comentarios = $51,
-        analise_tecnica = COALESCE($52, analise_tecnica), metrics_snapshot = $53,
+        analise_tecnica = COALESCE($52, analise_tecnica), metrics_snapshot = COALESCE($53, metrics_snapshot),
         updated_at = NOW()
       WHERE id = $54
       RETURNING *`,
       [
-        d.type,
-        isAI ? (d.nomeAgente ?? '') : (d.nomeAutomacao ?? ''),
-        d.cliente ?? '',
+        type,
+        nome,
+        cliente,
         clientId,
-        d.area ?? '',
-        (d.responsavel ?? '').toLowerCase(),
-        d.sistemasUtilizados ?? '',
-        d.clienteJaPossuiApis ?? '',
-        d.passoAPasso ?? '',
-        d.linkEspecificacao ?? '',
-        d.entradaDados ?? '',
-        isAI ? null : (d.decisaoRegras ?? null),
-        isAI ? null : (d.mudancaProcesso ?? null),
-        isAI ? null : (d.mudancaSistema ?? null),
-        isAI ? null : (d.captcha ?? null),
-        isAI ? (d.padraoERP ?? null) : null,
-        isAI ? (d.nivelRaciocinio ?? null) : null,
-        isAI ? (d.estabilidadeProcesso ?? null) : null,
-        isAI ? (d.estabilidadeSistemas ?? null) : null,
-        isAI ? (d.autenticacaoAvancada ?? null) : null,
-        d.frequencia ?? '',
-        d.volumeTransacoes ?? 0,
-        d.tempoMedioTransacao ?? 0,
-        d.qtdColaboradores ?? 0,
-        d.custoTotalMensal ?? 0,
-        d.cargaHorariaDiaria ?? 0,
-        d.mediaDiasMes ?? 0,
-        d.mediaErrosHumanos ?? 0,
-        d.qtdEtapas ?? '',
-        d.dificuldadeDecisoes ?? '',
-        d.mediaCasosIncompletos ?? 0,
-        d.qtdAplicacoes ?? '',
-        d.percentualDigital ?? 0,
-        d.dadosEscaneados ?? '',
-        isAI ? null : (d.picosProcesso ?? null),
-        isAI ? null : (d.citrixVDI ?? null),
-        isAI ? null : (d.tiposAcoes ?? null),
-        isAI ? null : (d.percentualEstruturado ?? null),
-        isAI ? (d.aprendizadoContinuo ?? null) : null,
-        isAI ? (d.apisIntegrados ?? null) : null,
-        isAI ? (d.percentualNaoEstruturado ?? null) : null,
-        d.documentacao ?? 0,
-        d.homologacao ?? 0,
-        d.operacaoAssistida ?? 0,
-        d.acrescimoHoras ?? 0,
-        d.margemPercentual ?? 15,
-        d.percentualSustentacao ?? 5,
-        d.custoMedioRPA ?? 0,
-        d.custoImplantacao ?? 0,
-        d.margemRecorrente ?? 0,
-        d.comentarios ?? '',
-        // null quando o payload não traz análise técnica (edições inline/em massa) → COALESCE
-        // preserva a existente em vez de zerá-la para {}.
+        keep('area', 'area', ''),
+        String(keep('responsavel', 'responsavel', '') ?? '').toLowerCase(),
+        keep('sistemasUtilizados', 'sistemas_utilizados', ''),
+        keep('clienteJaPossuiApis', 'cliente_ja_possui_apis', ''),
+        keep('passoAPasso', 'passo_a_passo', ''),
+        keep('linkEspecificacao', 'link_especificacao', ''),
+        keep('entradaDados', 'entrada_dados', ''),
+        rpaOnly('decisaoRegras', 'decisao_regras'),
+        rpaOnly('mudancaProcesso', 'mudanca_processo'),
+        rpaOnly('mudancaSistema', 'mudanca_sistema'),
+        rpaOnly('captcha', 'captcha'),
+        aiOnly('padraoERP', 'padrao_erp'),
+        aiOnly('nivelRaciocinio', 'nivel_raciocinio'),
+        aiOnly('estabilidadeProcesso', 'estabilidade_processo'),
+        aiOnly('estabilidadeSistemas', 'estabilidade_sistemas'),
+        aiOnly('autenticacaoAvancada', 'autenticacao_avancada'),
+        keep('frequencia', 'frequencia', ''),
+        keep('volumeTransacoes', 'volume_transacoes', 0),
+        keep('tempoMedioTransacao', 'tempo_medio_transacao', 0),
+        keep('qtdColaboradores', 'qtd_colaboradores', 0),
+        keep('custoTotalMensal', 'custo_total_mensal', 0),
+        keep('cargaHorariaDiaria', 'carga_horaria_diaria', 0),
+        keep('mediaDiasMes', 'media_dias_mes', 0),
+        keep('mediaErrosHumanos', 'media_erros_humanos', 0),
+        keep('qtdEtapas', 'qtd_etapas', ''),
+        keep('dificuldadeDecisoes', 'dificuldade_decisoes', ''),
+        keep('mediaCasosIncompletos', 'media_casos_incompletos', 0),
+        keep('qtdAplicacoes', 'qtd_aplicacoes', ''),
+        keep('percentualDigital', 'percentual_digital', 0),
+        keep('dadosEscaneados', 'dados_escaneados', ''),
+        rpaOnly('picosProcesso', 'picos_processo'),
+        rpaOnly('citrixVDI', 'citrix_vdi'),
+        rpaOnly('tiposAcoes', 'tipos_acoes'),
+        rpaOnly('percentualEstruturado', 'percentual_estruturado'),
+        aiOnly('aprendizadoContinuo', 'aprendizado_continuo'),
+        aiOnly('apisIntegrados', 'apis_integrados'),
+        aiOnly('percentualNaoEstruturado', 'percentual_nao_estruturado'),
+        keep('documentacao', 'documentacao', 0),
+        keep('homologacao', 'homologacao', 0),
+        keep('operacaoAssistida', 'operacao_assistida', 0),
+        keep('acrescimoHoras', 'acrescimo_horas', 0),
+        keep('margemPercentual', 'margem_percentual', 15),
+        keep('percentualSustentacao', 'percentual_sustentacao', 5),
+        keep('custoMedioRPA', 'custo_medio_rpa', 0),
+        keep('custoImplantacao', 'custo_implantacao', 0),
+        keep('margemRecorrente', 'margem_recorrente', 0),
+        keep('comentarios', 'comentarios', ''),
+        // null quando o payload não traz o campo → COALESCE no SQL preserva o valor atual.
         d.analiseTecnica !== undefined ? JSON.stringify(d.analiseTecnica) : null,
         d.metricsSnapshot ? JSON.stringify(d.metricsSnapshot) : null,
         id,

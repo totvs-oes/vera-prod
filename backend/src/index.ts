@@ -17,7 +17,6 @@ import usersRoutes from './routes/users';
 import rolesRoutes from './routes/roles';
 import customIndicatorsRoutes from './routes/customIndicators';
 import analyticsRoutes from './routes/analytics';
-import presentationsRoutes from './routes/presentations';
 import { runMigrations } from './migrations';
 dotenv.config();
 
@@ -58,7 +57,6 @@ app.use('/api/users', usersRoutes);
 app.use('/api/roles', rolesRoutes);
 app.use('/api/custom-indicators', customIndicatorsRoutes);
 app.use('/api/analytics', analyticsRoutes);
-app.use('/api/presentations', presentationsRoutes);
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
@@ -73,6 +71,26 @@ app.use(express.static(staticPath));
 app.get('*', (req, res) => {
   if (req.path.startsWith('/api')) return res.status(404).send('Not found');
   res.sendFile(path.join(staticPath, 'index.html'));
+});
+
+// Erro não tratado em qualquer rota (encaminhado pelo Router de utils/asyncRouter): responde em
+// vez de derrubar o processo. Erros de formato do Postgres (uuid/número/data inválidos) viram 400.
+const PG_INPUT_ERRORS = new Set(['22P02', '22007', '22008', '22003']);
+app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  console.error(`[unhandled] ${req.method} ${req.originalUrl}`, err);
+  if (res.headersSent) return next(err);
+  if (err?.code && PG_INPUT_ERRORS.has(err.code)) {
+    return res.status(400).json({ error: 'Parâmetro inválido.' });
+  }
+  if (err?.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'JSON inválido.' });
+  }
+  res.status(500).json({ error: 'Erro interno do servidor' });
+});
+
+// Rede de segurança para promises fora de rota (ex.: CREATE TABLE no boot): só registra.
+process.on('unhandledRejection', (reason) => {
+  console.error('[unhandledRejection]', reason);
 });
 
 // Sobe servidor local apenas fora do Vercel

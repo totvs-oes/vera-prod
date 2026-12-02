@@ -77,6 +77,7 @@ export interface PipelineHistoryEntry {
   oldValue: string;
   newValue: string;
   authorName: string | null;
+  createdBy?: string | null;
   createdAt: string;
 }
 

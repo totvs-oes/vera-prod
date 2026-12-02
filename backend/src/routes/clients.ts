@@ -1,6 +1,8 @@
-import { Router, Response } from 'express';
+import { Response } from 'express';
+import { Router } from '../utils/asyncRouter';
+import { requireScreen } from '../utils/permissions';
 import { pool } from '../db';
-import { authenticate, requireApproved, requireAdmin, AuthRequest } from '../middleware/auth';
+import { authenticate, requireApproved, AuthRequest } from '../middleware/auth';
 
 const router = Router();
 router.use(authenticate, requireApproved);
@@ -27,7 +29,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
 });
 
 // GET /api/clients/all — lista todos (admin, sem limite)
-router.get('/all', requireAdmin, async (req: AuthRequest, res: Response): Promise<void> => {
+router.get('/all', requireScreen('clientes', 'canRead'), async (req: AuthRequest, res: Response): Promise<void> => {
   const q = String(req.query.q ?? '').trim();
   const digits = q.replace(/\D/g, '');
   const result = await pool.query(
@@ -58,7 +60,7 @@ router.get('/all', requireAdmin, async (req: AuthRequest, res: Response): Promis
 });
 
 // POST /api/clients — cria novo cliente
-router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
+router.post('/', requireScreen('clientes', 'canWrite'), async (req: AuthRequest, res: Response): Promise<void> => {
   const { name, cnpj, nomeFantasia, segmento, contacts } = req.body;
   const cleanName = name?.trim();
   if (!cleanName) { res.status(400).json({ error: 'Nome é obrigatório.' }); return; }
@@ -204,7 +206,7 @@ router.get('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
 });
 
 // PUT /api/clients/:id — atualiza nome, nome fantasia, CNPJ e contatos (admin only)
-router.put('/:id', requireAdmin, async (req: AuthRequest, res: Response): Promise<void> => {
+router.put('/:id', requireScreen('clientes', 'canEdit'), async (req: AuthRequest, res: Response): Promise<void> => {
   const id = Number(req.params.id);
   if (isNaN(id)) { res.status(400).json({ error: 'ID inválido.' }); return; }
 
@@ -216,10 +218,38 @@ router.put('/:id', requireAdmin, async (req: AuthRequest, res: Response): Promis
   const cleanFantasia = nomeFantasia?.trim() || '';
   const cleanSegmento = segmento?.trim() || null;
 
-  await pool.query(
-    `UPDATE clients SET client_name = $1, cnpj = $2, nome_fantasia = $3, segmento = $4 WHERE client_id = $5`,
-    [cleanName, cleanCnpj, cleanFantasia, cleanSegmento, id]
-  );
+  // Várias telas ainda casam o cliente pelo nome (Calculadora, Análise de Cliente, comentários),
+  // então renomear precisa levar o nome novo junto para os registros vinculados — senão eles
+  // ficam com o nome antigo e "somem" entre telas. Tudo numa transação.
+  const db = await pool.connect();
+  try {
+    await db.query('BEGIN');
+    const prev = await db.query(`SELECT client_name FROM clients WHERE client_id = $1 FOR UPDATE`, [id]);
+    const oldName: string | undefined = prev.rows[0]?.client_name;
+
+    await db.query(
+      `UPDATE clients SET client_name = $1, cnpj = $2, nome_fantasia = $3, segmento = $4 WHERE client_id = $5`,
+      [cleanName, cleanCnpj, cleanFantasia, cleanSegmento, id]
+    );
+
+    if (oldName !== undefined && oldName !== cleanName) {
+      await db.query(`UPDATE estimates SET cliente = $1 WHERE client_id = $2`, [cleanName, id]);
+      await db.query(`UPDATE pipeline_cards SET client_name = $1 WHERE client_id = $2`, [cleanName, id]);
+      await db.query(`UPDATE business_cases SET client_name = $1 WHERE client_id = $2`, [cleanName, id]);
+      await db.query(
+        `UPDATE client_analysis_comments SET client_name = $1 WHERE client_name = $2`,
+        [cleanName, oldName]
+      );
+    }
+    await db.query('COMMIT');
+  } catch (err) {
+    await db.query('ROLLBACK').catch(() => {});
+    console.error('[clients:put]', err);
+    res.status(500).json({ error: 'Erro ao atualizar cliente.' });
+    return;
+  } finally {
+    db.release();
+  }
 
   if (Array.isArray(contacts)) {
     await pool.query(`DELETE FROM client_contacts WHERE client_id = $1`, [id]);
@@ -236,7 +266,7 @@ router.put('/:id', requireAdmin, async (req: AuthRequest, res: Response): Promis
 });
 
 // DELETE /api/clients/:id — soft delete (admin only)
-router.delete('/:id', requireAdmin, async (req: AuthRequest, res: Response): Promise<void> => {
+router.delete('/:id', requireScreen('clientes', 'canDelete'), async (req: AuthRequest, res: Response): Promise<void> => {
   const id = Number(req.params.id);
   if (isNaN(id)) { res.status(400).json({ error: 'ID inválido.' }); return; }
   await pool.query(`UPDATE clients SET is_active = false WHERE client_id = $1`, [id]);

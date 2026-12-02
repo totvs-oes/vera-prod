@@ -3,6 +3,7 @@ import { Loader2, Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiSearchClients } from "@/lib/api";
 import { CardDetailModal } from "@/components/pipeline/CardDetailModal";
+import { useAuth } from "@/context/AuthContext";
 
 interface Props {
   value: string;
@@ -13,6 +14,9 @@ const inputCls =
   "w-full h-9 rounded-md border border-border bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring";
 
 export function ClientComboboxField({ value, onChange }: Props) {
+  const { user, can } = useAuth();
+  // Adicionar cliente cria um card no Pipeline; o servidor exige 'incluir' no Pipeline.
+  const canAddClient = user?.role === 'admin' || can('pipeline', 'write');
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [clients, setClients] = useState<{ id: string; name: string; cnpj: string | null; nomeFantasia?: string | null }[]>([]);
@@ -121,13 +125,17 @@ export function ClientComboboxField({ value, onChange }: Props) {
 
         <p className="mt-1.5 text-[11px] text-muted-foreground">
           Seu cliente não está na lista?{" "}
-          <button
-            type="button"
-            className="text-primary underline underline-offset-2 hover:opacity-80 transition-opacity"
-            onClick={() => { setOpen(false); setNewClientModal(true); }}
-          >
-            Clique aqui para adicionar
-          </button>
+          {canAddClient ? (
+            <button
+              type="button"
+              className="text-primary underline underline-offset-2 hover:opacity-80 transition-opacity"
+              onClick={() => { setOpen(false); setNewClientModal(true); }}
+            >
+              Clique aqui para adicionar
+            </button>
+          ) : (
+            "Peça a alguém com acesso ao Pipeline para cadastrá-lo."
+          )}
         </p>
       </div>
 

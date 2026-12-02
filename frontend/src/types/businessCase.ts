@@ -99,6 +99,7 @@ export interface SavedBusinessCase {
   id: string;
   savedAt: string;
   clientName: string;
+  clientId?: string | null;
   responsibleName: string;
   premises: Premises;
   automations: Automation[];
