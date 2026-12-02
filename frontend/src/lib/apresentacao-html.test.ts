@@ -7,11 +7,11 @@ const row = (over: Record<string, unknown> = {}) => ({
   frequencia: 'mensal', volume_transacoes: 698, tempo_medio_transacao: 16, qtd_colaboradores: 4,
   custo_total_mensal: 20000, carga_horaria_diaria: 8, media_dias_mes: 22, custo_medio_rpa: 4500,
   custo_implantacao: 54538.3, margem_percentual: 15, percentual_sustentacao: 5,
-  analise_tecnica: { premissas: 'Premissa 1 - API disponível no Protheus.\n\nPremissa 2 - Acesso liberado.' },
+  analise_tecnica: { veredito: 'viavel_ressalvas', premissas: 'Premissa 1 - API disponível no Protheus.\n\nPremissa 2 - Acesso liberado.' },
   ...over,
 });
 
-const opts = { cliente: { nome: 'CLIENTE TESTE S/A', fantasia: 'Cliente Teste' }, responsavel: 'Fulano', premissas: ['Acesso: o cliente libera o ambiente.'], agora: new Date('2026-12-02T12:00:00Z') };
+const opts = { cliente: { nome: 'CLIENTE TESTE S/A', fantasia: 'Cliente Teste' }, premissas: ['Acesso: o cliente libera o ambiente.'], agora: new Date('2026-12-02T12:00:00Z') };
 
 describe('apresentação HTML', () => {
   it('monta os dados das estimativas ativas com premissas técnicas', () => {
@@ -19,7 +19,10 @@ describe('apresentação HTML', () => {
     expect(d.automacoes).toHaveLength(1);
     expect(d.automacoes[0].tipo).toBe('IA');
     expect(d.automacoes[0].premissasTecnicas).toContain('Premissa 1');
-    expect(d.automacoes[0].implantacao).toBeCloseTo(54538.3);
+    expect(d.automacoes[0].vereditoLabel).toBe('Viável com ressalvas');
+    expect(montarDadosApresentacao([row({ analise_tecnica: null })], opts).automacoes[0].vereditoLabel).toBe('');
+    expect(d.automacoes[0].custoImplantacao).toBeCloseTo(54538.3);
+    expect(d.automacoes[0].recorrenteComMargem).toBe(4500);
     expect(d.bc).toBeNull();
     expect(d.premissas).toEqual(opts.premissas);
   });
@@ -39,6 +42,12 @@ describe('apresentação HTML', () => {
     const json = html.match(/<script id="dados" type="application\/json">(.*?)<\/script>/s)?.[1] ?? '';
     expect(json).not.toContain('</script>');
     expect(JSON.parse(json).automacoes[0].nome).toBe('X </script><script>alert(1)</script>');
+  });
+
+  it('usa o recorrente com margem do Painel Executivo', () => {
+    const d = montarDadosApresentacao([row({ custo_medio_rpa: 3000, margem_recorrente: 20 }), row({ custo_medio_rpa: 1000 })], opts);
+    expect(d.automacoes[0].recorrenteComMargem).toBeCloseTo(3600);
+    expect(d.resumo.recorrenteComMargem).toBeCloseTo(4600);
   });
 
   it('recusa gerar sem estimativas ativas', () => {

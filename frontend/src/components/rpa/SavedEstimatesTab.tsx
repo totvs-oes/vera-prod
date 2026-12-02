@@ -155,7 +155,7 @@ const normNome = (s?: string | null) => (s ?? "").trim().toLowerCase();
 
 // Monta e baixa a apresentação do cliente com as estimativas ATIVAS, as premissas
 // técnicas de cada uma, as premissas gerais cadastradas e o business case mais recente.
-async function baixarApresentacao(clienteName: string, rows: EstimateRow[], responsavel: string) {
+async function baixarApresentacao(clienteName: string, rows: EstimateRow[]) {
   const ativas = rows.filter((r) => r.ativo !== false);
   if (ativas.length === 0) {
     toast.error("Ative ao menos uma estimativa para gerar a apresentação.");
@@ -174,7 +174,6 @@ async function baixarApresentacao(clienteName: string, rows: EstimateRow[], resp
     null;
   const dados = montarDadosApresentacao(ativas, {
     cliente: { nome: cliente?.name ?? clienteName, fantasia: cliente?.nomeFantasia, segmento: cliente?.segmento },
-    responsavel,
     premissas,
     businessCase,
   });
@@ -202,7 +201,7 @@ function ClientGroup({ clienteName, rows, user, isAdmin, canEdit, canDelete, onE
   const handleApresentacao = async () => {
     setGerando(true);
     try {
-      await baixarApresentacao(clienteName, rows, user?.name || user?.email || "");
+      await baixarApresentacao(clienteName, rows);
     } catch (err) {
       toast.error(`Erro ao gerar a apresentação: ${err instanceof Error ? err.message : ""}`);
     } finally {

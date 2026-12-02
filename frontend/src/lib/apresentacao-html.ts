@@ -3,7 +3,7 @@
 // (rolagem de slide em slide, setas do teclado, tema claro/escuro e impressão em PDF).
 // Os números vêm das mesmas funções da Calculadora, do Painel Executivo e do Business Case.
 
-import { calculateAI } from './ai-calculator';
+import { calculateAI, VEREDITO_OPTIONS } from './ai-calculator';
 import { calculateRPA } from './rpa-calculator';
 import { dbRowToInputs, enrichEstimateRow, aggregateClientEstimates } from './estimate-metrics';
 import { calculateBusinessCase } from '@/hooks/useCalculations';
@@ -13,13 +13,14 @@ export interface ApresentacaoAutomacao {
   nome: string;
   tipo: 'IA' | 'RPA';
   area: string;
-  sistemas: string;
   passoAPasso: string;
   frequencia: string;
   volume: number;
   tempoMedioMin: number;
   colaboradores: number;
-  viabilidade: string;
+  // Veredito da aba Análise Técnica (código + rótulo); vazio quando não preenchido.
+  veredito: string;
+  vereditoLabel: string;
   esforco: string;
   horasProjeto: number | string;
   horasInvestidasMes: number;
@@ -28,8 +29,9 @@ export interface ApresentacaoAutomacao {
   paybackMeses: number;
   fteAsIs: number;
   fteToBe: number;
-  implantacao: number;
-  recorrenteMensal: number;
+  custoImplantacao: number;
+  // Mesmo "Recorrente com margem" do Painel Executivo: Val. Recorrente/Mês × (1 + margem recorrente %).
+  recorrenteComMargem: number;
   premissasTecnicas: string;
 }
 
@@ -46,13 +48,12 @@ export interface ApresentacaoBusinessCase {
 export interface ApresentacaoDados {
   cliente: { nome: string; fantasia?: string | null; segmento?: string | null };
   geradoEm: string;
-  responsavel: string;
   resumo: {
     beneficioAnual: number;
     fteAsIs: number;
     fteToBe: number;
-    recorrenteMensal: number;
-    implantacao: number;
+    recorrenteComMargem: number;
+    custoImplantacao: number;
     horasProjeto: number;
   };
   automacoes: ApresentacaoAutomacao[];
@@ -65,20 +66,18 @@ export interface EstimateRow {
   type?: string;
   nome?: string | null;
   area?: string | null;
-  sistemas_utilizados?: string | null;
   passo_a_passo?: string | null;
   frequencia?: string | null;
   volume_transacoes?: number | string | null;
   tempo_medio_transacao?: number | string | null;
   qtd_colaboradores?: number | string | null;
   custo_implantacao?: number | string | null;
-  analise_tecnica?: { premissas?: string | null } | null;
+  analise_tecnica?: { premissas?: string | null; veredito?: string | null } | null;
   [campo: string]: unknown;
 }
 
 interface MontarOpcoes {
   cliente: ApresentacaoDados['cliente'];
-  responsavel: string;
   premissas: string[];
   businessCase?: SavedBusinessCase | null;
   agora?: Date;
@@ -112,13 +111,13 @@ export function montarDadosApresentacao(rows: EstimateRow[], opts: MontarOpcoes)
       nome: r.nome ?? '',
       tipo: isAI ? 'IA' : 'RPA',
       area: r.area ?? '',
-      sistemas: r.sistemas_utilizados ?? '',
       passoAPasso: r.passo_a_passo ?? '',
       frequencia: r.frequencia ?? '',
       volume: Number(r.volume_transacoes ?? 0),
       tempoMedioMin: Number(r.tempo_medio_transacao ?? 0),
       colaboradores: Number(r.qtd_colaboradores ?? 0),
-      viabilidade: res.viabilidade ?? '',
+      veredito: r.analise_tecnica?.veredito ?? '',
+      vereditoLabel: VEREDITO_OPTIONS.find(v => v.value === r.analise_tecnica?.veredito)?.label ?? '',
       esforco: res.esforco ?? '',
       horasProjeto: res.propostaHoras,
       horasInvestidasMes: Number(res.horasInvestidas ?? 0),
@@ -127,8 +126,8 @@ export function montarDadosApresentacao(rows: EstimateRow[], opts: MontarOpcoes)
       paybackMeses: Number(res.paybackEstimado ?? 0),
       fteAsIs: en.fteAsIs,
       fteToBe: en.fteToBe,
-      implantacao: Number(r.custo_implantacao ?? 0),
-      recorrenteMensal: en.recorrenteComMargem,
+      custoImplantacao: Number(r.custo_implantacao ?? 0),
+      recorrenteComMargem: en.recorrenteComMargem,
       premissasTecnicas: r.analise_tecnica?.premissas ?? '',
     };
   });
@@ -136,13 +135,12 @@ export function montarDadosApresentacao(rows: EstimateRow[], opts: MontarOpcoes)
   return {
     cliente: opts.cliente,
     geradoEm: (opts.agora ?? new Date()).toISOString(),
-    responsavel: opts.responsavel,
     resumo: {
       beneficioAnual: agg.retornoAnualSum,
       fteAsIs: agg.fteAsIsSum,
       fteToBe: agg.fteToBeSum,
-      recorrenteMensal: agg.recorrenteComMargemSum,
-      implantacao: automacoes.reduce((s, a) => s + a.implantacao, 0),
+      recorrenteComMargem: automacoes.reduce((s, a) => s + a.recorrenteComMargem, 0),
+      custoImplantacao: automacoes.reduce((s, a) => s + a.custoImplantacao, 0),
       horasProjeto: automacoes.reduce((s, a) => s + (typeof a.horasProjeto === 'number' ? a.horasProjeto : 0), 0),
     },
     automacoes,
@@ -222,7 +220,6 @@ h3{font-size:18px;font-weight:700}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px}
 .stat .v{font-size:clamp(26px,2.6vw,36px);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .stat .l{font-size:13px;color:var(--muted);margin-top:6px;line-height:1.4}
-.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:5px 10px;border-radius:999px;border:1px solid var(--line2);color:var(--text2);margin:0 6px 6px 0}
 .tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--surface2);color:var(--text2)}
 .tag.ia{color:var(--violet)} .tag.ok{color:var(--good)} .tag.warn{color:var(--warn)} .tag.bad{color:var(--bad)}
 table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
@@ -234,6 +231,32 @@ td.n,th.n{text-align:right} td strong{color:var(--text)}
 .steps li .b{flex:none;width:22px;height:22px;border-radius:7px;background:var(--surface2);color:var(--accent);font-size:11px;font-weight:800;display:grid;place-items:center}
 .steps li.sub{color:var(--text);font-weight:700;margin-top:6px}
 .steps li.hum{color:var(--muted)}
+.steps li.extra{display:none}
+.steps.open li.extra{display:flex}
+.steps.open{max-height:min(42vh,300px);overflow-y:auto;padding-right:8px;overscroll-behavior:contain}
+.steps.open li.more{position:sticky;bottom:0;background:var(--surface);padding:8px 0 2px;box-shadow:0 -10px 12px -6px var(--surface)}
+.lnk{border:0;background:none;padding:0;font:inherit;font-size:13px;font-weight:700;color:var(--accent);cursor:pointer}
+.lnk:hover{text-decoration:underline}
+/* investimento: processos podem ser desativados */
+.inv td,.inv th{vertical-align:middle}
+.inv tr.off td{opacity:.38}
+.inv tr.off td.swc{opacity:1}
+.inv tfoot td{border-bottom:0;border-top:1px solid var(--line2);color:var(--text);font-weight:700}
+.sw{position:relative;width:34px;height:20px;border-radius:99px;border:0;background:var(--line2);cursor:pointer;flex:none;transition:background .15s}
+.sw:after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:99px;background:#fff;transition:left .15s}
+.sw.on{background:var(--accent)} .sw.on:after{left:17px}
+td.swc{width:52px}
+.inv .grid .card{padding:16px} .inv .stat .v{font-size:clamp(24px,2.3vw,32px)}
+.inv td{padding:10px 12px}
+.invtab{max-height:min(36vh,272px);overflow-y:auto;overscroll-behavior:contain}
+.invtab table{border-collapse:separate;border-spacing:0}
+.invtab .sw{z-index:0}
+.invtab thead th{position:sticky;top:0;z-index:1;background:var(--surface);box-shadow:0 -8px 0 var(--surface)}
+.invtab tfoot td{position:sticky;bottom:0;z-index:1;background:var(--surface);box-shadow:0 8px 0 var(--surface)}
+.obs{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:6px 28px;margin-top:14px;font-size:12.5px;line-height:1.45;color:var(--text2)}
+.obs li{position:relative;padding-left:16px}
+.obs li:before{content:'';position:absolute;left:0;top:7px;width:6px;height:6px;border-radius:99px;background:var(--accent)}
+@media (max-width:900px){.obs{grid-template-columns:1fr}}
 .cover{display:grid;grid-template-columns:1.4fr 1fr;gap:48px;align-items:end}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.02em}
 .brand .dot{width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--accent2))}
@@ -246,10 +269,17 @@ td.n,th.n{text-align:right} td strong{color:var(--text)}
 .prem{columns:2;column-gap:28px}
 .prem div{break-inside:avoid;margin-bottom:14px;font-size:13px;line-height:1.5;color:var(--text2)}
 .prem b{display:block;color:var(--text);font-size:13px;margin-bottom:2px}
-.timeline{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;counter-reset:s}
-.timeline .card{position:relative;padding-top:44px}
-.timeline .card:before{counter-increment:s;content:counter(s,decimal-leading-zero);position:absolute;top:16px;left:20px;font-weight:800;color:var(--accent);font-size:13px}
 .note{font-size:12px;color:var(--muted);margin-top:14px}
+.kpis .card{padding:16px} .kpis .stat .v{font-size:clamp(22px,2.2vw,30px)}
+.mapa{max-height:min(40vh,330px);overflow-y:auto}
+.mapa td{padding:10px 12px}
+.mapa .tag{white-space:nowrap}
+.prem-all{columns:4;column-gap:22px;margin-top:12px}
+.prem-all div{font-size:10.5px;line-height:1.36;margin-bottom:8px}
+.prem-all b{font-size:11px;margin-bottom:1px}
+.slide .wrap.premwrap{padding-top:40px;padding-bottom:36px}
+.premwrap h2{font-size:clamp(24px,2.6vw,34px);margin-bottom:0}
+@media (max-width:1100px){.prem-all{columns:3}}
 /* mapa de priorização */
 .prio{display:grid;grid-template-columns:1.6fr 1fr;gap:16px;margin-top:24px;align-items:start}
 .chart{width:100%;height:auto;display:block}
@@ -268,9 +298,38 @@ td.n,th.n{text-align:right} td strong{color:var(--text)}
 .prio.hov .pt{opacity:.25} .prio.hov .pt.on{opacity:1}
 .plist li.on{background:var(--surface2)}
 /* premissas técnicas */
-.ptec{list-style:none;display:grid;gap:12px;margin-top:24px;counter-reset:pt}
-.ptec li{position:relative;padding:16px 18px 16px 54px;font-size:15px;line-height:1.55;color:var(--text2)}
-.ptec li:before{counter-increment:pt;content:counter(pt);position:absolute;left:18px;top:15px;width:24px;height:24px;border-radius:8px;background:var(--surface2);color:var(--accent);font-size:12px;font-weight:800;display:grid;place-items:center}
+.ptec{list-style:none;display:grid;gap:10px;counter-reset:pt;max-height:min(42vh,300px);overflow-y:auto;padding-right:8px;overscroll-behavior:contain}
+.ptec li{position:relative;padding-left:34px;font-size:13.5px;line-height:1.5;color:var(--text2)}
+.ptec li:before{counter-increment:pt;content:counter(pt);position:absolute;left:0;top:0;width:22px;height:22px;border-radius:7px;background:var(--surface2);color:var(--accent);font-size:11px;font-weight:800;display:grid;place-items:center}
+.tabbar{display:flex;gap:4px;margin:-4px 0 14px;border-bottom:1px solid var(--line)}
+.tab{border:0;background:none;font:700 14px 'Plus Jakarta Sans',system-ui,sans-serif;color:var(--muted);padding:6px 10px 10px;margin-bottom:-1px;border-bottom:2px solid transparent;cursor:pointer}
+.tab:hover{color:var(--text)}
+.tab.on{color:var(--text);border-bottom-color:var(--accent)}
+.pane{display:none} .pane.on{display:block}
+/* próximos passos: fluxograma com cards */
+.slide .wrap.nextwrap{padding-top:34px;padding-bottom:56px}
+.closing{margin-top:16px;max-width:none}
+.fluxo{--c-totvs:#38bdf8;--c-cliente:#a78bfa;--c-ambos:#fb923c;width:100%;max-width:1060px;height:auto;display:block;max-height:52vh;margin:0 auto}
+body.light .fluxo{--c-totvs:#0284c7;--c-cliente:#7c3aed;--c-ambos:#ea580c}
+.fluxo .fl{fill:none;stroke:var(--muted);stroke-width:1.6}
+.fluxo .fah{fill:var(--muted)}
+.fluxo .nao{stroke:var(--bad)} .fluxo .fah.nao{fill:var(--bad);stroke:none}
+.fluxo .frot{fill:var(--text2);font:700 12px 'Plus Jakarta Sans',system-ui,sans-serif}
+.fluxo .frot.nao{fill:var(--bad)}
+.fluxo .flab{fill:var(--text2);font:600 12.5px 'Plus Jakarta Sans',system-ui,sans-serif}
+.fluxo .fdec{fill:color-mix(in srgb,#facc15 16%,transparent);stroke:#eab308;stroke-width:1.5}
+.fluxo .fdt{fill:var(--text);font:700 12px 'Plus Jakarta Sans',system-ui,sans-serif}
+.fluxo .fini{fill:var(--accent);stroke:color-mix(in srgb,var(--accent) 35%,transparent);stroke-width:8}
+.fluxo .ffim{fill:var(--bad);stroke:color-mix(in srgb,var(--bad) 30%,transparent);stroke-width:8}
+.fluxo .fleg.totvs{fill:var(--c-totvs)} .fluxo .fleg.cliente{fill:var(--c-cliente)} .fluxo .fleg.ambos{fill:var(--c-ambos)}
+.fcard{box-sizing:border-box;height:100%;position:relative;overflow:hidden;border-radius:12px;background:var(--surface2);border:1px solid var(--line);padding:11px 12px 10px;display:flex;flex-direction:column;gap:7px;font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+.fcard:before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:var(--c)}
+.fcard.totvs{--c:var(--c-totvs)} .fcard.cliente{--c:var(--c-cliente)} .fcard.ambos{--c:var(--c-ambos)}
+.fhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fn{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;font-size:11px;font-weight:800;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
+.frole{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;color:var(--text2);white-space:nowrap}
+.frole i{width:7px;height:7px;border-radius:99px;background:var(--c)}
+.ftit{font-size:13px;font-weight:700;line-height:1.3;color:var(--text)}
 .auto.solo{grid-template-columns:1fr}
 .auto.solo .g2{grid-template-columns:repeat(4,1fr)}
 @media (max-width:900px){.auto.solo .g2{grid-template-columns:repeat(2,1fr)}}
@@ -287,17 +346,20 @@ td.n,th.n{text-align:right} td strong{color:var(--text)}
 .hud{position:fixed;left:24px;bottom:18px;font-size:12px;color:var(--muted);z-index:10;font-variant-numeric:tabular-nums}
 .auto{display:grid;grid-template-columns:1.15fr 1fr;gap:28px;align-items:start}
 @media (max-width:900px){
-  .g4{grid-template-columns:repeat(2,1fr)} .g3,.g2,.cover,.auto,.timeline{grid-template-columns:1fr} .prem{columns:1}
+  .g4{grid-template-columns:repeat(2,1fr)} .g3,.g2,.cover,.auto{grid-template-columns:1fr} .prem,.prem-all{columns:1}
   .wrap{padding:56px 20px} .ctrl{display:none}
 }
 @media print{
   @page{size:1280px 720px;margin:0}
   body.deck{height:auto;overflow:visible} .scroller{height:auto;overflow:visible}
   .slide{height:720px;min-height:720px;page-break-after:always;break-after:page}
-  .ctrl,.hud,  .slide:last-child{page-break-after:auto;break-after:auto}
+  .ctrl,.hud,.theme,.steps li.more,td.swc,th.swc{display:none!important}
+  .inv tr.off{display:none}
+  .slide:last-child{page-break-after:auto;break-after:auto}
   .slide{overflow:hidden} .wrap{padding:40px 64px}
   .slide h2{font-size:38px} .steps li{font-size:13px} .card{padding:16px}
-    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .grad{background:none;-webkit-text-fill-color:var(--accent);color:var(--accent)}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 `;
 
@@ -322,10 +384,14 @@ function passos(t){
     var hum=/sem ia/i.test(l); n++;
     out.push('<li class="'+(hum?'hum':'')+'"><span class="b">'+n+'</span><span>'+esc(l.replace(/\s*-\s*sem ia\s*$/i,''))+(hum?' <span class="tag">humano</span>':'')+'</span></li>');
   });
-  var lim=9, shown=out.slice(0,lim);
-  while(shown.length&&shown[shown.length-1].indexOf('class="sub"')>0) shown.pop();
-  var resto=out.slice(shown.length).filter(function(x){return x.indexOf('class="sub"')<0}).length;
-  return shown.join('')+(resto?'<li class="muted">… e mais '+resto+' etapas</li>':'');
+  var lim=9, k=Math.min(lim,out.length);
+  while(k>0&&out[k-1].indexOf('class="sub"')>0) k--;
+  var resto=out.slice(k).filter(function(x){return x.indexOf('class="sub"')<0}).length;
+  if(!resto) return out.join('');
+  // Etapas além das 9 primeiras ficam ocultas até o clique em "Ver todas".
+  var extras=out.slice(k).map(function(x){return x.replace('<li class="','<li class="extra ')});
+  return out.slice(0,k).join('')+extras.join('')+
+    '<li class="more"><button type="button" class="lnk" data-more="'+resto+'">Ver todas as etapas (+'+resto+')</button></li>';
 }
 function freq(f){var k=String(f||'').toLowerCase();return /mens/.test(k)?'por mês':/sem/.test(k)?'por semana':/di[aá]r/.test(k)?'por dia':/anu/.test(k)?'por ano':esc(f||'')}
 var S=[];
@@ -338,21 +404,24 @@ S.push('<div class="wrap"><div class="cover"><div>'+
   '</div><div class="meta">'+
   '<div><div class="k">Cliente</div><div class="v">'+esc(C.nome)+'</div></div>'+
   (C.segmento?'<div><div class="k">Segmento</div><div class="v">'+esc(C.segmento)+'</div></div>':'')+
-  '<div><div class="k">Responsável</div><div class="v">'+esc(D.responsavel||'')+'</div></div>'+
   '<div><div class="k">Data</div><div class="v">'+dt+'</div></div></div></div></div>');
-// 2. resumo
+// Veredito da Análise Técnica: verde = viável, amarelo = com ressalvas/temporário, vermelho = inviável.
+function vereditoTag(a){
+  if(!a.vereditoLabel) return '<span class="tag">Não avaliado</span>';
+  var cls={viavel:'ok',viavel_ressalvas:'warn',inviavel_temporario:'warn',inviavel:'bad'}[a.veredito]||'';
+  return '<span class="tag '+cls+'">'+esc(a.vereditoLabel)+'</span>';
+}
+// 2. resumo executivo + mapa das automações
 S.push('<div class="wrap"><p class="eyebrow">Resumo executivo</p><h2>O que muda na operação</h2>'+
   '<p class="lead">'+A.length+' processos avaliados. O de retorno mais rápido é <strong>'+esc(best.nome)+'</strong>, com payback de '+num(best.paybackMeses,1)+' meses.</p>'+
-  '<div class="grid g4" style="margin-top:36px">'+
+  '<div class="grid g4 kpis" style="margin-top:20px">'+
   '<div class="card stat"><div class="v grad">'+A.length+'</div><div class="l">'+(soIA?'agentes de IA avaliados':'automações avaliadas')+'</div></div>'+
   '<div class="card stat"><div class="v">'+num(horasLib,0)+'h</div><div class="l">horas de trabalho manual liberadas por mês</div></div>'+
   '<div class="card stat"><div class="v">'+kbrl(R.beneficioAnual)+'</div><div class="l">de benefício anual estimado</div></div>'+
   '<div class="card stat"><div class="flow" style="font-size:inherit"><span class="v">'+num(R.fteAsIs,2)+'</span><span class="arr">→</span><span class="v grad">'+num(R.fteToBe,2)+'</span></div><div class="l">FTE dedicado hoje → depois da automação</div></div>'+
-  '</div></div>');
-// 3. mapa
-S.push('<div class="wrap"><p class="eyebrow">Mapa das automações</p><h2>Onde cada agente atua</h2>'+
-  '<div class="card" style="margin-top:28px;padding:8px 8px"><table><thead><tr><th>Processo</th><th>Área</th><th class="n">Horas de projeto</th><th class="n">Benefício anual</th><th class="n">Payback</th><th>Viabilidade</th></tr></thead><tbody>'+
-  A.map(function(a){return '<tr><td><strong>'+esc(a.nome)+'</strong></td><td>'+esc(a.area)+'</td><td class="n">'+num(a.horasProjeto,0)+'h</td><td class="n">'+brl(a.beneficioAnual)+'</td><td class="n">'+num(a.paybackMeses,1)+' meses</td><td><span class="tag ok">'+esc(a.viabilidade)+'</span></td></tr>'}).join('')+
+  '</div>'+
+  '<div class="card mapa" style="margin-top:14px;padding:4px 8px"><table><thead><tr><th>Processo</th><th>Área</th><th class="n">Horas de projeto</th><th class="n">Benefício anual</th><th class="n">Payback</th><th>Viabilidade</th></tr></thead><tbody>'+
+  A.map(function(a){return '<tr><td><strong>'+esc(a.nome)+'</strong></td><td>'+esc(a.area)+'</td><td class="n">'+num(a.horasProjeto,0)+'h</td><td class="n">'+brl(a.beneficioAnual)+'</td><td class="n">'+num(a.paybackMeses,1)+' meses</td><td>'+vereditoTag(a)+'</td></tr>'}).join('')+
   '</tbody></table></div></div>');
 // 4. mapa de priorização (mesmo critério do Painel Executivo)
 function pbColor(m){return m<12?'#22c55e':m<=24?'#eab308':'#ef4444'}
@@ -380,7 +449,7 @@ function nice(max,n){var raw=max/n,mag=Math.pow(10,Math.floor(Math.log10(raw||1)
     return '<g class="pt" data-p="'+ids+'"><circle cx="'+gp.cx+'" cy="'+gp.cy+'" r="'+r+'" fill="'+gp.c+'" fill-opacity=".88" stroke="var(--bg)" stroke-width="2"/><text x="'+gp.cx+'" y="'+(gp.cy+4)+'" text-anchor="middle" class="pn">'+lab+'</text><title>'+esc(tit)+'</title></g>'}).reverse().join('');
   var leg=pts.map(function(p,i){return '<li data-p="'+i+'"><span class="pnum" style="background:'+p.c+'">'+(i+1)+'</span><div><strong>'+esc(p.a.nome)+'</strong><span class="muted">'+num(p.x)+'h · '+brl(p.y)+'/ano · '+num(p.a.paybackMeses,1)+' meses</span></div></li>'}).join('');
   S.push('<div class="wrap"><p class="eyebrow">Mapa de priorização</p><h2>Por onde começar</h2>'+
-    '<p class="lead">Quanto mais alto e à esquerda, mais retorno com menos esforço. A cor indica o prazo de retorno.</p>'+
+    '<p class="lead">O gráfico apresenta uma matriz de priorização proposta para os agentes, estruturando a visualização com o eixo X dedicado ao esforço em horas e o eixo Y voltado ao retorno anual estimado em reais.</p>'+
     '<div class="prio"><div class="card"><div class="pleg"><span><i style="background:#22c55e"></i>&lt; 12 meses</span><span><i style="background:#eab308"></i>12–24 meses</span><span><i style="background:#ef4444"></i>&gt; 24 meses</span></div>'+
     '<svg viewBox="0 0 '+W+' '+H+'" class="chart" role="img" aria-label="Mapa de priorização">'+g+dots+'</svg></div>'+
     '<ol class="plist card">'+leg+'</ol></div></div>');
@@ -392,36 +461,45 @@ function itensPremissa(t){
     .filter(Boolean);
 }
 A.forEach(function(a,i){
-  var sist=String(a.sistemas||'').split(',').map(function(s){return s.trim()}).filter(Boolean);
   var temPasso=String(a.passoAPasso||'').trim().split(/\n+/).filter(Boolean).length>=3;
+  var pt=itensPremissa(a.premissasTecnicas);
+  var abas=[];
+  if(temPasso) abas.push({t:'Como o agente executa',h:'<ul class="steps">'+passos(a.passoAPasso)+'</ul>'});
+  if(pt.length) abas.push({t:'Premissas técnicas ('+pt.length+')',h:'<ol class="ptec">'+pt.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ol>'});
+  var esquerda='';
+  if(abas.length===1) esquerda='<div class="card"><h3 style="margin-bottom:14px">'+abas[0].t+'</h3>'+abas[0].h+'</div>';
+  if(abas.length===2) esquerda='<div class="card tabs"><div class="tabbar" role="tablist">'+
+    abas.map(function(x,k){return '<button type="button" role="tab" class="tab'+(k?'':' on')+'" data-tab="'+k+'">'+x.t+'</button>'}).join('')+'</div>'+
+    abas.map(function(x,k){return '<div class="pane'+(k?'':' on')+'" data-pane="'+k+'">'+x.h+'</div>'}).join('')+'</div>';
   S.push('<div class="wrap"><p class="eyebrow">Automação '+(i+1)+' de '+A.length+' · '+esc(a.area)+'</p><h2>'+esc(a.nome)+'</h2>'+
     '<div style="margin:6px 0 22px"><span class="tag ia">'+a.tipo+'</span> '+pbTag(a.paybackMeses)+'</div>'+
-    '<div class="auto'+(temPasso?'':' solo')+'">'+(temPasso?'<div class="card"><h3 style="margin-bottom:14px">Como o agente executa</h3><ul class="steps">'+passos(a.passoAPasso)+'</ul>'+
-    (sist.length?'<div style="margin-top:16px">'+sist.map(function(s){return '<span class="chip">'+esc(s)+'</span>'}).join('')+'</div>':'')+'</div>':'')+
+    '<div class="auto'+(esquerda?'':' solo')+'">'+esquerda+
     '<div class="grid" style="gap:14px">'+
-      '<div class="card"><div class="muted" style="font-size:13px">Hoje</div><div style="margin-top:6px;font-size:15px;line-height:1.5">'+num(a.volume)+' transações '+freq(a.frequencia)+' · '+num(a.tempoMedioMin,1)+' min cada · '+num(a.colaboradores)+' pessoa(s)</div>'+(!temPasso&&sist.length?'<div style="margin-top:12px">'+sist.map(function(s){return '<span class="chip">'+esc(s)+'</span>'}).join('')+'</div>':'')+'</div>'+
+      '<div class="card"><div class="muted" style="font-size:13px">Hoje</div><div style="margin-top:6px;font-size:15px;line-height:1.5">'+num(a.volume)+' transações '+freq(a.frequencia)+' · '+num(a.tempoMedioMin,1)+' min cada · '+num(a.colaboradores)+' pessoa(s)</div>'+'</div>'+
       '<div class="grid g2" style="gap:14px">'+
         '<div class="card stat"><div class="v">'+num(a.percentualAutomacao*100,0)+'%</div><div class="l">do esforço automatizado</div></div>'+
         '<div class="card stat"><div class="v">'+num(a.paybackMeses,1)+'</div><div class="l">meses de payback</div></div>'+
         '<div class="card stat"><div class="v">'+kbrl(a.beneficioAnual)+'</div><div class="l">benefício anual</div></div>'+
         '<div class="card stat"><div class="v">'+num(a.horasProjeto,0)+'h</div><div class="l">de projeto ('+esc(a.esforco||'')+')</div></div>'+
       '</div>'+
-      '<div class="card"><div class="muted" style="font-size:13px">Investimento</div><div style="margin-top:6px;font-size:15px">'+(a.implantacao>0?'Implantação <strong>'+brl(a.implantacao)+'</strong> · ':'')+'Recorrente <strong>'+brl(a.recorrenteMensal)+'/mês</strong></div></div>'+
     '</div></div></div>');
-  var pt=itensPremissa(a.premissasTecnicas);
-  if(pt.length) S.push('<div class="wrap"><p class="eyebrow">Premissas técnicas · automação '+(i+1)+' de '+A.length+'</p><h2>'+esc(a.nome)+'</h2>'+
-    '<p class="lead">Condições levantadas na análise técnica para este agente.</p>'+
-    '<ol class="ptec">'+pt.map(function(x){return '<li class="card">'+esc(x)+'</li>'}).join('')+'</ol></div>');
 });
 // investimento
-S.push('<div class="wrap"><p class="eyebrow">Investimento</p><h2>Quanto custa colocar no ar</h2>'+
-  '<div class="grid '+(R.implantacao>0?'g3':'g2')+'" style="margin-top:28px">'+
-  (R.implantacao>0?'<div class="card stat"><div class="v">'+brl(R.implantacao)+'</div><div class="l">implantação (pagamento único)</div></div>':'')+
-  '<div class="card stat"><div class="v">'+brl(R.recorrenteMensal)+'</div><div class="l">recorrente mensal (sustentação e operação)</div></div>'+
-  '<div class="card stat"><div class="v">'+num(R.horasProjeto,0)+'h</div><div class="l">de projeto no total</div></div></div>'+
-  '<div class="card" style="margin-top:16px;padding:8px"><table><thead><tr><th>Processo</th>'+(R.implantacao>0?'<th class="n">Implantação</th>':'')+'<th class="n">Recorrente/mês</th><th class="n">Benefício/ano</th></tr></thead><tbody>'+
-  A.map(function(a){return '<tr><td><strong>'+esc(a.nome)+'</strong></td>'+(R.implantacao>0?'<td class="n">'+brl(a.implantacao)+'</td>':'')+'<td class="n">'+brl(a.recorrenteMensal)+'</td><td class="n">'+brl(a.beneficioAnual)+'</td></tr>'}).join('')+
-  '</tbody></table></div></div>');
+S.push('<div class="wrap inv"><p class="eyebrow">Investimento</p><h2>Quanto custa colocar no ar</h2>'+
+  '<p class="lead" data-inv-sel>Use as chaves para simular o investimento só com os processos escolhidos.</p>'+
+  '<div class="grid g2" style="margin-top:16px">'+
+  '<div class="card stat"><div class="v" data-tot="impl"></div><div class="l">SETUP: Valor de desenvolvimento dos agentes de IA</div></div>'+
+  '<div class="card stat"><div class="v" data-tot="rec"></div><div class="l">PACOTE DE AGENTES: Valor líquido para plataforma, tokens e sustentação dos Agentes</div></div>'+
+  '</div>'+
+  '<div class="card invtab" style="margin-top:14px;padding:0 8px"><table><thead><tr><th class="swc"></th><th>Processo</th><th class="n">Custo de implantação</th><th class="n">Valor Recorrente/mês</th><th class="n">Benefício/ano</th></tr></thead><tbody>'+
+  A.map(function(a,i){return '<tr data-row="'+i+'"><td class="swc"><button type="button" class="sw on" role="switch" aria-checked="true" aria-label="Incluir '+esc(a.nome)+'" data-inv="'+i+'"></button></td><td><strong>'+esc(a.nome)+'</strong></td><td class="n">'+brl(a.custoImplantacao)+'</td><td class="n">'+brl(a.recorrenteComMargem)+'</td><td class="n">'+brl(a.beneficioAnual)+'</td></tr>'}).join('')+
+  '</tbody><tfoot><tr><td class="swc"></td><td>Total selecionado</td><td class="n" data-tot="impl"></td><td class="n" data-tot="rec"></td><td class="n" data-tot="ben"></td></tr></tfoot></table></div>'+
+  '<ul class="obs">'+
+    '<li>Os valores apresentados nesta proposta são valores líquidos.</li>'+
+    '<li>O valor de SETUP poderá ser parcelado em até 3x.</li>'+
+    '<li>Os valores apresentados consideram o desenvolvimento de todos os agentes apresentados neste material.</li>'+
+    '<li>O contrato tem vigência mínima de 24 meses.</li>'+
+  '</ul></div>');
 // business case (quando o cliente tem BC salvo)
 if(D.bc){(function(){
   var b=D.bc,m=b.metrics,Y=b.anos;
@@ -457,24 +535,60 @@ if(D.bc){(function(){
       '<div class="card stat"><div class="v">'+kbrl(m.npv7)+'</div><div class="l">VPL 7 anos</div></div>'+
     '</div></div>');
 })();}
-// premissas gerais (todas, paginadas)
+// premissas gerais: todas em um slide
 var P=(D.premissas||[]).filter(function(p,i,arr){return arr.indexOf(p)===i});
-if(P.length){
-  var pages=Math.ceil(P.length/6), per=Math.ceil(P.length/pages);
-  for(var pg=0;pg<pages;pg++){
-    S.push('<div class="wrap"><p class="eyebrow">Premissas gerais'+(pages>1?' · '+(pg+1)+' de '+pages:'')+'</p><h2>'+(pg===0?'O que precisa estar pronto':'O que precisa estar pronto (cont.)')+'</h2><div class="prem" style="margin-top:24px">'+
-      P.slice(pg*per,(pg+1)*per).map(function(p){var k=p.indexOf(':');return '<div><b>'+esc(k>0?p.slice(0,k):'')+'</b>'+esc(k>0?p.slice(k+1).trim():p)+'</div>'}).join('')+
-      '</div></div>');
+if(P.length) S.push('<div class="wrap premwrap"><p class="eyebrow">Premissas gerais</p><h2>O que precisa estar pronto</h2><div class="prem prem-all">'+
+  P.map(function(p){var k=p.indexOf(':');return '<div><b>'+esc(k>0?p.slice(0,k):'')+'</b>'+esc(k>0?p.slice(k+1).trim():p)+'</div>'}).join('')+
+  '</div></div>');
+// próximos passos: fluxo do projeto (fluxograma com as etapas em cards)
+function fluxo(){
+  var W=1290,H=372,bw=190,bh=112,o='',cards='';
+  var papeis={totvs:'TOTVS',cliente:'Cliente',ambos:'Cliente + TOTVS'};
+  function card(x,y,n,titulo,papel){
+    cards+='<foreignObject x="'+x+'" y="'+y+'" width="'+bw+'" height="'+bh+'"><div xmlns="http://www.w3.org/1999/xhtml" class="fcard '+papel+'">'+
+      '<div class="fhead"><span class="fn">'+n+'</span><span class="frole"><i></i>'+papeis[papel]+'</span></div><div class="ftit">'+titulo+'</div></div></foreignObject>';
   }
+  function dec(cx,cy){return '<polygon points="'+cx+','+(cy-36)+' '+(cx+44)+','+cy+' '+cx+','+(cy+36)+' '+(cx-44)+','+cy+'" class="fdec"/><text x="'+cx+'" y="'+(cy+4)+'" text-anchor="middle" class="fdt">Aprovado?</text>'}
+  function seta(pts,nao){return '<polyline points="'+pts+'" class="fl'+(nao?' nao':'')+'" marker-end="url(#'+(nao?'fan':'fah')+')"/>'}
+  function rot(x,y,t,nao){return '<text x="'+x+'" y="'+y+'" class="frot'+(nao?' nao':'')+'">'+t+'</text>'}
+  var y1=36,y2=220,c1=y1+bh/2,c2=y2+bh/2;
+  // linha 1: Início → 01 → Aprovado? → 02 → 03 → 04
+  o+='<circle cx="22" cy="'+c1+'" r="14" class="fini"/><text x="22" y="'+(c1+33)+'" text-anchor="middle" class="flab">Início</text>';
+  o+=seta('36,'+c1+' 66,'+c1);
+  card(70,y1,'01','Elaborar documentação do processo','totvs');
+  o+=seta('260,'+c1+' 282,'+c1)+dec(330,c1);
+  o+=seta('330,'+(c1-36)+' 330,14 165,14 165,'+(y1-4),true)+rot(236,10,'Não',true);
+  o+=seta('374,'+c1+' 426,'+c1)+rot(386,c1-10,'Sim');
+  card(430,y1,'02','Assinar documentação técnica e funcional no TOTVS Assinatura Eletrônica','cliente');
+  o+=seta('620,'+c1+' 656,'+c1);
+  card(660,y1,'03','Elaborar cronogramas e prazos de desenvolvimento','totvs');
+  o+=seta('850,'+c1+' 886,'+c1);
+  card(890,y1,'04','Desenvolver os agentes de IA','totvs');
+  o+=seta('985,'+(y1+bh)+' 985,184 165,184 165,'+(y2-4));
+  // linha 2: 05 → 06 → Aprovado? → 07 → 08 → Fim
+  card(70,y2,'05','Realizar ajustes e testes unitários','totvs');
+  o+=seta('260,'+c2+' 296,'+c2);
+  card(300,y2,'06','Homologar agente de IA','ambos');
+  o+=seta('490,'+c2+' 512,'+c2)+dec(560,c2);
+  o+=seta('560,'+(c2+36)+' 560,'+(H-10)+' 165,'+(H-10)+' 165,'+(y2+bh+4),true)+rot(352,H-15,'Não',true);
+  o+=seta('604,'+c2+' 656,'+c2)+rot(616,c2-10,'Sim');
+  card(660,y2,'07','Acompanhamento pós Go Live (Operação Assistida)','ambos');
+  o+=seta('850,'+c2+' 886,'+c2);
+  card(890,y2,'08','Assinar termo de encerramento','cliente');
+  o+=seta('1080,'+c2+' 1124,'+c2);
+  o+='<circle cx="1140" cy="'+c2+'" r="14" class="ffim"/><text x="1140" y="'+(c2+33)+'" text-anchor="middle" class="flab">Fim</text>';
+  // legenda (à direita da linha 1)
+  [['totvs','TOTVS'],['cliente','Cliente'],['ambos','Cliente + TOTVS']].forEach(function(l,k){
+    var y=y1+22+k*26; o+='<rect x="1124" y="'+(y-7)+'" width="14" height="14" rx="4" class="fleg '+l[0]+'"/><text x="1146" y="'+(y+4)+'" class="flab">'+l[1]+'</text>';
+  });
+  return '<svg viewBox="0 0 '+W+' '+H+'" class="fluxo" role="img" aria-label="Fluxo do projeto: do aceite ao encerramento">'+
+    '<defs><marker id="fah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="fah"/></marker>'+
+    '<marker id="fan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="fah nao"/></marker></defs>'+
+    o+cards+'</svg>';
 }
-// próximos passos
-S.push('<div class="wrap"><p class="eyebrow">Próximos passos</p><h2>Do aceite ao primeiro agente no ar</h2>'+
-  '<div class="timeline" style="margin-top:28px">'+
-  '<div class="card"><h3>Validação do escopo</h3><p class="muted" style="margin-top:8px;font-size:14px;line-height:1.5">Confirmar processos, volumes e acessos com os responsáveis de cada área.</p></div>'+
-  '<div class="card"><h3>Especificação (MIT-041)</h3><p class="muted" style="margin-top:8px;font-size:14px;line-height:1.5">Documentação funcional aprovada e assinada via TAE.</p></div>'+
-  '<div class="card"><h3>Desenvolvimento</h3><p class="muted" style="margin-top:8px;font-size:14px;line-height:1.5">Entregas sequenciais, começando por '+esc(best.nome)+'.</p></div>'+
-  '<div class="card"><h3>Go-live e sustentação</h3><p class="muted" style="margin-top:8px;font-size:14px;line-height:1.5">Operação assistida e acompanhamento dos resultados.</p></div>'+
-  '</div><p class="lead" style="margin-top:48px">Obrigado. <span class="grad">Vamos automatizar juntos.</span></p></div>');
+S.push('<div class="wrap nextwrap"><p class="eyebrow">Próximos passos</p><h2>Do aceite ao encerramento</h2>'+
+  '<div style="margin-top:14px">'+fluxo()+'</div>'+
+  '<p class="lead closing"><span class="grad" style="font-weight:800">O próximo passo das operações inteligentes começa aqui.</span></p></div>');
 
 // alternância claro/escuro (lembrada neste navegador)
 (function(){
@@ -490,6 +604,34 @@ S.push('<div class="wrap"><p class="eyebrow">Próximos passos</p><h2>Do aceite a
 })();
 var root=document.getElementById('root');
 root.innerHTML=S.map(function(s,i){return '<section class="slide" id="s'+(i+1)+'">'+s+'</section>'}).join('');
+// Abas do card da automação (passo a passo / premissas técnicas).
+[].forEach.call(document.querySelectorAll('.tabs'),function(box){
+  [].forEach.call(box.querySelectorAll('[data-tab]'),function(b){
+    b.addEventListener('click',function(){var k=b.getAttribute('data-tab');
+      [].forEach.call(box.querySelectorAll('[data-tab]'),function(x){x.classList.toggle('on',x===b)});
+      [].forEach.call(box.querySelectorAll('[data-pane]'),function(p){p.classList.toggle('on',p.getAttribute('data-pane')===k)})});
+  });
+});
+// "Ver todas as etapas" expande a lista dentro do card (com rolagem própria).
+[].forEach.call(document.querySelectorAll('[data-more]'),function(b){
+  var n=b.getAttribute('data-more'), ul=b.closest('.steps');
+  b.addEventListener('click',function(){var open=ul.classList.toggle('open');b.textContent=open?'Mostrar menos':'Ver todas as etapas (+'+n+')';if(!open)ul.scrollTop=0});
+});
+// Investimento: liga/desliga processos e recalcula os totais.
+(function(){
+  var box=document.querySelector('.inv'); if(!box) return;
+  var on=A.map(function(){return true});
+  function totais(){
+    var t={impl:0,rec:0,ben:0},q=0;
+    A.forEach(function(a,i){if(!on[i])return;q++;t.impl+=a.custoImplantacao||0;t.rec+=a.recorrenteComMargem||0;t.ben+=a.beneficioAnual||0});
+    [].forEach.call(box.querySelectorAll('[data-tot]'),function(el){el.textContent=brl(t[el.getAttribute('data-tot')])});
+    box.querySelector('[data-inv-sel]').textContent=q===A.length?'Use as chaves para simular o investimento só com os processos escolhidos.':q+' de '+A.length+' processos selecionados.';
+  }
+  [].forEach.call(box.querySelectorAll('[data-inv]'),function(b){
+    b.addEventListener('click',function(){var i=+b.getAttribute('data-inv');on[i]=!on[i];b.classList.toggle('on',on[i]);b.setAttribute('aria-checked',String(on[i]));box.querySelector('tr[data-row="'+i+'"]').classList.toggle('off',!on[i]);totais()});
+  });
+  totais();
+})();
 [].forEach.call(document.querySelectorAll('.prio'),function(box){
   function set(i){box.classList.toggle('hov',i!==null);[].forEach.call(box.querySelectorAll('[data-p]'),function(el){el.classList.toggle('on',i!==null&&(' '+el.getAttribute('data-p')+' ').indexOf(' '+i+' ')>=0)})}
   [].forEach.call(box.querySelectorAll('[data-p]'),function(el){el.addEventListener('mouseenter',function(){set(el.getAttribute('data-p'))});el.addEventListener('mouseleave',function(){set(null)})});
@@ -504,6 +646,7 @@ function go(i){i=Math.max(0,Math.min(slides.length-1,i));slides[i].scrollIntoVie
 var io=new IntersectionObserver(function(es){es.forEach(function(e){var k=slides.indexOf(e.target);if(k>=0&&e.isIntersecting&&e.intersectionRatio>.55)mark(k)})},{root:root,threshold:[.6]});
 all.forEach(function(s){io.observe(s)});build();
 document.addEventListener('keydown',function(e){
+  if(e.target&&e.target.tagName==='BUTTON'&&(e.key===' '||e.key==='Enter')) return;
   if(['ArrowDown','ArrowRight','PageDown',' '].indexOf(e.key)>=0){e.preventDefault();go(cur+1)}
   else if(['ArrowUp','ArrowLeft','PageUp'].indexOf(e.key)>=0){e.preventDefault();go(cur-1)}
   else if(e.key==='Home'){go(0)} else if(e.key==='End'){go(slides.length-1)}
