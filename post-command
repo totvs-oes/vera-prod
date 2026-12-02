@@ -1,5 +1,4 @@
 #!/bin/bash
-
 # Define os caminhos dos repositórios
 REPO_VERA_DEV="/home/ubuntu/apps/VERA/fast-assessment"
 REPO_VERA_PROD="/home/ubuntu/apps/VERA/vera-prod"
