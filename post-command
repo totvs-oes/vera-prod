@@ -1,0 +1,29 @@
+#!/bin/bash
+
+# Define os caminhos dos repositórios
+REPO_VERA_DEV="/home/ubuntu/apps/VERA/fast-assessment"
+REPO_VERA_PROD="/home/ubuntu/apps/VERA/vera-prod"
+
+# Descobre qual branch está ativa no momento no vera-dev
+BRANCH_ATUAL=$(git rev-parse --abbrev-ref HEAD)
+
+# Só executa a rotina se a alteração for na branch att_prod
+if [ "$BRANCH_ATUAL" = "att_prod" ]; then
+    echo "Atualização na branch att_prod detectada. Sincronizando com vera-prod..."
+
+    # 1. Sincroniza os arquivos do vera-dev para o vera-prod ignorando a pasta .git
+    # O parâmetro --delete remove do vera-prod arquivos que foram apagados no vera-dev. 
+    rsync -av --exclude='.git/' --delete "$REPO_VERA_DEV/" "$REPO_VERA_PROD/"
+
+    # 2. Entra no vera-prod e faz o commit na main
+    cd "$REPO_VERA_PROD" || exit
+    
+    # Garante que estamos na branch main do repositório de produção
+    git checkout main
+    
+    # Adiciona as mudanças e faz o commit
+    git add .
+    git commit -m "Auto-sync: Atualização vinda do vera-dev (att_prod) em $(date +'%Y-%m-%d %H:%M:%S')"
+    
+    echo "Sincronização para vera-prod concluída com sucesso."
+fi
