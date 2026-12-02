@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Save, Pencil, Trash2, Calendar, Building2, Bot, Filter, User, FolderOpen, BrainCircuit, ChevronsUpDown, Check, ChevronDown, ChevronRight, TableProperties, Power } from "lucide-react";
+import { Save, Pencil, Trash2, Calendar, Building2, Bot, Filter, User, FolderOpen, BrainCircuit, ChevronsUpDown, Check, ChevronDown, ChevronRight, TableProperties, Power, Presentation, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -18,7 +18,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { RPAInputs, calculateRPA, AREA_OPTIONS } from "@/lib/rpa-calculator";
 import { AIInputs, calculateAI, blankAnaliseTecnica } from "@/lib/ai-calculator";
-import { apiGetEstimates, apiDeleteEstimate, apiSetEstimateAtivo } from "@/lib/api";
+import { apiGetEstimates, apiDeleteEstimate, apiSetEstimateAtivo, apiGetPremises, apiGetBusinessCases, apiGetClient } from "@/lib/api";
+import { montarDadosApresentacao, baixarApresentacaoHtml, type EstimateRow } from "@/lib/apresentacao-html";
+import type { SavedBusinessCase } from "@/types/businessCase";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/utils";
@@ -147,6 +149,38 @@ function ComboboxFilter({ icon: Icon, placeholder, value, onChange, options, all
   );
 }
 
+// ── Apresentação HTML ────────────────────────────────────────────────────────
+
+const normNome = (s?: string | null) => (s ?? "").trim().toLowerCase();
+
+// Monta e baixa a apresentação do cliente com as estimativas ATIVAS, as premissas
+// técnicas de cada uma, as premissas gerais cadastradas e o business case mais recente.
+async function baixarApresentacao(clienteName: string, rows: EstimateRow[], responsavel: string) {
+  const ativas = rows.filter((r) => r.ativo !== false);
+  if (ativas.length === 0) {
+    toast.error("Ative ao menos uma estimativa para gerar a apresentação.");
+    return;
+  }
+  const clientId = ativas.find((r) => r.client_id != null)?.client_id;
+  const [premissas, cases, cliente] = await Promise.all([
+    apiGetPremises().catch(() => [] as string[]),
+    apiGetBusinessCases().catch(() => [] as SavedBusinessCase[]),
+    clientId != null ? apiGetClient(String(clientId)).catch(() => null) : Promise.resolve(null),
+  ]);
+  // A lista já vem do mais recente para o mais antigo.
+  const businessCase =
+    (cases as SavedBusinessCase[]).find((c) => clientId != null && c.clientId === String(clientId)) ??
+    (cases as SavedBusinessCase[]).find((c) => normNome(c.clientName) === normNome(clienteName)) ??
+    null;
+  const dados = montarDadosApresentacao(ativas, {
+    cliente: { nome: cliente?.name ?? clienteName, fantasia: cliente?.nomeFantasia, segmento: cliente?.segmento },
+    responsavel,
+    premissas,
+    businessCase,
+  });
+  baixarApresentacaoHtml(dados);
+}
+
 // ── Client group ─────────────────────────────────────────────────────────────
 
 function ClientGroup({ clienteName, rows, user, isAdmin, canEdit, canDelete, onEdit, onDelete, onBulkEdit, onToggleAtivo, onToggleAtivoAll }: {
@@ -163,6 +197,18 @@ function ClientGroup({ clienteName, rows, user, isAdmin, canEdit, canDelete, onE
   onToggleAtivoAll: (rows: any[], value: boolean) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [gerando, setGerando] = useState(false);
+
+  const handleApresentacao = async () => {
+    setGerando(true);
+    try {
+      await baixarApresentacao(clienteName, rows, user?.name || user?.email || "");
+    } catch (err) {
+      toast.error(`Erro ao gerar a apresentação: ${err instanceof Error ? err.message : ""}`);
+    } finally {
+      setGerando(false);
+    }
+  };
 
   const allChecked = rows.length > 0 && rows.every((r) => r.ativo !== false);
   const ativasCount = rows.filter((r) => r.ativo !== false).length;
@@ -208,6 +254,16 @@ function ClientGroup({ clienteName, rows, user, isAdmin, canEdit, canDelete, onE
           <TableProperties className="w-3.5 h-3.5" />
           Editar tudo
         </button>
+        <button
+          type="button"
+          onClick={handleApresentacao}
+          disabled={gerando || ativasCount === 0}
+          title={ativasCount === 0 ? "Ative ao menos uma estimativa para gerar a apresentação" : "Baixar apresentação em HTML com as estimativas ativas"}
+          className="flex items-center gap-1 px-2.5 py-1 rounded-md border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-50 disabled:pointer-events-none transition-colors shrink-0"
+        >
+          {gerando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Presentation className="w-3.5 h-3.5" />}
+          Apresentação
+        </button>
       </div>
 
       {/* Estimates */}
@@ -243,7 +299,7 @@ function ClientGroup({ clienteName, rows, user, isAdmin, canEdit, canDelete, onE
                     <div className="flex gap-4 text-xs text-muted-foreground flex-wrap">
                       <span>Horas: <span className="text-foreground font-semibold">{typeof res.propostaHoras === "number" ? `${res.propostaHoras.toFixed(0)}h` : res.propostaHoras}</span></span>
                       <span>Payback: <span className="text-foreground font-semibold">{res.paybackEstimado.toFixed(1)} meses</span></span>
-                      <span>ROI Anual: <span className="text-foreground font-semibold">R$ {res.beneficiosAnuais.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span></span>
+                      <span>ROI Anual: <span className="text-foreground font-semibold">R$ {res.beneficiosAnuais.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></span>
                       {est.created_by_name && <span className="text-muted-foreground/60">por {est.created_by_name}</span>}
                     </div>
                   </div>

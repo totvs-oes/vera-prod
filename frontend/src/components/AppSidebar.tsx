@@ -2,7 +2,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import {
   Bot, Home, LayoutDashboard, Building2, Briefcase,
   LogOut, ChevronLeft, ChevronRight, Kanban, FileOutput,
-  UsersRound, CalendarDays, Settings, HelpCircle, Gauge, MonitorPlay,
+  UsersRound, CalendarDays, Settings, HelpCircle, Gauge,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
@@ -67,7 +67,7 @@ const AppSidebar = () => {
   const showHome = isAdmin || can('home');
   const showComercial =
     isAdmin || can('pipeline') || can('reunioes') || can('calculadora') ||
-    can('painel_executivo') || can('business_case') || can('propostas') || can('indicadores') || can('apresentacoes');
+    can('painel_executivo') || can('business_case') || can('propostas') || can('indicadores');
 
   return (
     <aside
@@ -104,7 +104,6 @@ const AppSidebar = () => {
             {(isAdmin || can('business_case'))    && <NavItem to="/business-case"   icon={Briefcase}     label="Business Case"               collapsed={collapsed} />}
             {(isAdmin || can('propostas'))        && <NavItem to="/propostas"       icon={FileOutput}    label="Propostas"                   collapsed={collapsed} />}
             {(isAdmin || can('indicadores'))      && <NavItem to="/indicadores"     icon={Gauge}         label="Meus Indicadores"            collapsed={collapsed} />}
-            {(isAdmin || can('apresentacoes'))    && <NavItem to="/apresentacoes"   icon={MonitorPlay}   label="Apresentações"               collapsed={collapsed} />}
           </NavSection>
         )}
 

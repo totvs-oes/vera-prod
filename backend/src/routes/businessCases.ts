@@ -13,6 +13,7 @@ function rowToCase(r: any) {
     id: r.id,
     savedAt: r.saved_at,
     clientName: r.client_name,
+    clientId: r.client_id != null ? String(r.client_id) : null,
     responsibleName: r.responsible_name,
     createdBy: r.created_by,
     createdByName: r.created_by_name,

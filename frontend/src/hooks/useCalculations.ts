@@ -67,17 +67,18 @@ function parseYearMonth(dateStr: string): Date | null {
   return new Date(y, m, 1);
 }
 
-export function useCalculations(
+// Cálculo puro do business case (sem React) — usado pelo hook abaixo e pela apresentação HTML.
+export function calculateBusinessCase(
   premises: Premises,
   automations: Automation[],
   recurringCosts: RecurringCost[],
   perpetuityGrowth: number,
 ) {
-  const enabledAutomations = useMemo(() => automations.filter(a => a.enabled !== false), [automations]);
-  const months = useMemo(() => generateMonths(premises.startYear, premises.startMonth ?? 1), [premises.startYear, premises.startMonth]);
-  const automationCalcs = useMemo(() => enabledAutomations.map(calcAutomation), [enabledAutomations]);
+  const enabledAutomations = (() => automations.filter(a => a.enabled !== false))();
+  const months = (() => generateMonths(premises.startYear, premises.startMonth ?? 1))();
+  const automationCalcs = (() => enabledAutomations.map(calcAutomation))();
 
-  const salaryInflation = useMemo(() => {
+  const salaryInflation = (() => {
     const result: { accumulated: number; applied: number }[] = [];
     for (let i = 0; i < 84; i++) {
       const yi = Math.floor(i / 12);
@@ -92,9 +93,9 @@ export function useCalculations(
       }
     }
     return result;
-  }, [premises.salaryInflation]);
+  })();
 
-  const otherInflation = useMemo(() => {
+  const otherInflation = (() => {
     const result: { accumulated: number; applied: number }[] = [];
     for (let i = 0; i < 84; i++) {
       const yi = Math.floor(i / 12);
@@ -109,9 +110,9 @@ export function useCalculations(
       }
     }
     return result;
-  }, [premises.otherExpensesInflation]);
+  })();
 
-  const meritFactor = useMemo(() => {
+  const meritFactor = (() => {
     const result: number[] = [];
     for (let i = 0; i < 84; i++) {
       const yi = Math.floor(i / 12);
@@ -126,18 +127,18 @@ export function useCalculations(
       }
     }
     return result;
-  }, [premises.meritocracy]);
+  })();
 
-  const asIsGrowthFactor = useMemo(() => {
+  const asIsGrowthFactor = (() => {
     const result: number[] = [];
     for (let i = 0; i < 84; i++) {
       const yi = Math.floor(i / 12);
       result.push(yi === 0 ? 1 : 1 + (premises.backofficeGrowth[yi] || 0));
     }
     return result;
-  }, [premises.backofficeGrowth]);
+  })();
 
-  const waccFactors = useMemo(() => {
+  const waccFactors = (() => {
     const result: number[] = [];
     for (let i = 0; i < 84; i++) {
       const period = i + 0.5;
@@ -145,14 +146,14 @@ export function useCalculations(
       result.push(discount);
     }
     return result;
-  }, [premises.wacc]);
+  })();
 
   const getFteForAutomation = (a: AutomationCalc, monthDate: Date): number => {
     const goLive = parseYearMonth(a.goLiveDate);
     return !goLive || monthDate < goLive ? a.fte : a.ftePostAutomation;
   };
 
-  const monthlyData = useMemo(() => {
+  const monthlyData = (() => {
     const processByName: Record<string, AutomationCalc[]> = {};
     automationCalcs.forEach(ac => {
       const proc = ac.process || 'Sem Processo';
@@ -283,9 +284,9 @@ export function useCalculations(
       cumDCF += discounted;
       return { ...d, cumulativeCashFlow: cumCF, discountedCashFlow: discounted, cumulativeDiscountedCashFlow: cumDCF };
     });
-  }, [months, automationCalcs, recurringCosts, premises, salaryInflation, otherInflation, meritFactor, asIsGrowthFactor, waccFactors]);
+  })();
 
-  const annualSummaries: AnnualSummary[] = useMemo(() => {
+  const annualSummaries: AnnualSummary[] = (() => {
     const summaries: AnnualSummary[] = [];
     for (let y = 0; y < 7; y++) {
       const yearData = monthlyData.slice(y * 12, (y + 1) * 12);
@@ -315,9 +316,9 @@ export function useCalculations(
       });
     }
     return summaries;
-  }, [monthlyData, premises.startYear, premises.startMonth]);
+  })();
 
-  const metrics = useMemo(() => {
+  const metrics = (() => {
     const npv3 = monthlyData.slice(0, 36).reduce((s, d) => s + d.discountedCashFlow, 0);
     const npv5 = monthlyData.slice(0, 60).reduce((s, d) => s + d.discountedCashFlow, 0);
     const npv7 = monthlyData.reduce((s, d) => s + d.discountedCashFlow, 0);
@@ -370,10 +371,22 @@ export function useCalculations(
       totalTax: annualSummaries.reduce((s, a) => s + Math.abs(a.tax), 0),
       totalPayrollToBe: annualSummaries.reduce((s, a) => s + a.payrollToBe, 0),
     };
-  }, [monthlyData, annualSummaries, waccFactors, premises.wacc, perpetuityGrowth]);
+  })();
 
   return { months, automationCalcs, monthlyData, annualSummaries, metrics };
 
+}
+
+export function useCalculations(
+  premises: Premises,
+  automations: Automation[],
+  recurringCosts: RecurringCost[],
+  perpetuityGrowth: number,
+) {
+  return useMemo(
+    () => calculateBusinessCase(premises, automations, recurringCosts, perpetuityGrowth),
+    [premises, automations, recurringCosts, perpetuityGrowth],
+  );
 }
 
 function calculateIRR(cashflows: number[], guess = 0.1): number | null {

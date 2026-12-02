@@ -2,14 +2,11 @@ import { useState, useEffect } from 'react';
 import AppLayout from '@/components/AppLayout';
 import { PageTitle } from '@/components/PageTitle';
 import { ClientComboboxField } from '@/components/ClientComboboxField';
-import { apiGetClientEstimates, apiGetPremises, apiListWordTemplates, apiGetWordTemplate, WordTemplateInfo, apiListPresentations } from '@/lib/api';
-import type { PresentationTemplate } from '@/types/presentation';
-import { Select as ShadcnSelect, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import { apiGetClientEstimates, apiGetPremises, apiListWordTemplates, apiGetWordTemplate, WordTemplateInfo } from '@/lib/api';
 import { buildEstimateItems, generatePDF, generateWord, ProposalData, EstimateItem } from '@/lib/proposal-generators';
 import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
-import { Loader2, FileText, FileType, Bot, BrainCircuit, CheckSquare, Square, AlertTriangle, ArrowRight, MonitorPlay } from 'lucide-react';
-import { ProposalDeck } from '@/components/propostas/ProposalDeck';
+import { Loader2, FileText, FileType, Bot, BrainCircuit, CheckSquare, Square, AlertTriangle, ArrowRight } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -76,10 +73,6 @@ function PropostasContent() {
     else setSelected(new Set(allItems.map(i => i.id)));
   };
 
-  const [deckOpen, setDeckOpen] = useState(false);
-  const [deckTemplates, setDeckTemplates] = useState<PresentationTemplate[]>([]);
-  const [deckTemplateId, setDeckTemplateId] = useState('default');
-  useEffect(() => { apiListPresentations().then(setDeckTemplates).catch(() => {}); }, []);
 
   const buildData = (): ProposalData => ({
     clientName: clienteName,
@@ -358,36 +351,14 @@ function PropostasContent() {
                 Gerar Word
               </button>
             )}
-
-            <div className="flex items-center gap-2">
-              {deckTemplates.length > 0 && (
-                <ShadcnSelect value={deckTemplateId} onValueChange={setDeckTemplateId}>
-                  <SelectTrigger className="h-[42px] w-44 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="default">Padrão (TOTVS)</SelectItem>
-                    {deckTemplates.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
-                  </SelectContent>
-                </ShadcnSelect>
-              )}
-              <button
-                type="button"
-                onClick={() => { if (validate()) setDeckOpen(true); }}
-                disabled={selected.size === 0}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-md bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 disabled:opacity-50 transition-colors"
-              >
-                <MonitorPlay className="w-4 h-4" />
-                Apresentar
-              </button>
-            </div>
           </div>
 
           <p className="text-[11px] text-muted-foreground">
-            Os arquivos serão baixados automaticamente. "Apresentar" abre o deck em tela cheia (setas para navegar, N para notas, Esc para sair).
+            Os arquivos serão baixados automaticamente.
           </p>
         </section>
       )}
 
-      {deckOpen && <ProposalDeck data={buildData()} template={deckTemplates.find((t) => t.id === deckTemplateId) ?? null} onClose={() => setDeckOpen(false)} />}
     </div>
   );
 }
