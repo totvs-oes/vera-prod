@@ -24,16 +24,28 @@ dotenv.config();
 runMigrations().catch((err) => console.error('[migrations] erro no boot', err));
 
 const app = express();
+// Não anunciar o framework no header X-Powered-By.
+app.disable('x-powered-by');
+
+// Segredo fraco/de exemplo deixa o JWT forjável. Não derruba o servidor (o segredo de produção
+// vem dos secrets do deploy), mas registra o problema em todo boot.
+if ((process.env.JWT_SECRET ?? '').length < 32) {
+  console.error('[seguranca] JWT_SECRET ausente ou com menos de 32 caracteres — troque por um segredo forte.');
+}
 
 // Atrás do nginx: usa o IP do X-Forwarded-For (necessário para o rate limit por IP)
 app.set('trust proxy', 1);
 
+// CORS: em produção o front e a API ficam na mesma origem (nginx faz proxy de /api), então
+// nenhuma origem externa é liberada, a não ser as listadas em FRONTEND_URL (separadas por vírgula).
+// O token vai no header Authorization, não em cookie — por isso credentials fica desligado.
+const origensPermitidas = (process.env.FRONTEND_URL ?? '').split(',').map(o => o.trim()).filter(Boolean);
 app.use(
   cors({
-    origin: process.env.NODE_ENV === 'production' 
-      ? 'http://localhost' 
-      : (process.env.FRONTEND_URL || ['http://localhost:3001', 'http://localhost:8080', 'http://localhost:5173']),
-    credentials: true,
+    origin: process.env.NODE_ENV === 'production'
+      ? (origensPermitidas.length > 0 ? origensPermitidas : false)
+      : (origensPermitidas.length > 0 ? origensPermitidas : ['http://localhost:3001', 'http://localhost:8080', 'http://localhost:5173']),
+    credentials: false,
   })
 );
 

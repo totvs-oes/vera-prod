@@ -16,9 +16,37 @@ interface ChatMessage {
 
 interface ChatRequest {
   messages: ChatMessage[];
-  model?: string;
-  temperature?: number;
-  max_tokens?: number;
+}
+
+// Configuração da IA vem do banco (tela de Cadastros, só admin) — nunca do navegador.
+interface AIConfig { systemPrompt: string; model: string; temperature: number; maxTokens: number }
+
+async function lerConfigIA(): Promise<AIConfig> {
+  const { rows } = await pool.query(
+    `SELECT key, value FROM app_settings WHERE key IN ('ai_system_prompt','ai_model','ai_temperature','ai_max_tokens')`
+  );
+  const v = Object.fromEntries(rows.map((r: { key: string; value: string }) => [r.key, r.value]));
+  const temp = parseFloat(v.ai_temperature ?? '0');
+  const max = parseInt(v.ai_max_tokens ?? '512', 10);
+  return {
+    systemPrompt: (v.ai_system_prompt ?? '').trim() || 'Você é uma assistente virtual.',
+    model: (v.ai_model ?? '').trim() || 'gpt-4o',
+    temperature: Number.isFinite(temp) ? Math.min(Math.max(temp, 0), 2) : 0,
+    maxTokens: Number.isFinite(max) ? Math.min(Math.max(max, 1), 4096) : 512,
+  };
+}
+
+// Monta a conversa enviada à API de IA: prompt de sistema do servidor + contexto do banco +
+// histórico do usuário. Mensagens "system" vindas do navegador são descartadas.
+export function montarMensagens(cliente: ChatMessage[], systemPrompt: string, dbContext: string): ChatMessage[] {
+  const conversa = cliente
+    .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string');
+  return [
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: `[CONTEXTO DO BANCO DE DADOS — use estes dados para embasar suas respostas]\n\n${dbContext}\n\n[FIM DO CONTEXTO]` },
+    { role: 'assistant', content: 'Entendido. Analisei os dados disponíveis na plataforma e estou pronto para responder com base nessas informações.' },
+    ...conversa,
+  ];
 }
 
 function httpRequest(url: string, options: { method: string; headers: Record<string, string>; body: string }): Promise<{ status: number; body: string }> {
@@ -133,48 +161,20 @@ async function buildDatabaseContext(): Promise<string> {
   return parts.join('');
 }
 
-router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
+// Chama a API de IA com a conversa já montada e devolve a resposta ao cliente.
+async function responderComIA(res: Response, messages: ChatMessage[], model: string, temperature: number, maxTokens: number): Promise<void> {
   const apiUrl = process.env.AI_API_URL;
   const apiKey = process.env.AI_API_KEY;
-
   if (!apiUrl || !apiKey) {
     res.status(503).json({ error: 'Serviço de IA não configurado no servidor.' });
     return;
   }
 
-  const { messages, model = 'gpt-4o', temperature = 0, max_tokens = 512 }: ChatRequest = req.body;
-
-  if (!messages || !Array.isArray(messages) || messages.length === 0) {
-    res.status(400).json({ error: 'O campo "messages" é obrigatório.' });
-    return;
-  }
-
-  // Busca contexto do banco e injeta logo após o system prompt
-  const dbContext = await buildDatabaseContext();
-  const contextMessage: ChatMessage = {
-    role: 'user',
-    content: `[CONTEXTO DO BANCO DE DADOS — use estes dados para embasar suas respostas]\n\n${dbContext}\n\n[FIM DO CONTEXTO]`,
-  };
-  const contextAck: ChatMessage = {
-    role: 'assistant',
-    content: 'Entendido. Analisei os dados disponíveis na plataforma e estou pronto para responder com base nessas informações.',
-  };
-
-  // Separa system do restante e injeta o contexto logo no início
-  const systemMessages = messages.filter(m => m.role === 'system');
-  const conversationMessages = messages.filter(m => m.role !== 'system');
-  const enrichedMessages: ChatMessage[] = [
-    ...systemMessages,
-    contextMessage,
-    contextAck,
-    ...conversationMessages,
-  ];
-
   const body = JSON.stringify({
     model,
-    messages: enrichedMessages,
+    messages,
     temperature,
-    max_tokens,
+    max_tokens: maxTokens,
     top_p: 1,
     presence_penalty: 0,
     frequency_penalty: 0,
@@ -194,16 +194,44 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
 
     if (response.status < 200 || response.status >= 300) {
       console.error('[ai-chat] upstream error', response.status, response.body);
-      res.status(502).json({ error: 'Erro na resposta da API de IA.', detail: response.body });
+      res.status(502).json({ error: 'Erro na resposta da API de IA.' });
       return;
     }
 
-    const data = JSON.parse(response.body);
-    res.json(data);
+    res.json(JSON.parse(response.body));
   } catch (err) {
     console.error('[ai-chat]', err);
     res.status(500).json({ error: 'Erro ao conectar com a API de IA.' });
   }
+}
+
+// Chat da plataforma: prompt e parâmetros vêm do banco; o navegador só manda o histórico.
+router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
+  const { messages }: ChatRequest = req.body;
+  if (!messages || !Array.isArray(messages) || messages.length === 0) {
+    res.status(400).json({ error: 'O campo "messages" é obrigatório.' });
+    return;
+  }
+  const [config, dbContext] = await Promise.all([lerConfigIA(), buildDatabaseContext()]);
+  await responderComIA(res, montarMensagens(messages, config.systemPrompt, dbContext), config.model, config.temperature, config.maxTokens);
+});
+
+// Formatação do passo a passo usada na geração de propostas. Tarefa fixa: o prompt fica aqui,
+// sem contexto do banco; o navegador só manda o texto a formatar.
+const PROMPT_FORMATAR_PASSOS =
+  'Você formata descrições de processos empresariais. Receba o texto e retorne uma lista de passos numerados, um por linha, no formato "1. Passo\n2. Passo\n3. Passo". Retorne SOMENTE a lista, sem introdução ou comentários extras.';
+
+router.post('/formatar-passos', async (req: AuthRequest, res: Response): Promise<void> => {
+  const texto = typeof req.body?.texto === 'string' ? req.body.texto.slice(0, 20000) : '';
+  if (!texto.trim()) {
+    res.status(400).json({ error: 'O campo "texto" é obrigatório.' });
+    return;
+  }
+  const config = await lerConfigIA();
+  await responderComIA(res, [
+    { role: 'system', content: PROMPT_FORMATAR_PASSOS },
+    { role: 'user', content: texto },
+  ], config.model, 0, 1024);
 });
 
 export default router;

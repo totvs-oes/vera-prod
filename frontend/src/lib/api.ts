@@ -368,9 +368,6 @@ export interface ChatMessage {
 
 export interface AIChatOptions {
   messages: ChatMessage[];
-  model?: string;
-  temperature?: number;
-  max_tokens?: number;
 }
 
 export interface AIChatResponse {
@@ -382,6 +379,20 @@ export async function apiAIChat(options: AIChatOptions): Promise<AIChatResponse>
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
     body: JSON.stringify(options),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error ?? 'Erro ao chamar API de IA');
+  }
+  return res.json();
+}
+
+// Formata um passo a passo em lista numerada (prompt definido no servidor).
+export async function apiAIFormatarPassos(texto: string): Promise<AIChatResponse> {
+  const res = await fetch(apiUrl('/api/ai-chat/formatar-passos'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify({ texto }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
