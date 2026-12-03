@@ -1,0 +1,22 @@
+name: Sincronizar para vera-prod
+
+on:
+  push:
+    branches:
+      - att_prod
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código do vera-dev
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Enviar para o vera-prod
+        env:
+          PROD_TOKEN: ${{ secrets.SYNC_PROD_TOKEN }}
+        run: |
+          git remote add prod https://x-access-token:${PROD_TOKEN}@github.com/totvs-oes/vera-prod.git
+          git push prod HEAD:main
