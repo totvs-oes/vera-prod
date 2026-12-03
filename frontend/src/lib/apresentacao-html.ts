@@ -45,6 +45,25 @@ export interface ApresentacaoBusinessCase {
   anos: { ano: number; economia: number; opex: number; fluxo: number; acumulado: number; fteAsIs: number; fteToBe: number }[];
 }
 
+// Blocos que podem ser incluídos/omitidos na apresentação (seleção feita antes de gerar).
+export const SECOES_APRESENTACAO = [
+  { key: 'capa', label: 'Capa' },
+  { key: 'resumo', label: 'Resumo executivo' },
+  { key: 'priorizacao', label: 'Mapa de priorização' },
+  { key: 'automacoes', label: 'Automações (um slide por agente)' },
+  { key: 'premissasTecnicas', label: 'Premissas técnicas (dentro das automações)' },
+  { key: 'investimento', label: 'Investimento' },
+  { key: 'businessCase', label: 'Business case (quando o cliente tiver)' },
+  { key: 'premissasGerais', label: 'Premissas gerais' },
+  { key: 'proximosPassos', label: 'Próximos passos' },
+] as const;
+
+export type SecaoApresentacao = typeof SECOES_APRESENTACAO[number]['key'];
+export type SecoesSelecionadas = Record<SecaoApresentacao, boolean>;
+
+export const todasSecoes = (): SecoesSelecionadas =>
+  Object.fromEntries(SECOES_APRESENTACAO.map(s => [s.key, true])) as SecoesSelecionadas;
+
 export interface ApresentacaoDados {
   cliente: { nome: string; fantasia?: string | null; segmento?: string | null };
   geradoEm: string;
@@ -59,6 +78,7 @@ export interface ApresentacaoDados {
   automacoes: ApresentacaoAutomacao[];
   bc: ApresentacaoBusinessCase | null;
   premissas: string[];
+  secoes: SecoesSelecionadas;
 }
 
 // Linha de `estimates` como vem de GET /api/estimates (só os campos usados aqui).
@@ -80,6 +100,8 @@ interface MontarOpcoes {
   cliente: ApresentacaoDados['cliente'];
   premissas: string[];
   businessCase?: SavedBusinessCase | null;
+  // Blocos a incluir; ausente = todos.
+  secoes?: Partial<SecoesSelecionadas>;
   agora?: Date;
 }
 
@@ -146,6 +168,7 @@ export function montarDadosApresentacao(rows: EstimateRow[], opts: MontarOpcoes)
     automacoes,
     bc: opts.businessCase ? resumirBusinessCase(opts.businessCase) : null,
     premissas: opts.premissas,
+    secoes: { ...todasSecoes(), ...opts.secoes },
   };
 }
 
@@ -153,6 +176,7 @@ const escHtml = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 
 export function gerarApresentacaoHtml(dados: ApresentacaoDados): string {
   if (dados.automacoes.length === 0) throw new Error('Nenhuma estimativa ativa para apresentar.');
+  if (!Object.values(dados.secoes).some(Boolean)) throw new Error('Selecione ao menos um bloco para gerar a apresentação.');
   const nome = dados.cliente.fantasia || dados.cliente.nome;
   // Escapa `<` para nenhum texto dos dados (ex.: "</script>") fechar a tag antes da hora.
   const json = JSON.stringify(dados).replace(/</g, '\\u003c');
@@ -370,6 +394,10 @@ var brl=function(v,d){return (v||0).toLocaleString('pt-BR',{style:'currency',cur
 var num=function(v,d){return (v||0).toLocaleString('pt-BR',{maximumFractionDigits:d==null?0:d,minimumFractionDigits:d||0})};
 var kbrl=function(v){return Math.abs(v)>=1e6?'R$ '+num(v/1e6,1)+' mi':Math.abs(v)>=1e3?'R$ '+num(v/1e3,0)+' mil':brl(v)};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+// Concordância de número: 1 → singular, demais → plural.
+var pl=function(n,um,varios){return n===1?um:varios};
+// Blocos escolhidos antes de gerar (ausente = incluído).
+var on=function(k){return !D.secoes||D.secoes[k]!==false};
 var R=D.resumo, A=D.automacoes, C=D.cliente;
 var nomeCli=C.fantasia||C.nome;
 var dt=new Date(D.geradoEm).toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'});
@@ -396,10 +424,10 @@ function passos(t){
 function freq(f){var k=String(f||'').toLowerCase();return /mens/.test(k)?'por mês':/sem/.test(k)?'por semana':/di[aá]r/.test(k)?'por dia':/anu/.test(k)?'por ano':esc(f||'')}
 var S=[];
 // 1. capa
-S.push('<div class="wrap"><div class="cover"><div>'+
+if(on('capa')) S.push('<div class="wrap"><div class="cover"><div>'+
   '<div class="brand"><span class="dot"></span>TOTVS · V.E.R.A</div>'+
   '<p class="eyebrow" style="margin-top:56px">Viabilidade de '+(soIA?'automação com IA':'automação')+'</p>'+
-  '<h1 style="margin-top:14px">'+esc(nomeCli)+'<br><span class="grad">'+A.length+' processos prontos para automatizar.</span></h1>'+
+  '<h1 style="margin-top:14px">'+esc(nomeCli)+'<br><span class="grad">'+A.length+pl(A.length,' processo pronto para automatizar.',' processos prontos para automatizar.')+'</span></h1>'+
   '<p class="lead" style="margin-top:20px">Diagnóstico de viabilidade técnica e financeira das automações propostas, com ganho operacional, prazo de retorno e premissas de execução.</p>'+
   '</div><div class="meta">'+
   '<div><div class="k">Cliente</div><div class="v">'+esc(C.nome)+'</div></div>'+
@@ -412,10 +440,10 @@ function vereditoTag(a){
   return '<span class="tag '+cls+'">'+esc(a.vereditoLabel)+'</span>';
 }
 // 2. resumo executivo + mapa das automações
-S.push('<div class="wrap"><p class="eyebrow">Resumo executivo</p><h2>O que muda na operação</h2>'+
-  '<p class="lead">'+A.length+' processos avaliados. O de retorno mais rápido é <strong>'+esc(best.nome)+'</strong>, com payback de '+num(best.paybackMeses,1)+' meses.</p>'+
+if(on('resumo')) S.push('<div class="wrap"><p class="eyebrow">Resumo executivo</p><h2>O que muda na operação</h2>'+
+  '<p class="lead">'+(A.length===1?'1 processo avaliado: <strong>'+esc(best.nome)+'</strong>, com payback de '+num(best.paybackMeses,1)+' meses.':A.length+' processos avaliados. O de retorno mais rápido é <strong>'+esc(best.nome)+'</strong>, com payback de '+num(best.paybackMeses,1)+' meses.')+'</p>'+
   '<div class="grid g4 kpis" style="margin-top:20px">'+
-  '<div class="card stat"><div class="v grad">'+A.length+'</div><div class="l">'+(soIA?'agentes de IA avaliados':'automações avaliadas')+'</div></div>'+
+  '<div class="card stat"><div class="v grad">'+A.length+'</div><div class="l">'+(soIA?pl(A.length,'agente de IA avaliado','agentes de IA avaliados'):pl(A.length,'automação avaliada','automações avaliadas'))+'</div></div>'+
   '<div class="card stat"><div class="v">'+num(horasLib,0)+'h</div><div class="l">horas de trabalho manual liberadas por mês</div></div>'+
   '<div class="card stat"><div class="v">'+kbrl(R.beneficioAnual)+'</div><div class="l">de benefício anual estimado</div></div>'+
   '<div class="card stat"><div class="flow" style="font-size:inherit"><span class="v">'+num(R.fteAsIs,2)+'</span><span class="arr">→</span><span class="v grad">'+num(R.fteToBe,2)+'</span></div><div class="l">FTE dedicado hoje → depois da automação</div></div>'+
@@ -426,7 +454,7 @@ S.push('<div class="wrap"><p class="eyebrow">Resumo executivo</p><h2>O que muda 
 // 4. mapa de priorização (mesmo critério do Painel Executivo)
 function pbColor(m){return m<12?'#22c55e':m<=24?'#eab308':'#ef4444'}
 function nice(max,n){var raw=max/n,mag=Math.pow(10,Math.floor(Math.log10(raw||1))),f=raw/mag,st=(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*mag;return st}
-(function(){
+if(on('priorizacao')) (function(){
   var pts=A.map(function(a){var h=typeof a.horasProjeto==='number'?a.horasProjeto:0;return {a:a,x:h,y:a.beneficioAnual,r:Math.max(8,Math.min(28,Math.sqrt(h)*1.5))*.85,c:pbColor(a.paybackMeses)}})
     .sort(function(p,q){return q.y-p.y});
   var W=760,H=420,L=78,Rm=28,T=24,B=52,pw=W-L-Rm,ph=H-T-B;
@@ -460,9 +488,9 @@ function itensPremissa(t){
     .map(function(x){return x.replace(/^\s*(?:premissa\s*\d+\s*[-–:.]?\s*|[-•*]\s+)/i,'').replace(/\s+/g,' ').trim()})
     .filter(Boolean);
 }
-A.forEach(function(a,i){
+if(on('automacoes')) A.forEach(function(a,i){
   var temPasso=String(a.passoAPasso||'').trim().split(/\n+/).filter(Boolean).length>=3;
-  var pt=itensPremissa(a.premissasTecnicas);
+  var pt=on('premissasTecnicas')?itensPremissa(a.premissasTecnicas):[];
   var abas=[];
   if(temPasso) abas.push({t:'Como o agente executa',h:'<ul class="steps">'+passos(a.passoAPasso)+'</ul>'});
   if(pt.length) abas.push({t:'Premissas técnicas ('+pt.length+')',h:'<ol class="ptec">'+pt.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ol>'});
@@ -485,7 +513,7 @@ A.forEach(function(a,i){
     '</div></div></div>');
 });
 // investimento
-S.push('<div class="wrap inv"><p class="eyebrow">Investimento</p><h2>Quanto custa colocar no ar</h2>'+
+if(on('investimento')) S.push('<div class="wrap inv"><p class="eyebrow">Investimento</p><h2>Quanto custa colocar no ar</h2>'+
   '<p class="lead" data-inv-sel>Use as chaves para simular o investimento só com os processos escolhidos.</p>'+
   '<div class="grid g2" style="margin-top:16px">'+
   '<div class="card stat"><div class="v" data-tot="impl"></div><div class="l">SETUP: Valor de desenvolvimento dos agentes de IA</div></div>'+
@@ -501,7 +529,7 @@ S.push('<div class="wrap inv"><p class="eyebrow">Investimento</p><h2>Quanto cust
     '<li>O contrato tem vigência mínima de 24 meses.</li>'+
   '</ul></div>');
 // business case (quando o cliente tem BC salvo)
-if(D.bc){(function(){
+if(D.bc&&on('businessCase')){(function(){
   var b=D.bc,m=b.metrics,Y=b.anos;
   var W=1100,H=290,L=86,Rm=20,T=16,Bm=34,pw=W-L-Rm,ph=H-T-Bm;
   var vals=Y.map(function(a){return a.fluxo}).concat(Y.map(function(a){return a.acumulado})).concat([0]);
@@ -537,7 +565,7 @@ if(D.bc){(function(){
 })();}
 // premissas gerais: todas em um slide
 var P=(D.premissas||[]).filter(function(p,i,arr){return arr.indexOf(p)===i});
-if(P.length) S.push('<div class="wrap premwrap"><p class="eyebrow">Premissas gerais</p><h2>O que precisa estar pronto</h2><div class="prem prem-all">'+
+if(P.length&&on('premissasGerais')) S.push('<div class="wrap premwrap"><p class="eyebrow">Premissas gerais</p><h2>O que precisa estar pronto</h2><div class="prem prem-all">'+
   P.map(function(p){var k=p.indexOf(':');return '<div><b>'+esc(k>0?p.slice(0,k):'')+'</b>'+esc(k>0?p.slice(k+1).trim():p)+'</div>'}).join('')+
   '</div></div>');
 // próximos passos: fluxo do projeto (fluxograma com as etapas em cards)
@@ -586,7 +614,7 @@ function fluxo(){
     '<marker id="fan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="fah nao"/></marker></defs>'+
     o+cards+'</svg>';
 }
-S.push('<div class="wrap nextwrap"><p class="eyebrow">Próximos passos</p><h2>Do aceite ao encerramento</h2>'+
+if(on('proximosPassos')) S.push('<div class="wrap nextwrap"><p class="eyebrow">Próximos passos</p><h2>Do aceite ao encerramento</h2>'+
   '<div style="margin-top:14px">'+fluxo()+'</div>'+
   '<p class="lead closing"><span class="grad" style="font-weight:800">O próximo passo das operações inteligentes começa aqui.</span></p></div>');
 
@@ -603,6 +631,7 @@ S.push('<div class="wrap nextwrap"><p class="eyebrow">Próximos passos</p><h2>Do
   apply(cur);document.body.appendChild(t);
 })();
 var root=document.getElementById('root');
+if(!S.length) S.push('<div class="wrap"><p class="eyebrow">Apresentação</p><h2>Nenhum bloco disponível</h2><p class="lead">Os blocos escolhidos não têm conteúdo para este cliente.</p></div>');
 root.innerHTML=S.map(function(s,i){return '<section class="slide" id="s'+(i+1)+'">'+s+'</section>'}).join('');
 // Abas do card da automação (passo a passo / premissas técnicas).
 [].forEach.call(document.querySelectorAll('.tabs'),function(box){
@@ -625,7 +654,7 @@ root.innerHTML=S.map(function(s,i){return '<section class="slide" id="s'+(i+1)+'
     var t={impl:0,rec:0,ben:0},q=0;
     A.forEach(function(a,i){if(!on[i])return;q++;t.impl+=a.custoImplantacao||0;t.rec+=a.recorrenteComMargem||0;t.ben+=a.beneficioAnual||0});
     [].forEach.call(box.querySelectorAll('[data-tot]'),function(el){el.textContent=brl(t[el.getAttribute('data-tot')])});
-    box.querySelector('[data-inv-sel]').textContent=q===A.length?'Use as chaves para simular o investimento só com os processos escolhidos.':q+' de '+A.length+' processos selecionados.';
+    box.querySelector('[data-inv-sel]').textContent=q===A.length?'Use as chaves para simular o investimento só com os processos escolhidos.':q+' de '+A.length+' '+pl(q,'processo selecionado.','processos selecionados.');
   }
   [].forEach.call(box.querySelectorAll('[data-inv]'),function(b){
     b.addEventListener('click',function(){var i=+b.getAttribute('data-inv');on[i]=!on[i];b.classList.toggle('on',on[i]);b.setAttribute('aria-checked',String(on[i]));box.querySelector('tr[data-row="'+i+'"]').classList.toggle('off',!on[i]);totais()});
