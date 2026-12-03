@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { montarDadosApresentacao, gerarApresentacaoHtml, nomeArquivoApresentacao } from './apresentacao-html';
+import { montarDadosApresentacao, gerarApresentacaoHtml, nomeArquivoApresentacao, todasSecoes } from './apresentacao-html';
 
 const row = (over: Record<string, unknown> = {}) => ({
   id: '1', type: 'ai', nome: 'LOG - Gestão de Frete', area: 'Logística', ativo: true,
@@ -48,6 +48,20 @@ describe('apresentação HTML', () => {
     const d = montarDadosApresentacao([row({ custo_medio_rpa: 3000, margem_recorrente: 20 }), row({ custo_medio_rpa: 1000 })], opts);
     expect(d.automacoes[0].recorrenteComMargem).toBeCloseTo(3600);
     expect(d.resumo.recorrenteComMargem).toBeCloseTo(4600);
+  });
+
+  it('inclui todos os blocos por padrão e respeita os desmarcados', () => {
+    expect(Object.values(montarDadosApresentacao([row()], opts).secoes).every(Boolean)).toBe(true);
+    const d = montarDadosApresentacao([row()], { ...opts, secoes: { resumo: false } });
+    expect(d.secoes.resumo).toBe(false);
+    expect(d.secoes.investimento).toBe(true);
+    const json = gerarApresentacaoHtml(d).match(/<script id="dados" type="application\/json">(.*?)<\/script>/s)?.[1] ?? '';
+    expect(JSON.parse(json).secoes.resumo).toBe(false);
+  });
+
+  it('recusa gerar sem nenhum bloco selecionado', () => {
+    const nada = Object.fromEntries(Object.keys(todasSecoes()).map(k => [k, false]));
+    expect(() => gerarApresentacaoHtml(montarDadosApresentacao([row()], { ...opts, secoes: nada }))).toThrow();
   });
 
   it('recusa gerar sem estimativas ativas', () => {
