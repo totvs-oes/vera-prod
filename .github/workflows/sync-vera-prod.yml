@@ -15,7 +15,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Enviar para o vera-prod
+      - name: Espelhar att_prod em vera-prod/main
         shell: bash
         env:
           PROD_TOKEN: ${{ secrets.SYNC_PROD_TOKEN }}
@@ -29,7 +29,15 @@ jobs:
 
           AUTH=$(printf 'x-access-token:%s' "$PROD_TOKEN" | base64 -w0)
 
-          GIT_CONFIG_COUNT=1 \
-          GIT_CONFIG_KEY_0='http.https://github.com/.extraheader' \
-          GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${AUTH}" \
-          git push https://github.com/totvs-oes/vera-prod.git HEAD:main
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0='http.https://github.com/.extraheader'
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${AUTH}"
+
+          git remote add prod https://github.com/totvs-oes/vera-prod.git
+          git fetch prod main
+
+          EXPECTED_MAIN=$(git rev-parse refs/remotes/prod/main)
+
+          git push \
+            --force-with-lease="refs/heads/main:${EXPECTED_MAIN}" \
+            prod HEAD:refs/heads/main
