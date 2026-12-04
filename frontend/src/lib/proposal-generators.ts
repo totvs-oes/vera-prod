@@ -7,7 +7,7 @@ import mammoth from 'mammoth';
 import html2canvas from 'html2canvas';
 import { calculateRPA } from './rpa-calculator';
 import { calculateAI, deriveAnaliseTecnica, VEREDITO_OPTIONS, SCORECARD_CRITERIOS } from './ai-calculator';
-import { apiAIChat } from './api';
+import { apiAIFormatarPassos } from './api';
 
 export interface ProposalData {
   clientName: string;
@@ -378,18 +378,7 @@ function parsePassos(formatted: string): Record<string, string> {
 async function formatPassoAPassoWithAI(text: string): Promise<string> {
   if (!text || text === '—') return text;
   try {
-    const res = await apiAIChat({
-      messages: [
-        {
-          role: 'system',
-          content:
-            'Você formata descrições de processos empresariais. Receba o texto e retorne uma lista de passos numerados, um por linha, no formato "1. Passo\\n2. Passo\\n3. Passo". Retorne SOMENTE a lista, sem introdução ou comentários extras.',
-        },
-        { role: 'user', content: text },
-      ],
-      temperature: 0,
-      max_tokens: 1024,
-    });
+    const res = await apiAIFormatarPassos(text);
     return res.choices[0]?.message?.content?.trim() ?? text;
   } catch {
     return text;

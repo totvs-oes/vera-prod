@@ -19,7 +19,8 @@ import {
 import { RPAInputs, calculateRPA, AREA_OPTIONS } from "@/lib/rpa-calculator";
 import { AIInputs, calculateAI, blankAnaliseTecnica } from "@/lib/ai-calculator";
 import { apiGetEstimates, apiDeleteEstimate, apiSetEstimateAtivo, apiGetPremises, apiGetBusinessCases, apiGetClient } from "@/lib/api";
-import { montarDadosApresentacao, baixarApresentacaoHtml, type EstimateRow } from "@/lib/apresentacao-html";
+import { montarDadosApresentacao, baixarApresentacaoHtml, type EstimateRow, type SecoesSelecionadas } from "@/lib/apresentacao-html";
+import { ApresentacaoDialog } from "@/components/rpa/ApresentacaoDialog";
 import type { SavedBusinessCase } from "@/types/businessCase";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
@@ -155,11 +156,11 @@ const normNome = (s?: string | null) => (s ?? "").trim().toLowerCase();
 
 // Monta e baixa a apresentação do cliente com as estimativas ATIVAS, as premissas
 // técnicas de cada uma, as premissas gerais cadastradas e o business case mais recente.
-async function baixarApresentacao(clienteName: string, rows: EstimateRow[]) {
+async function baixarApresentacao(clienteName: string, rows: EstimateRow[], secoes: SecoesSelecionadas): Promise<boolean> {
   const ativas = rows.filter((r) => r.ativo !== false);
   if (ativas.length === 0) {
     toast.error("Ative ao menos uma estimativa para gerar a apresentação.");
-    return;
+    return false;
   }
   const clientId = ativas.find((r) => r.client_id != null)?.client_id;
   const [premissas, cases, cliente] = await Promise.all([
@@ -176,8 +177,10 @@ async function baixarApresentacao(clienteName: string, rows: EstimateRow[]) {
     cliente: { nome: cliente?.name ?? clienteName, fantasia: cliente?.nomeFantasia, segmento: cliente?.segmento },
     premissas,
     businessCase,
+    secoes,
   });
   baixarApresentacaoHtml(dados);
+  return true;
 }
 
 // ── Client group ─────────────────────────────────────────────────────────────
@@ -197,11 +200,12 @@ function ClientGroup({ clienteName, rows, user, isAdmin, canEdit, canDelete, onE
 }) {
   const [expanded, setExpanded] = useState(false);
   const [gerando, setGerando] = useState(false);
+  const [escolhendo, setEscolhendo] = useState(false);
 
-  const handleApresentacao = async () => {
+  const handleApresentacao = async (secoes: SecoesSelecionadas) => {
     setGerando(true);
     try {
-      await baixarApresentacao(clienteName, rows);
+      if (await baixarApresentacao(clienteName, rows, secoes)) setEscolhendo(false);
     } catch (err) {
       toast.error(`Erro ao gerar a apresentação: ${err instanceof Error ? err.message : ""}`);
     } finally {
@@ -255,7 +259,7 @@ function ClientGroup({ clienteName, rows, user, isAdmin, canEdit, canDelete, onE
         </button>
         <button
           type="button"
-          onClick={handleApresentacao}
+          onClick={() => setEscolhendo(true)}
           disabled={gerando || ativasCount === 0}
           title={ativasCount === 0 ? "Ative ao menos uma estimativa para gerar a apresentação" : "Baixar apresentação em HTML com as estimativas ativas"}
           className="flex items-center gap-1 px-2.5 py-1 rounded-md border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-50 disabled:pointer-events-none transition-colors shrink-0"
@@ -264,6 +268,13 @@ function ClientGroup({ clienteName, rows, user, isAdmin, canEdit, canDelete, onE
           Apresentação
         </button>
       </div>
+      <ApresentacaoDialog
+        open={escolhendo}
+        onOpenChange={setEscolhendo}
+        clienteName={clienteName}
+        gerando={gerando}
+        onGerar={handleApresentacao}
+      />
 
       {/* Estimates */}
       {expanded && (

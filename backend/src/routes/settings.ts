@@ -7,11 +7,16 @@ const router = Router();
 
 router.use(authenticate, requireApproved);
 
-// Listar todas as configurações
-router.get('/', async (_req: AuthRequest, res: Response): Promise<void> => {
+// Configurações da IA (prompt de sistema, modelo, limites) só são lidas pelo backend
+// (routes/aiChat.ts) e pela tela de Cadastros, que é só de admin.
+const chaveRestrita = (key: string) => key.startsWith('ai_');
+
+// Listar configurações (não-admin não recebe as chaves restritas)
+router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const result = await pool.query(`SELECT key, value, label FROM app_settings ORDER BY key`);
-    res.json(result.rows);
+    const isAdmin = req.user?.role === 'admin';
+    res.json(isAdmin ? result.rows : result.rows.filter((r: { key: string }) => !chaveRestrita(r.key)));
   } catch (err) {
     console.error('[settings:get]', err);
     res.status(500).json({ error: 'Erro interno do servidor' });

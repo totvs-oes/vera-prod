@@ -2,7 +2,6 @@ import { useState, useRef, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Bot, Send, Loader2, User } from 'lucide-react';
 import { apiAIChat, type ChatMessage } from '@/lib/api';
-import { useSettings } from '@/hooks/useSettings';
 
 interface Props {
   open: boolean;
@@ -10,7 +9,6 @@ interface Props {
 }
 
 export function AIChatModal({ open, onClose }: Props) {
-  const { settings } = useSettings();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -18,11 +16,7 @@ export function AIChatModal({ open, onClose }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const systemPrompt = settings['ai_system_prompt'] ?? 'Você é uma assistente virtual.';
-  const model = settings['ai_model'] ?? 'gpt-4o';
-  const temperature = parseFloat(settings['ai_temperature'] ?? '0');
-  const max_tokens = parseInt(settings['ai_max_tokens'] ?? '512');
-
+  // Prompt de sistema, modelo e limites são definidos no servidor (Cadastros → IA).
   useEffect(() => {
     if (open) {
       setTimeout(() => textareaRef.current?.focus(), 100);
@@ -45,15 +39,7 @@ export function AIChatModal({ open, onClose }: Props) {
     setLoading(true);
 
     try {
-      const res = await apiAIChat({
-        messages: [
-          { role: 'system', content: systemPrompt },
-          ...newMessages,
-        ],
-        model,
-        temperature,
-        max_tokens,
-      });
+      const res = await apiAIChat({ messages: newMessages });
       const reply = res.choices?.[0]?.message?.content ?? '';
       setMessages(prev => [...prev, { role: 'assistant', content: reply }]);
     } catch (err: any) {
