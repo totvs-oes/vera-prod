@@ -23,7 +23,7 @@ services:
       dockerfile: Dockerfile
     container_name: fast-assessment-frontend
     ports:
-      - "8080:8080"
+      - "1717:8080"
     environment:
       # In compose, backend is reachable by service name on its internal port
       VITE_API_URL: http://backend:3001
