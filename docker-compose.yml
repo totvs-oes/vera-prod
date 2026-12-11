@@ -12,6 +12,8 @@ services:
       NODE_ENV: "production"
       AI_API_URL: ${AI_API_URL}
       AI_API_KEY: ${AI_API_KEY}
+    healthcheck:
+      disable: true
     # Sem porta publicada: o nginx do frontend alcança o backend por backend:3001 na rede interna
     networks:
       - fast-assessment-network
@@ -32,6 +34,8 @@ services:
     networks:
       - fast-assessment-network
     restart: unless-stopped
+    healthcheck:
+      disable: true
 
 networks:
   fast-assessment-network:
